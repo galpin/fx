@@ -199,9 +199,12 @@ impl Sandbox {
         copy(&case.dir.join("project"), &repo);
         std::os::unix::fs::symlink(&fake_gh, bin.join("gh")).unwrap();
 
+        // The person's agents and tiers apply; without a settings file, factory's defaults do.
         let settings = PathBuf::from(env::var_os("HOME").unwrap()).join(".factory/settings.jsonc");
-        fs::copy(&settings, home.join("settings.jsonc"))
-            .unwrap_or_else(|e| panic!("{}: {e}", settings.display()));
+        if settings.exists() {
+            fs::copy(&settings, home.join("settings.jsonc"))
+                .unwrap_or_else(|e| panic!("{}: {e}", settings.display()));
+        }
 
         let store = dir.join("gh.json");
         let issue = json!({ "number": 1, "title": case.title, "body": case.body });
