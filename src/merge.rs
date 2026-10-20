@@ -1,4 +1,4 @@
-use crate::drive::{Steps, commit, conventional, shell, tail};
+use crate::drive::{Steps, commit, conventional, remove_worktree, shell, spent, tail};
 use crate::gh::Phase;
 use crate::git::git;
 use crate::log::Event;
@@ -10,25 +10,28 @@ use std::process::Command;
 impl Steps<'_> {
     pub(crate) fn merge(&self) -> Result<bool> {
         self.label(Phase::ReadyToMerge, true)?;
-        let spent: f64 = self
-            .ctx
-            .log
-            .costs()?
-            .iter()
-            .filter(|c| c.issue == self.number)
-            .map(|c| c.usd)
-            .sum();
+        let spent = spent(self.ctx, self.number)?;
         out::done(&format!("#{} is ready to merge · ${spent:.2}", self.number));
-        let Some(mut message) = self.change.message.clone() else {
-            bail!("#{} has no commit message yet", self.number);
-        };
+        let mut message = self
+            .change
+            .message
+            .clone()
+            .expect("a change ready to merge has its message");
         loop {
             out::step(message.lines().next().unwrap_or_default());
             match out::choose("Merge?", &["yes", "edit message", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match edit(&message)? {
                     Some(edited) => match conventional(&edited) {
-                        Ok(()) => message = edited,
+                        Ok(()) => {
+                            self.ctx.log.append(
+                                self.number,
+                                Event::Messaged {
+                                    message: edited.clone(),
+                                },
+                            )?;
+                            message = edited;
+                        }
                         Err(why) => out::failed(&format!("not a Conventional Commit: {why}")),
                     },
                     None => out::detail("the message is unchanged"),
@@ -38,13 +41,32 @@ impl Steps<'_> {
         }
     }
 
-    // Rebases, checks again, and lands the change as one commit. Returns true when the checks
-    // failed after the rebase, so the change goes back to be fixed.
+    // Returns true when the change goes back to be fixed: a conflict or a failed check.
     fn land(&self, message: &str) -> Result<bool> {
         let worktree = self.worktree();
         let root = &self.ctx.project.root;
         let base = &self.change.base;
-        if git(&worktree, &["rebase", "-q", base]).is_err() {
+        if let Some(elsewhere) = checked_out_elsewhere(root, base)? {
+            bail!(
+                "{base} is checked out in {elsewhere}; check it out here or switch that worktree off it, then run `fx merge {}`",
+                self.number
+            );
+        }
+        // Everything below is measured against this one commit, so work that lands on the base
+        // meanwhile is never undone.
+        let old = git(root, &["rev-parse", &format!("refs/heads/{base}")])?;
+        if git(&worktree, &["diff", "--quiet", &old, "HEAD"]).is_ok() {
+            // A merge that moved the base then stopped before recording it.
+            return self.finish(&old);
+        }
+        if git(&worktree, &["rebase", "-q", &old]).is_err() {
+            if git(&worktree, &["rev-parse", "-q", "--verify", "REBASE_HEAD"]).is_err() {
+                bail!(
+                    "rebasing #{}'s branch onto {base} failed; look in {}",
+                    self.number,
+                    worktree.display()
+                );
+            }
             out::waiting(&format!(
                 "the change conflicts with {base}; a builder resolves it"
             ));
@@ -54,10 +76,12 @@ impl Steps<'_> {
             self.build(Some(&goal), self.change.tier)?;
             if git(&worktree, &["rev-parse", "-q", "--verify", "REBASE_HEAD"]).is_ok() {
                 let _ = git(&worktree, &["rebase", "--abort"]);
-                return self.fail(&format!(
-                    "the change conflicts with {base}, and the builder could not resolve it"
+                return self.later(&format!(
+                    "conflicts with {base} and the builder could not resolve it; rebase {} by hand, then run `fx merge`",
+                    worktree.display()
                 ));
             }
+            return Ok(true);
         }
         let checked = self.run_checks()?;
         if matches!(
@@ -79,7 +103,13 @@ impl Steps<'_> {
             }
             commit(&worktree, &format!("chore(openspec): archive {proposal}"))?;
         }
-        let old = git(root, &["rev-parse", &format!("refs/heads/{base}")])?;
+        if git(&worktree, &["merge-base", "--is-ancestor", &old, "HEAD"]).is_err() {
+            bail!(
+                "#{}'s branch no longer starts from {base}; run `fx merge {}` again",
+                self.number,
+                self.number
+            );
+        }
         let tree = git(&worktree, &["rev-parse", "HEAD^{tree}"])?;
         let message = format!("{}\n\nFixes #{}", message.trim(), self.number);
         let squashed = git(
@@ -90,7 +120,7 @@ impl Steps<'_> {
         if checked_out.as_deref() == Some(base.as_str()) {
             git(root, &["merge", "-q", "--ff-only", &squashed]).with_context(|| {
                 format!(
-                    "your checkout of {base} has edits in the way; commit or stash them, then run `fx merge {}`",
+                    "your checkout of {base} has edits in the way, or {base} moved; commit or stash them, then run `fx merge {}`",
                     self.number
                 )
             })?;
@@ -98,27 +128,48 @@ impl Steps<'_> {
             git(
                 root,
                 &["update-ref", &format!("refs/heads/{base}"), &squashed, &old],
-            )?;
+            )
+            .with_context(|| {
+                format!(
+                    "{base} moved during the merge; run `fx merge {}` again",
+                    self.number
+                )
+            })?;
         }
+        self.finish(&squashed)
+    }
+
+    fn finish(&self, commit: &str) -> Result<bool> {
         self.ctx.log.append(
             self.number,
             Event::Merged {
-                commit: squashed.clone(),
+                commit: commit.to_string(),
             },
         )?;
-        let _ = git(
-            root,
-            &["worktree", "remove", "--force", &worktree.to_string_lossy()],
-        );
-        let _ = git(root, &["branch", "-D", &self.change.branch]);
+        if let Err(e) = remove_worktree(self.ctx, self.number, &self.change.branch) {
+            out::failed(&format!("the change merged, but its worktree stays: {e:#}"));
+        }
         self.label(Phase::Merged, false)?;
         out::done(&format!(
-            "merged #{} as {} on {base}; push when you're ready",
+            "merged #{} as {} on {}; push when you're ready",
             self.number,
-            &squashed[..squashed.len().min(9)]
+            &commit[..commit.len().min(9)],
+            self.change.base
         ));
         Ok(false)
     }
+}
+
+// The path of another worktree that has `branch` checked out, if any.
+fn checked_out_elsewhere(root: &std::path::Path, branch: &str) -> Result<Option<String>> {
+    let list = git(root, &["worktree", "list", "--porcelain"])?;
+    let wanted = format!("branch refs/heads/{branch}");
+    let root = std::fs::canonicalize(root)?;
+    Ok(list.split("\n\n").find_map(|entry| {
+        let path = entry.lines().next()?.strip_prefix("worktree ")?;
+        let here = std::fs::canonicalize(path).ok()? == root;
+        (!here && entry.lines().any(|l| l == wanted)).then(|| path.to_string())
+    }))
 }
 
 // Opens the message in $EDITOR; None when nobody can edit it.

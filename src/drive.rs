@@ -170,7 +170,6 @@ pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
     drive(ctx, number, false, lock)
 }
 
-// Carries a ready change on to its merge.
 pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
     let lock = ctx.project.lock(number)?;
     let events = ctx.log.events(number)?;
@@ -194,8 +193,7 @@ pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
     }
     let _lock = ctx.project.lock(number)?;
     discard(ctx, number, log::current(&events))?;
-    let issue = ctx.gh.view(number)?;
-    ctx.gh.label(&issue, None, false, &[], &[])?;
+    ctx.gh.label(number, None, false, &[], &[])?;
     out::done(&format!("dropped #{number}'s change"));
     Ok(())
 }
@@ -275,7 +273,8 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
             );
         }
     }
-    ctx.gh.label(issue, Some(Phase::Queued), false, &[], &[])?;
+    ctx.gh
+        .label(issue.number, Some(Phase::Queued), false, &[], &[])?;
     ctx.log.append(
         issue.number,
         Event::Started {
@@ -319,7 +318,8 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             Next::Message => at.message()?,
             Next::Merge => at.merge()?,
             Next::Failed { reason } => {
-                ctx.gh.label(&issue, Some(Phase::Failed), false, &[], &[])?;
+                ctx.gh
+                    .label(issue.number, Some(Phase::Failed), false, &[], &[])?;
                 bail!(
                     "#{number} failed: {reason}\nIts worktree is kept at {}; `fx drop {number}` throws it away.",
                     ctx.project.worktree(number).display()
@@ -350,7 +350,7 @@ impl Steps<'_> {
     pub(crate) fn label(&self, phase: Phase, needs_you: bool) -> Result<()> {
         self.ctx
             .gh
-            .label(self.issue, Some(phase), needs_you, &[], &[])
+            .label(self.number, Some(phase), needs_you, &[], &[])
     }
 
     fn brief(&self, template: &str, role: Role, more: &[(&str, String)]) -> Result<String> {
@@ -556,7 +556,7 @@ impl Steps<'_> {
             Some('r') => self.revise(),
             Some('d') => {
                 discard(self.ctx, self.number, self.events)?;
-                self.ctx.gh.label(self.issue, None, false, &[], &[])?;
+                self.ctx.gh.label(self.number, None, false, &[], &[])?;
                 out::done(&format!("dropped #{}'s change", self.number));
                 Ok(false)
             }
@@ -885,7 +885,7 @@ fn history(events: &[Event]) -> String {
     lines
 }
 
-fn spent(ctx: &Ctx, number: u64) -> Result<f64> {
+pub(crate) fn spent(ctx: &Ctx, number: u64) -> Result<f64> {
     Ok(ctx
         .log
         .costs()?

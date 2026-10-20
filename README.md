@@ -266,10 +266,10 @@ fx merge 12
 
 Lands #12's change, once it's ready.
 
-1. **Rebases** the change onto its base branch. A conflict gets a fix step that resolves it.
-2. **Runs the checks and verify again**, on the rebased change.
-3. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit.
-4. **Commits.** The change and its archived proposal become one commit on the base branch, ending `Fixes #12`. When your checkout is on that branch, factory fast-forwards it. It refuses if that would overwrite your own edits. It never pushes.
+1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit, and is kept.
+2. **Rebases** the change onto the base branch's current tip. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
+3. **Runs the checks again** on the rebased change.
+4. **Commits.** The change and its archived proposal become one commit on top of that same tip, ending `Fixes #12`. When your checkout is on that branch, factory fast-forwards it. It refuses if that would overwrite your own edits, or if the branch moved meanwhile, so nothing on it is ever undone. It never pushes.
 5. **Cleans up.** factory removes the worktree and the branch, and labels the issue `fx: merged`. GitHub closes the issue when you push.
 
 ### fx drop

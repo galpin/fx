@@ -105,7 +105,7 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         .into_iter()
         .filter(|k| *k != verdict.kind.label())
         .collect();
-    ctx.gh.label(&issue, phase, false, &add, &stale)?;
+    ctx.gh.label(issue.number, phase, false, &add, &stale)?;
     ctx.gh.comment(number, &comment(&verdict))?;
     ctx.log.append(
         number,

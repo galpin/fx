@@ -240,7 +240,7 @@ fn merging_lands_one_commit_and_fast_forwards_the_checkout() {
         "{archived}"
     );
     assert!(!sandbox.home.join("test__app/worktrees/12").exists());
-    assert!(sandbox.labels(12).contains(&"fx: merged".into()));
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
     assert!(text(&sandbox.fx(&["merge", "12"])).contains("no change to merge"));
 }
 
@@ -277,4 +277,27 @@ fn a_stuck_scribe_falls_back_to_the_title_rather_than_failing() {
         .filter(|e| e["type"] == "messaged")
         .collect();
     assert_eq!(messaged[0]["message"], "chore: reminders send twice");
+}
+
+#[test]
+fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    std::fs::write(sandbox.repo.join("NOTES.md"), "mine\n").unwrap();
+    git(&sandbox.repo, &["add", "NOTES.md"]);
+    git(&sandbox.repo, &["commit", "-q", "-m", "docs: my notes"]);
+    let out = sandbox.fx_with(&["merge", "12"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        git(&sandbox.repo, &["log", "--format=%s", "-3"]),
+        "fix(delivery): send each reminder once\ndocs: my notes\nchore: start"
+    );
+    assert!(sandbox.repo.join("NOTES.md").exists() && sandbox.repo.join("src/send.js").exists());
 }

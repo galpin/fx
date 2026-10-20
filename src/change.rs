@@ -101,6 +101,8 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
             }
         } else if verify && !verified {
             Next::Verify
+        } else if reviewed && c.message.is_some() {
+            Next::Merge
         } else if reviewed {
             Next::Message
         } else if checkpoint && !checkpointed {

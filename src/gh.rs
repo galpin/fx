@@ -150,15 +150,16 @@ impl Gh {
     }
 
     // Moves the issue to `phase` (or to none), sets `fx: needs you`, adds `add` and takes off
-    // `remove`, in one call.
+    // `remove`, in one call. It reads the issue's labels afresh, since they change as a change runs.
     pub fn label(
         &self,
-        issue: &Issue,
+        number: u64,
         phase: Option<Phase>,
         needs_you: bool,
         add: &[&str],
         remove: &[&str],
     ) -> Result<()> {
+        let issue = &self.view(number)?;
         let stage = phase.map(Phase::label);
         let mut adding: Vec<&str> = add.iter().copied().filter(|l| !issue.has(l)).collect();
         adding.extend(stage.filter(|s| !issue.has(s)));
