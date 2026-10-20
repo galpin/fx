@@ -1,0 +1,8 @@
+{
+  // The worktree's first build fills this target directory; the checks share it.
+  "checks": {
+    "format": "cargo fmt --check",
+    "lint": "CARGO_TARGET_DIR=$HOME/.factory/target/factory cargo clippy --all-targets -- -D warnings",
+    "test": "CARGO_TARGET_DIR=$HOME/.factory/target/factory cargo test"
+  }
+}
