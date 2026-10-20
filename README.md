@@ -85,7 +85,7 @@ You set which agents factory may start, and which models each **tier** runs on, 
 }
 ```
 
-- **Roles pick a tier, not a model.** The triager runs on `cheap`, the builder on whatever tier the shaper chose, and a second fix on a stronger one. factory takes the first model in the tier whose agent starts.
+- **Roles pick a tier, not a model.** The scribe runs on `cheap`, the lead on `strong`, the builder on whatever tier the shaper chose, a second fix on `strong`, and every other role on `standard`. `roles.<role>.tier` changes a role's tier. factory takes the first model in the tier whose agent starts.
 - **Agents and tiers are yours, not the team's.** They live in your user settings, so each person runs factory on the agents they have. A repository can still ask for a stronger tier for a role.
 - **Without a settings file,** factory runs Claude Code, with `claude/haiku`, `claude/sonnet` and `claude/opus` as the three tiers.
 - **Pin the adapter's version** in `command`, so an adapter update doesn't change how bots behave mid-change.

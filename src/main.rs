@@ -2,6 +2,8 @@
 // `fx init` lands.
 #![allow(dead_code)]
 
+mod acp;
+mod bot;
 mod gh;
 mod git;
 mod issues;
@@ -10,6 +12,7 @@ mod out;
 mod project;
 mod report;
 mod settings;
+mod skills;
 mod triage;
 
 use anyhow::Result;
@@ -97,6 +100,12 @@ fn run(command: Command) -> Result<()> {
     let ctx = Ctx::load()?;
     match command {
         Command::Issues => issues::list(&ctx),
+        Command::Triage { issue } => {
+            if triage::triage(&ctx, issue)?.state == report::Triage::Ready {
+                out::detail(&format!("next: fx shape {issue}"));
+            }
+            Ok(())
+        }
         Command::Settings => {
             settings::show(&ctx.settings);
             Ok(())
