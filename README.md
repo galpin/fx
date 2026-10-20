@@ -109,7 +109,7 @@ factory does the supervision. You make three decisions per change: **what to wor
 You need [`gh`](https://cli.github.com/) and a coding agent with an [ACP](#agents-over-acp) adapter, such as Claude Code or Codex, both signed in.
 
 ```sh
-brew install factory   # or: cargo install factory; either installs `fx`
+uv tool install git+https://github.com/galpin/factory   # installs `fx`; or: cargo install --path .
 cd ~/code/your-project
 fx init
 ```
@@ -313,4 +313,4 @@ It is not a hosted service, a CI system or a chat assistant. For an issue too bi
 
 ---
 
-<sub>A draft for the rebuild. "factory" is a codename for an internal tool. Still open: how factory is installed.</sub>
+<sub>"factory" is a codename for an internal tool.</sub>

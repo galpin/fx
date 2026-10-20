@@ -5,19 +5,68 @@ use std::process::{Command, Stdio};
 
 pub const NEEDS_YOU: &str = "fx: needs you";
 
-// factory's stage labels, in the order an issue moves through them, with their colours.
-pub const STAGES: [(&str, &str); 10] = [
-    ("fx: needs info", "d93f0b"),
-    ("fx: split", "fbca04"),
-    ("fx: ready", "0e8a16"),
-    ("fx: queued", "c5def5"),
-    ("fx: shaping", "bfd4f2"),
-    ("fx: proposed", "fef2c0"),
-    ("fx: building", "1d76db"),
-    ("fx: ready to merge", "0e8a16"),
-    ("fx: failed", "b60205"),
-    ("fx: merged", "6f42c1"),
-];
+// An issue's stage, as its `fx:` label shows it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Phase {
+    NeedsInfo,
+    Split,
+    Ready,
+    Queued,
+    Shaping,
+    Proposed,
+    Building,
+    ReadyToMerge,
+    Failed,
+    Merged,
+}
+
+impl Phase {
+    pub const ALL: [Phase; 10] = [
+        Phase::NeedsInfo,
+        Phase::Split,
+        Phase::Ready,
+        Phase::Queued,
+        Phase::Shaping,
+        Phase::Proposed,
+        Phase::Building,
+        Phase::ReadyToMerge,
+        Phase::Failed,
+        Phase::Merged,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Phase::NeedsInfo => "fx: needs info",
+            Phase::Split => "fx: split",
+            Phase::Ready => "fx: ready",
+            Phase::Queued => "fx: queued",
+            Phase::Shaping => "fx: shaping",
+            Phase::Proposed => "fx: proposed",
+            Phase::Building => "fx: building",
+            Phase::ReadyToMerge => "fx: ready to merge",
+            Phase::Failed => "fx: failed",
+            Phase::Merged => "fx: merged",
+        }
+    }
+
+    pub fn colour(self) -> &'static str {
+        match self {
+            Phase::NeedsInfo => "d93f0b",
+            Phase::Split => "fbca04",
+            Phase::Ready | Phase::ReadyToMerge => "0e8a16",
+            Phase::Queued => "c5def5",
+            Phase::Shaping => "bfd4f2",
+            Phase::Proposed => "fef2c0",
+            Phase::Building => "1d76db",
+            Phase::Failed => "b60205",
+            Phase::Merged => "6f42c1",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        &self.label()[4..]
+    }
+}
 
 #[derive(Deserialize, Clone)]
 pub struct Issue {
@@ -55,89 +104,62 @@ impl Issue {
         self.labels.iter().any(|l| l.name == label)
     }
 
-    // The stage label's name without `fx: `, if the issue has one.
-    pub fn stage(&self) -> Option<&str> {
-        self.labels
-            .iter()
-            .find(|l| STAGES.iter().any(|(s, _)| *s == l.name))
-            .and_then(|l| l.name.strip_prefix("fx: "))
+    pub fn phase(&self) -> Option<Phase> {
+        Phase::ALL.into_iter().find(|p| self.has(p.label()))
     }
 }
 
 const FIELDS: &str = "number,title,body,comments,labels";
+const MOST: usize = 200;
 
-// GitHub through the gh CLI. Nothing is cached: every read asks GitHub.
+// No cache: every read asks GitHub.
 pub struct Gh {
     pub repo: String,
 }
 
 impl Gh {
     pub fn list(&self) -> Result<Vec<Issue>> {
-        let json = gh(
-            &[
-                "issue", "list", "--repo", &self.repo, "--state", "open", "--limit", "200",
-                "--json", FIELDS,
-            ],
-            None,
-        )?;
-        Ok(serde_json::from_str(&json)?)
+        let most = MOST.to_string();
+        let args = [
+            "issue", "list", "--repo", &self.repo, "--state", "open", "--limit", &most, "--json",
+            FIELDS,
+        ];
+        let issues: Vec<Issue> = parse(&gh(&args, None)?, &args)?;
+        if issues.len() == MOST {
+            crate::out::detail(&format!("showing the first {MOST} open issues"));
+        }
+        Ok(issues)
     }
 
     pub fn view(&self, number: u64) -> Result<Issue> {
         let n = number.to_string();
-        let json = gh(
-            &["issue", "view", &n, "--repo", &self.repo, "--json", FIELDS],
-            None,
-        )?;
-        Ok(serde_json::from_str(&json)?)
+        let args = ["issue", "view", &n, "--repo", &self.repo, "--json", FIELDS];
+        parse(&gh(&args, None)?, &args)
     }
 
     pub fn comment(&self, number: u64, body: &str) -> Result<()> {
-        let n = number.to_string();
-        gh(
-            &[
-                "issue",
-                "comment",
-                &n,
-                "--repo",
-                &self.repo,
-                "--body-file",
-                "-",
-            ],
-            Some(body),
-        )?;
-        Ok(())
+        self.issue("comment", number, &["--body-file", "-"], Some(body))
     }
 
     pub fn edit_body(&self, number: u64, body: &str) -> Result<()> {
-        let n = number.to_string();
-        gh(
-            &[
-                "issue",
-                "edit",
-                &n,
-                "--repo",
-                &self.repo,
-                "--body-file",
-                "-",
-            ],
-            Some(body),
-        )?;
-        Ok(())
+        self.issue("edit", number, &["--body-file", "-"], Some(body))
     }
 
-    // Moves the issue to `stage` (or to none), sets `fx: needs you`, and adds `add`, in one call.
+    pub fn assign_me(&self, number: u64) -> Result<()> {
+        self.issue("edit", number, &["--add-assignee", "@me"], None)
+    }
+
+    // Moves the issue to `phase` (or to none), sets `fx: needs you`, and adds `add`, in one call.
     pub fn label(
         &self,
         issue: &Issue,
-        stage: Option<&str>,
+        phase: Option<Phase>,
         needs_you: bool,
         add: &[&str],
     ) -> Result<()> {
+        let stage = phase.map(Phase::label);
         let mut adding: Vec<&str> = add.iter().copied().filter(|l| !issue.has(l)).collect();
-        if let Some(stage) = stage.filter(|s| !issue.has(s)) {
-            adding.push(stage);
-        }
+        adding.extend(stage.filter(|s| !issue.has(s)));
         if needs_you && !issue.has(NEEDS_YOU) {
             adding.push(NEEDS_YOU);
         }
@@ -146,48 +168,29 @@ impl Gh {
             .iter()
             .map(|l| l.name.as_str())
             .filter(|l| {
-                (STAGES.iter().any(|(s, _)| s == l) && Some(*l) != stage)
+                (Phase::ALL.iter().any(|p| p.label() == *l) && Some(*l) != stage)
                     || (*l == NEEDS_YOU && !needs_you)
             })
             .collect();
-        if adding.is_empty() && removing.is_empty() {
+        let (add, remove) = (adding.join(","), removing.join(","));
+        let mut args = Vec::new();
+        if !add.is_empty() {
+            args.extend(["--add-label", add.as_str()]);
+        }
+        if !remove.is_empty() {
+            args.extend(["--remove-label", remove.as_str()]);
+        }
+        if args.is_empty() {
             return Ok(());
         }
-        let n = issue.number.to_string();
-        let mut args = vec!["issue", "edit", &n, "--repo", &self.repo];
-        let (add, remove) = (adding.join(","), removing.join(","));
-        if !adding.is_empty() {
-            args.extend(["--add-label", &add]);
-        }
-        if !removing.is_empty() {
-            args.extend(["--remove-label", &remove]);
-        }
-        gh(&args, None)
-            .context("setting labels; if factory's labels are missing, run `fx init`")?;
-        Ok(())
+        self.issue("edit", issue.number, &args, None)
+            .context("setting labels; if factory's labels are missing, run `fx init`")
     }
 
-    pub fn assign_me(&self, number: u64) -> Result<()> {
-        let n = number.to_string();
+    pub fn create_label(&self, name: &str, colour: &str) -> Result<()> {
         gh(
             &[
-                "issue",
-                "edit",
-                &n,
-                "--repo",
-                &self.repo,
-                "--add-assignee",
-                "@me",
-            ],
-            None,
-        )?;
-        Ok(())
-    }
-
-    pub fn create_label(&self, name: &str, color: &str) -> Result<()> {
-        gh(
-            &[
-                "label", "create", name, "--repo", &self.repo, "--color", color, "--force",
+                "label", "create", name, "--repo", &self.repo, "--color", colour, "--force",
             ],
             None,
         )?;
@@ -197,6 +200,23 @@ impl Gh {
     pub fn signed_in(&self) -> bool {
         gh(&["auth", "status"], None).is_ok()
     }
+
+    fn issue(&self, verb: &str, number: u64, extra: &[&str], input: Option<&str>) -> Result<()> {
+        let n = number.to_string();
+        let mut args = vec!["issue", verb, &n, "--repo", &self.repo];
+        args.extend(extra);
+        gh(&args, input)?;
+        Ok(())
+    }
+}
+
+fn parse<T: for<'de> Deserialize<'de>>(json: &str, args: &[&str]) -> Result<T> {
+    serde_json::from_str(json).with_context(|| {
+        format!(
+            "reading the output of `gh {}`; is gh up to date?",
+            args.join(" ")
+        )
+    })
 }
 
 fn gh(args: &[&str], input: Option<&str>) -> Result<String> {

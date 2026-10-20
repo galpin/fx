@@ -8,6 +8,7 @@ mod issues;
 mod log;
 mod out;
 mod project;
+mod report;
 mod settings;
 mod triage;
 
@@ -30,9 +31,9 @@ struct Cli {
 enum Command {
     /// Set factory up in this repository
     Init,
-    /// Your issues and where each stands
+    /// List open issues and where each stands
     Issues,
-    /// Is the issue clear enough to work on?
+    /// Check the issue is clear enough to work on
     Triage { issue: u64 },
     /// Design the issue, then build, review and merge it
     Shape {
@@ -41,7 +42,7 @@ enum Command {
         #[arg(long)]
         skip_approval: bool,
     },
-    /// Carry the issue's change on from where it stands
+    /// Continue the issue's change from where it stands
     Build {
         issue: u64,
         /// Build now, skipping triage, the proposal and approval
@@ -52,14 +53,13 @@ enum Command {
     Merge { issue: u64 },
     /// Throw the issue's change away
     Drop { issue: u64 },
-    /// Each setting and where it comes from
+    /// Show each setting and the file it comes from
     Settings,
 }
 
 pub struct Ctx {
     pub project: project::Project,
-    pub settings: settings::Settings,
-    pub layers: Vec<settings::Layer>,
+    pub settings: settings::Loaded,
     pub log: log::Log,
     pub gh: gh::Gh,
 }
@@ -67,14 +67,13 @@ pub struct Ctx {
 impl Ctx {
     fn load() -> Result<Self> {
         let project = project::Project::find()?;
-        let loaded = settings::load(&project.home, &project.root, &project.repo)?;
+        let loaded = settings::load(&project)?;
         Ok(Ctx {
             log: log::Log::new(&project.home, &project.repo),
             gh: gh::Gh {
                 repo: project.repo.clone(),
             },
-            settings: loaded.settings,
-            layers: loaded.layers,
+            settings: loaded,
             project,
         })
     }
@@ -99,9 +98,9 @@ fn run(command: Command) -> Result<()> {
     match command {
         Command::Issues => issues::list(&ctx),
         Command::Settings => {
-            settings::show(&ctx.layers);
+            settings::show(&ctx.settings);
             Ok(())
         }
-        _ => anyhow::bail!("not built yet"),
+        _ => anyhow::bail!("this command is not implemented yet"),
     }
 }

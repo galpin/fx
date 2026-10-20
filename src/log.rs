@@ -1,8 +1,9 @@
+use crate::report::{Finding, LeadCall, Outcome, Resolution, Role, Stage, Verdict};
 use crate::settings::Tier;
-use anyhow::{Context, Result};
+use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
-use std::fs::{self, File};
-use std::io::Write;
+use std::fs::File;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -58,6 +59,7 @@ pub enum Event {
         #[serde(default)]
         resolutions: Vec<Resolution>,
     },
+    // The tail of a failed check's output; the whole of it is in the transcript.
     Checked {
         failed: Option<String>,
         output: String,
@@ -82,134 +84,6 @@ pub enum Event {
     Failed {
         reason: String,
     },
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Triager,
-    Shaper,
-    Builder,
-    Verifier,
-    Reviewer,
-    Lead,
-    Scribe,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Stage {
-    Triage,
-    Shape,
-    Build,
-    Fix,
-    Verify,
-    Review,
-    Lead,
-    Message,
-    Init,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Outcome {
-    Done,
-    Findings,
-    Stuck,
-    Interrupted,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    Bug,
-    Feature,
-    Performance,
-    Docs,
-    Chore,
-    Question,
-}
-
-impl Kind {
-    pub fn label(self) -> &'static str {
-        match self {
-            Kind::Bug => "bug",
-            Kind::Feature => "enhancement",
-            Kind::Performance => "performance",
-            Kind::Docs => "documentation",
-            Kind::Chore => "chore",
-            Kind::Question => "question",
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Triage {
-    Ready,
-    NeedsInfo,
-    Split,
-    NotPlanned,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct Verdict {
-    pub state: Triage,
-    pub kind: Kind,
-    pub summary: String,
-    #[serde(default)]
-    pub questions: Vec<Question>,
-    #[serde(default)]
-    pub notes: String,
-    #[serde(default)]
-    pub body: Option<String>,
-    #[serde(default)]
-    pub sub_issues: Vec<SubIssue>,
-    #[serde(default)]
-    pub duplicate_of: Option<u64>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct Question {
-    pub question: String,
-    #[serde(default)]
-    pub options: Vec<String>,
-    #[serde(default)]
-    pub recommended: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct SubIssue {
-    pub title: String,
-    pub covers: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct Finding {
-    pub id: u32,
-    pub file: String,
-    pub problem: String,
-    pub fix: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "resolution", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Resolution {
-    Fixed { finding: u32 },
-    Waived { finding: u32, reason: String },
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
-pub enum LeadCall {
-    RunStep { goal: String },
-    WaiveFinding { finding: u32, reason: String },
-    AskYou { question: Question },
-    GiveUp { reason: String },
 }
 
 // One line of `costs.jsonl`: what one attempt spent, flat, for analysis outside factory.
@@ -256,11 +130,12 @@ impl Log {
         )
     }
 
-    pub fn cost(&self, cost: &Cost) -> Result<()> {
-        append_line(&self.costs, cost)
+    // The attempt's end and its ledger line, together, so the two never disagree.
+    pub fn end_attempt(&self, event: Event, cost: Cost) -> Result<()> {
+        self.append(cost.issue, event)?;
+        append_line(&self.costs, &cost)
     }
 
-    // This project's events, in order.
     pub fn records(&self) -> Result<Vec<Record>> {
         read_lines(&self.events, |r: &Record| r.project == self.project)
     }
@@ -277,6 +152,10 @@ impl Log {
     pub fn costs(&self) -> Result<Vec<Cost>> {
         read_lines(&self.costs, |c: &Cost| c.project == self.project)
     }
+
+    pub fn project(&self) -> &str {
+        &self.project
+    }
 }
 
 pub fn now() -> u64 {
@@ -292,7 +171,6 @@ fn append_line(path: &Path, value: &impl Serialize) -> Result<()> {
     let mut file = File::options().create(true).append(true).open(path)?;
     file.lock()?;
     file.write_all(&line)?;
-    file.unlock()?;
     Ok(())
 }
 
@@ -300,15 +178,26 @@ fn read_lines<T: for<'de> Deserialize<'de>>(
     path: &Path,
     keep: impl Fn(&T) -> bool,
 ) -> Result<Vec<T>> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
+    let mut file = match File::open(path) {
+        Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e.into()),
     };
+    file.lock_shared()?;
+    let mut text = String::new();
+    file.read_to_string(&mut text)?;
+    // A line without its newline was cut short by a crash; it never happened.
+    let whole = text.rfind('\n').map_or("", |end| &text[..end]);
     let mut out = Vec::new();
-    for line in text.lines().filter(|l| !l.is_empty()) {
-        let value: T =
-            serde_json::from_str(line).with_context(|| format!("{}: {line}", path.display()))?;
+    for (n, line) in whole.lines().enumerate().filter(|(_, l)| !l.is_empty()) {
+        let value: T = match serde_json::from_str(line) {
+            Ok(value) => value,
+            Err(e) => bail!(
+                "{} line {}: {e}; fix or remove that line",
+                path.display(),
+                n + 1
+            ),
+        };
         if keep(&value) {
             out.push(value);
         }
@@ -336,6 +225,7 @@ pub fn live(events: &[Event]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn started() -> Event {
         Event::Started {
@@ -345,10 +235,15 @@ mod tests {
         }
     }
 
+    fn home(name: &str) -> PathBuf {
+        let home = std::env::temp_dir().join(format!("fx-log-{name}-{}", std::process::id()));
+        fs::create_dir_all(&home).unwrap();
+        home
+    }
+
     #[test]
     fn keeps_each_projects_events_apart_in_one_file() {
-        let home = std::env::temp_dir().join(format!("fx-log-{}", std::process::id()));
-        fs::create_dir_all(&home).unwrap();
+        let home = home("projects");
         let a = Log::new(&home, "o/a");
         let b = Log::new(&home, "o/b");
         a.append(1, started()).unwrap();
@@ -357,6 +252,21 @@ mod tests {
         assert_eq!(a.events(1).unwrap(), [started()]);
         assert_eq!(b.events(1).unwrap(), [Event::Dropped]);
         assert_eq!(a.records().unwrap().len(), 2);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn ignores_a_line_cut_short_and_names_a_bad_one() {
+        let home = home("lines");
+        let log = Log::new(&home, "o/a");
+        log.append(1, Event::Dropped).unwrap();
+        let path = home.join("events.jsonl");
+        let mut text = fs::read_to_string(&path).unwrap();
+        fs::write(&path, format!("{text}{{\"at\":1,\"proj")).unwrap();
+        assert_eq!(log.events(1).unwrap(), [Event::Dropped]);
+        text.push_str("not json\n");
+        fs::write(&path, text).unwrap();
+        assert!(log.events(1).unwrap_err().to_string().contains("line 2"));
         fs::remove_dir_all(home).unwrap();
     }
 
@@ -370,22 +280,5 @@ mod tests {
             current(&[started(), Event::Dropped, started()]),
             [started()]
         );
-    }
-
-    #[test]
-    fn reads_a_lead_call_and_a_resolution_as_bots_write_them() {
-        let call: LeadCall =
-            serde_json::from_str(r#"{"tool":"waive_finding","finding":2,"reason":"style only"}"#)
-                .unwrap();
-        assert_eq!(
-            call,
-            LeadCall::WaiveFinding {
-                finding: 2,
-                reason: "style only".into()
-            }
-        );
-        let fixed: Resolution =
-            serde_json::from_str(r#"{"resolution":"fixed","finding":1}"#).unwrap();
-        assert_eq!(fixed, Resolution::Fixed { finding: 1 });
     }
 }

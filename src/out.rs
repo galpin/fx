@@ -19,7 +19,7 @@ pub fn catch_interrupts() {
         if INTERRUPTS.fetch_add(1, Ordering::SeqCst) > 0 {
             std::process::exit(130);
         }
-        eprintln!("\n{DIM}stopping; Ctrl-C again to leave at once{DIM:#}");
+        eprintln!("\n{DIM}stopping; press Ctrl-C again to quit now{DIM:#}");
     });
 }
 
@@ -61,9 +61,9 @@ pub fn setting(key: &str, value: &Value, from: &str, overrides: bool) {
     println!("  {DIM}{from}{DIM:#}{note}");
 }
 
-pub fn row(cells: &[(&str, usize)], status: &str, waiting: bool) {
+pub fn row(cells: &[String], widths: &[usize], status: &str, waiting: bool) {
     let mut line = String::new();
-    for (text, width) in cells {
+    for (text, width) in cells.iter().zip(widths) {
         let shown: String = text.chars().take(*width).collect();
         line.push_str(&format!("{shown:<width$}  "));
     }
@@ -79,13 +79,12 @@ fn unattended() -> bool {
     env::var_os("FACTORY_YES").is_some()
 }
 
-// Whether there is a person to ask.
 pub fn can_ask() -> bool {
     unattended() || io::stdin().is_terminal()
 }
 
-// Asks until the person picks one of `keys`, the first letters of `choices`. None when nobody can
-// be asked, or the input ends.
+// Asks until the person picks a choice by its first letter. None when nobody can be asked or input
+// ends.
 pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
     if unattended() {
         return choices.first()?.chars().next();

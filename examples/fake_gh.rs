@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
-use std::{env, fs, process, thread, time::Duration};
+use std::{env, fs, process};
 
 fn fail(message: &str) -> ! {
     eprintln!("{message}");
@@ -20,23 +20,15 @@ fn load(path: &Path) -> Value {
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
 
-// Writers take a lock file, so parallel callers never lose each other's writes.
+// Writers hold an OS lock on the store, which the OS releases however the process ends.
 fn update(path: &Path, change: impl FnOnce(&mut Value)) {
-    let lock = path.with_extension("lock");
-    while fs::File::options()
-        .write(true)
-        .create_new(true)
-        .open(&lock)
-        .is_err()
-    {
-        thread::sleep(Duration::from_millis(5));
-    }
+    let lock = fs::File::open(path).unwrap();
+    lock.lock().unwrap();
     let mut store = load(path);
     change(&mut store);
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, serde_json::to_string_pretty(&store).unwrap()).unwrap();
     fs::rename(tmp, path).unwrap();
-    fs::remove_file(lock).unwrap();
 }
 
 // As gh shapes them: labels as objects, and a comment stored as plain text as one factory posted.

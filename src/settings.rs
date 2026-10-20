@@ -1,9 +1,11 @@
+use crate::project::Project;
+use crate::report::Role;
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -11,22 +13,10 @@ pub struct Settings {
     pub setup: String,
     pub checks: Map<String, Value>,
     pub verify: Option<String>,
-    pub roles: Roles,
+    pub roles: BTreeMap<Role, RoleSettings>,
     pub checkpoints: Checkpoints,
     pub agents: BTreeMap<String, Agent>,
     pub tiers: Tiers,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-pub struct Roles {
-    pub triager: Option<RoleSettings>,
-    pub shaper: Option<RoleSettings>,
-    pub builder: Option<RoleSettings>,
-    pub verifier: Option<RoleSettings>,
-    pub reviewer: Option<RoleSettings>,
-    pub lead: Option<RoleSettings>,
-    pub scribe: Option<RoleSettings>,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -70,6 +60,16 @@ pub struct Tiers {
     pub strong: Vec<String>,
 }
 
+impl Tier {
+    pub fn name(self) -> &'static str {
+        match self {
+            Tier::Cheap => "cheap",
+            Tier::Standard => "standard",
+            Tier::Strong => "strong",
+        }
+    }
+}
+
 impl Tiers {
     pub fn models(&self, tier: Tier) -> &[String] {
         match tier {
@@ -100,6 +100,7 @@ pub struct Layer {
 pub struct Loaded {
     pub settings: Settings,
     pub layers: Vec<Layer>,
+    pub merged: Value,
 }
 
 fn defaults() -> Value {
@@ -128,19 +129,16 @@ fn defaults() -> Value {
     })
 }
 
-pub fn load(home: &Path, root: &Path, repo: &str) -> Result<Loaded> {
+pub fn load(project: &Project) -> Result<Loaded> {
     let mut layers = vec![Layer {
         name: "factory",
         file: None,
         value: defaults(),
     }];
     for (name, file) in [
-        ("repository", root.join(".factory/settings.jsonc")),
-        ("user", home.join("settings.jsonc")),
-        (
-            "project",
-            home.join(repo.replace('/', "__")).join("settings.jsonc"),
-        ),
+        ("repository", project.root.join(".factory/settings.jsonc")),
+        ("user", project.home.join("settings.jsonc")),
+        ("project", project.dir().join("settings.jsonc")),
     ] {
         let Ok(text) = fs::read_to_string(&file) else {
             continue;
@@ -161,7 +159,7 @@ pub fn load(home: &Path, root: &Path, repo: &str) -> Result<Loaded> {
     for layer in &layers {
         merge(&mut merged, layer.value.clone());
     }
-    let settings: Settings = serde_json::from_value(merged).with_context(|| {
+    let settings: Settings = serde_json::from_value(merged.clone()).with_context(|| {
         let files: Vec<String> = layers
             .iter()
             .filter_map(|l| l.file.as_ref().map(|f| f.display().to_string()))
@@ -174,7 +172,7 @@ pub fn load(home: &Path, root: &Path, repo: &str) -> Result<Loaded> {
     for tier in [Tier::Cheap, Tier::Standard, Tier::Strong] {
         let models = settings.tiers.models(tier);
         if models.is_empty() {
-            bail!("tier {tier:?} has no models");
+            bail!("`tiers.{}` needs at least one `agent/model`", tier.name());
         }
         for model in models {
             let agent = model.split_once('/').map(|(agent, _)| agent);
@@ -183,7 +181,11 @@ pub fn load(home: &Path, root: &Path, repo: &str) -> Result<Loaded> {
             }
         }
     }
-    Ok(Loaded { settings, layers })
+    Ok(Loaded {
+        settings,
+        layers,
+        merged,
+    })
 }
 
 // JSON with comments and trailing commas, as VS Code reads its settings, and nothing looser.
@@ -216,34 +218,24 @@ fn merge(base: &mut Value, layer: Value) {
     }
 }
 
-pub fn show(layers: &[Layer]) {
-    let keys = defaults()
-        .as_object()
-        .map(|o| o.keys().cloned().collect::<Vec<_>>());
-    for key in keys.unwrap_or_default() {
-        let setters: Vec<&Layer> = layers
+pub fn show(loaded: &Loaded) {
+    let Some(merged) = loaded.merged.as_object() else {
+        return;
+    };
+    for (key, value) in merged {
+        let setters: Vec<&Layer> = loaded
+            .layers
             .iter()
-            .filter(|l| l.value.get(&key).is_some())
+            .filter(|l| l.value.get(key).is_some())
             .collect();
         let Some(last) = setters.last() else { continue };
-        let value = merged_value(layers, &key);
         let from = match &last.file {
             Some(file) => file.display().to_string(),
             None => "factory's default".into(),
         };
         let overrides = last.name != "repository" && setters.iter().any(|l| l.name == "repository");
-        crate::out::setting(&key, &value, &from, overrides);
+        crate::out::setting(key, value, &from, overrides);
     }
-}
-
-fn merged_value(layers: &[Layer], key: &str) -> Value {
-    let mut value = Value::Null;
-    for layer in layers {
-        if let Some(v) = layer.value.get(key) {
-            merge(&mut value, v.clone());
-        }
-    }
-    value
 }
 
 #[cfg(test)]
@@ -291,12 +283,19 @@ mod tests {
     fn refuses_an_unknown_key_and_a_model_without_an_agent() {
         let dir = std::env::temp_dir().join(format!("fx-settings-{}", std::process::id()));
         fs::create_dir_all(dir.join(".factory")).unwrap();
+        let project = Project {
+            root: dir.clone(),
+            repo: "o/n".into(),
+            home: dir.clone(),
+        };
         let write = |text: &str| fs::write(dir.join(".factory/settings.jsonc"), text).unwrap();
         write("{ \"chekcs\": {} }");
-        let error = load(&dir, &dir, "o/n").err().unwrap();
+        let error = load(&project).err().unwrap();
         assert!(format!("{error:#}").contains("chekcs"));
+        write("{ \"roles\": { \"writer\": {} } }");
+        assert!(load(&project).is_err());
         write("{ \"tiers\": { \"cheap\": [\"codex/mini\"] } }");
-        let error = load(&dir, &dir, "o/n").err().unwrap();
+        let error = load(&project).err().unwrap();
         assert!(error.to_string().contains("codex/mini"));
         fs::remove_dir_all(dir).unwrap();
     }

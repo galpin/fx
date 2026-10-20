@@ -11,6 +11,7 @@ Every `fx` command needs the same base: settings, the event log and cost ledger,
 - GitHub through `gh` with no cache: read issues, write bodies, comments, labels and assignees.
 - Output through `anstream` and `anstyle`: colour for status only, none when piped or with `NO_COLOR`. Prompts read one line from the terminal.
 - A fake `gh` and a scripted ACP agent, as Cargo examples, for the tests of this and later changes.
+- Packaging for `uv tool install`, through maturin.
 
 ## Capabilities
 
@@ -26,4 +27,4 @@ None.
 
 ## Impact
 
-New crate. Dependencies: `clap`, `anyhow`, `serde`, `serde_json`, `jsonc-parser`, `anstream`, `anstyle`, `ctrlc`.
+New crate. Dependencies: `clap`, `anyhow`, `serde`, `serde_json`, `jsonc-parser`, `anstream`, `anstyle`, `ctrlc`. `agent-client-protocol`, `tokio` and `rust-embed` arrive with triage.

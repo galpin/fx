@@ -1,0 +1,160 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    Triager,
+    Shaper,
+    Builder,
+    Verifier,
+    Reviewer,
+    Lead,
+    Scribe,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    Triage,
+    Shape,
+    Build,
+    Fix,
+    Verify,
+    Review,
+    Lead,
+    Message,
+    Init,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Done,
+    Findings,
+    Stuck,
+    Interrupted,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Bug,
+    Feature,
+    Performance,
+    Docs,
+    Chore,
+    Question,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 6] = [
+        Kind::Bug,
+        Kind::Feature,
+        Kind::Performance,
+        Kind::Docs,
+        Kind::Chore,
+        Kind::Question,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Bug => "bug",
+            Kind::Feature => "enhancement",
+            Kind::Performance => "performance",
+            Kind::Docs => "documentation",
+            Kind::Chore => "chore",
+            Kind::Question => "question",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Triage {
+    Ready,
+    NeedsInfo,
+    Split,
+    NotPlanned,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Verdict {
+    pub state: Triage,
+    pub kind: Kind,
+    pub summary: String,
+    #[serde(default)]
+    pub questions: Vec<Question>,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub body: Option<String>,
+    #[serde(default)]
+    pub sub_issues: Vec<SubIssue>,
+    #[serde(default)]
+    pub duplicate_of: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Question {
+    pub question: String,
+    #[serde(default)]
+    pub options: Vec<String>,
+    #[serde(default)]
+    pub recommended: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SubIssue {
+    pub title: String,
+    pub covers: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Finding {
+    pub id: u32,
+    pub file: String,
+    pub problem: String,
+    pub fix: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "resolution", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Resolution {
+    Fixed { finding: u32 },
+    Waived { finding: u32, reason: String },
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
+pub enum LeadCall {
+    RunStep { goal: String },
+    WaiveFinding { finding: u32, reason: String },
+    AskYou { question: Question },
+    GiveUp { reason: String },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_lead_call_and_a_resolution_as_bots_write_them() {
+        let call: LeadCall =
+            serde_json::from_str(r#"{"tool":"waive_finding","finding":2,"reason":"style only"}"#)
+                .unwrap();
+        assert_eq!(
+            call,
+            LeadCall::WaiveFinding {
+                finding: 2,
+                reason: "style only".into()
+            }
+        );
+        let fixed: Resolution =
+            serde_json::from_str(r#"{"resolution":"fixed","finding":1}"#).unwrap();
+        assert_eq!(fixed, Resolution::Fixed { finding: 1 });
+    }
+}

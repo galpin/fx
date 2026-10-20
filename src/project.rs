@@ -5,12 +5,10 @@ use std::fs::{self, File, TryLockError};
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
-// The repository fx runs in, and where factory keeps its data for it.
 pub struct Project {
     pub root: PathBuf,
     // As gh names it: `owner/name`, or `host/owner/name` off github.com.
     pub repo: String,
-    // `~/.factory`, or `FACTORY_HOME`.
     pub home: PathBuf,
 }
 
@@ -41,14 +39,12 @@ impl Project {
         Ok(dir.join(format!("{name}.log")))
     }
 
-    pub fn lock_file(&self, issue: u64) -> Result<PathBuf> {
+    fn lock_file(&self, issue: u64) -> Result<PathBuf> {
         let dir = self.dir().join("locks");
         fs::create_dir_all(&dir)?;
         Ok(dir.join(format!("{issue}.lock")))
     }
-}
 
-impl Project {
     // Holds #issue's lock for as long as the returned file lives. The OS lets go when the process
     // dies, so a crash leaves no stale lock.
     pub fn lock(&self, issue: u64) -> Result<File> {
@@ -68,19 +64,24 @@ impl Project {
             Err(TryLockError::WouldBlock) => {
                 let mut pid = String::new();
                 file.read_to_string(&mut pid)?;
-                bail!("#{issue} is already being driven by process {}", pid.trim())
+                bail!(
+                    "process {} is already driving #{issue}; wait for it or stop it",
+                    pid.trim()
+                )
             }
             Err(TryLockError::Error(e)) => Err(e.into()),
         }
     }
 
-    // Whether some process drives #issue now.
     pub fn driven(&self, issue: u64) -> bool {
-        self.lock(issue).is_err()
+        let Ok(path) = self.lock_file(issue) else {
+            return false;
+        };
+        File::open(path).is_ok_and(|f| matches!(f.try_lock_shared(), Err(TryLockError::WouldBlock)))
     }
 }
 
-pub fn home() -> Result<PathBuf> {
+fn home() -> Result<PathBuf> {
     let home = match env::var_os("FACTORY_HOME") {
         Some(home) => PathBuf::from(home),
         None => PathBuf::from(env::var_os("HOME").context("HOME is not set")?).join(".factory"),
@@ -93,10 +94,10 @@ fn repo_from_url(url: &str) -> Result<String> {
     let path = url.trim_end_matches('/').trim_end_matches(".git");
     let parts: Vec<&str> = path.rsplit(['/', ':']).take(2).collect();
     let [name, owner] = parts.as_slice() else {
-        bail!("cannot read owner/name from origin `{url}`");
+        bail!("origin `{url}` is not a GitHub repository URL");
     };
     if name.is_empty() || owner.is_empty() {
-        bail!("cannot read owner/name from origin `{url}`");
+        bail!("origin `{url}` is not a GitHub repository URL");
     }
     // The host follows any scheme and user, and ends at the first `/`, or `:` before a port or path.
     let rest = path.split_once("://").map_or(path, |(_, rest)| rest);
@@ -130,5 +131,27 @@ mod tests {
         ] {
             assert_eq!(repo_from_url(url).unwrap(), repo, "{url}");
         }
+    }
+
+    #[test]
+    fn checking_the_lock_leaves_it_free() {
+        let project = Project {
+            root: PathBuf::new(),
+            repo: "o/lock".into(),
+            home: env::temp_dir().join(format!("fx-lock-{}", std::process::id())),
+        };
+        assert!(!project.driven(1));
+        let held = project.lock(1).unwrap();
+        assert!(project.driven(1));
+        assert!(
+            project
+                .lock(1)
+                .unwrap_err()
+                .to_string()
+                .contains("already driving #1")
+        );
+        drop(held);
+        assert!(!project.driven(1));
+        fs::remove_dir_all(&project.home).unwrap();
     }
 }
