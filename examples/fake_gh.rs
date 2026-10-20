@@ -103,7 +103,11 @@ fn main() {
         args.first().map(String::as_str),
         args.get(1).map(String::as_str),
     ) {
-        (Some("auth"), Some("status")) => {}
+        (Some("auth"), Some("status")) => {
+            if env::var_os("FAKE_GH_SIGNED_OUT").is_some() {
+                fail("You are not logged into any GitHub hosts.");
+            }
+        }
         (Some("issue"), Some("list")) => {
             let fields = flag(&args, "--json").unwrap_or("number,title");
             let issues: Vec<Value> = load(store)["issues"]
@@ -165,6 +169,14 @@ fn main() {
                     issue["assignees"] = json!([who]);
                 }
             });
+        }
+        (Some("repo"), Some("view")) => println!("{}", json!({ "name": "app" })),
+        (Some("label"), Some("list")) => {
+            let labels: Vec<Value> = list(&mut load(store), "labels")
+                .into_iter()
+                .map(|name| json!({ "name": name }))
+                .collect();
+            println!("{}", json!(labels));
         }
         (Some("label"), Some("create")) => {
             let name = args

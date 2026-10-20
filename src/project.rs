@@ -17,7 +17,7 @@ impl Project {
         let root = git(Path::new("."), &["rev-parse", "--show-toplevel"])
             .context("fx must run inside a git repository")?;
         let origin = git(Path::new(&root), &["remote", "get-url", "origin"])
-            .context("this repository has no `origin`; fx needs one on GitHub")?;
+            .context("this repository has no `origin`; fx needs one on GitHub. Run `git remote add origin <url>`")?;
         Ok(Project {
             root: PathBuf::from(root),
             repo: repo_from_url(&origin)?,
@@ -151,7 +151,15 @@ mod tests {
                 .contains("already driving #1")
         );
         drop(held);
-        assert!(!project.driven(1));
+        // A process forked by a test running alongside holds the lock until it execs.
+        let free = (0..50).any(|_| {
+            let free = !project.driven(1);
+            if !free {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            free
+        });
+        assert!(free);
         fs::remove_dir_all(&project.home).unwrap();
     }
 }

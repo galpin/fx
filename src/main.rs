@@ -1,13 +1,10 @@
-// shortcut: the MVP lands command by command, so some helpers wait for their caller; remove once
-// `fx init` lands.
-#![allow(dead_code)]
-
 mod acp;
 mod bot;
 mod change;
 mod drive;
 mod gh;
 mod git;
+mod init;
 mod issues;
 mod log;
 mod merge;
@@ -102,6 +99,7 @@ fn main() -> ExitCode {
 fn run(command: Command) -> Result<()> {
     let ctx = Ctx::load()?;
     match command {
+        Command::Init => init::init(&ctx),
         Command::Issues => issues::list(&ctx),
         Command::Triage { issue } => {
             let ready = triage::triage(&ctx, issue)?.state == report::Triage::Ready;
@@ -121,6 +119,5 @@ fn run(command: Command) -> Result<()> {
             settings::show(&ctx.settings);
             Ok(())
         }
-        _ => anyhow::bail!("this command is not implemented yet"),
     }
 }

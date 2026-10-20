@@ -5,6 +5,7 @@ use crate::log::Event;
 use crate::out;
 use anyhow::{Context, Result, bail};
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 impl Steps<'_> {
@@ -103,39 +104,9 @@ impl Steps<'_> {
             }
             commit(&worktree, &format!("chore(openspec): archive {proposal}"))?;
         }
-        if git(&worktree, &["merge-base", "--is-ancestor", &old, "HEAD"]).is_err() {
-            bail!(
-                "#{}'s branch no longer starts from {base}; run `fx merge {}` again",
-                self.number,
-                self.number
-            );
-        }
-        let tree = git(&worktree, &["rev-parse", "HEAD^{tree}"])?;
         let message = format!("{}\n\nFixes #{}", message.trim(), self.number);
-        let squashed = git(
-            &worktree,
-            &["commit-tree", &tree, "-p", &old, "-m", &message],
-        )?;
-        let checked_out = git(root, &["symbolic-ref", "--short", "-q", "HEAD"]).ok();
-        if checked_out.as_deref() == Some(base.as_str()) {
-            git(root, &["merge", "-q", "--ff-only", &squashed]).with_context(|| {
-                format!(
-                    "your checkout of {base} has edits in the way, or {base} moved; commit or stash them, then run `fx merge {}`",
-                    self.number
-                )
-            })?;
-        } else {
-            git(
-                root,
-                &["update-ref", &format!("refs/heads/{base}"), &squashed, &old],
-            )
-            .with_context(|| {
-                format!(
-                    "{base} moved during the merge; run `fx merge {}` again",
-                    self.number
-                )
-            })?;
-        }
+        let retry = format!("fx merge {}", self.number);
+        let squashed = land_commit(root, &worktree, base, &old, &message, &retry)?;
         self.finish(&squashed)
     }
 
@@ -160,8 +131,40 @@ impl Steps<'_> {
     }
 }
 
+// Commits the worktree's tree as one commit on `base`, whose tip must still be `old`, and moves
+// `base` to it. `retry` is the command to run again when something is in the way.
+pub(crate) fn land_commit(
+    root: &Path,
+    worktree: &Path,
+    base: &str,
+    old: &str,
+    message: &str,
+    retry: &str,
+) -> Result<String> {
+    if git(worktree, &["merge-base", "--is-ancestor", old, "HEAD"]).is_err() {
+        bail!("the branch no longer starts from {base}; run `{retry}` again");
+    }
+    let tree = git(worktree, &["rev-parse", "HEAD^{tree}"])?;
+    let squashed = git(worktree, &["commit-tree", &tree, "-p", old, "-m", message])?;
+    let checked_out = git(root, &["symbolic-ref", "--short", "-q", "HEAD"]).ok();
+    if checked_out.as_deref() == Some(base) {
+        git(root, &["merge", "-q", "--ff-only", &squashed]).with_context(|| {
+            format!(
+                "your checkout of {base} has edits in the way, or {base} moved; commit or stash them, then run `{retry}`"
+            )
+        })?;
+    } else {
+        git(
+            root,
+            &["update-ref", &format!("refs/heads/{base}"), &squashed, old],
+        )
+        .with_context(|| format!("{base} moved during the merge; run `{retry}` again"))?;
+    }
+    Ok(squashed)
+}
+
 // The path of another worktree that has `branch` checked out, if any.
-fn checked_out_elsewhere(root: &std::path::Path, branch: &str) -> Result<Option<String>> {
+fn checked_out_elsewhere(root: &Path, branch: &str) -> Result<Option<String>> {
     let list = git(root, &["worktree", "list", "--porcelain"])?;
     let wanted = format!("branch refs/heads/{branch}");
     let root = std::fs::canonicalize(root)?;

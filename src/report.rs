@@ -184,6 +184,23 @@ pub struct Message {
     pub message: String,
 }
 
+// The verifier's proposal for a repository: how to set a worktree up and how to check it.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Checks {
+    #[serde(default)]
+    pub setup: String,
+    pub checks: Vec<Found>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Found {
+    pub name: String,
+    pub command: String,
+    pub found: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

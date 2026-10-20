@@ -119,7 +119,7 @@ fx init
 - factory's labels;
 - optionally, a skill that lets bots drive your app to verify changes.
 
-That setup arrives as an ordinary change, so the first thing you merge with factory is factory's own setup.
+That setup lands as one commit, `chore: set up factory`, on your current branch. It is not a change, so it has no issue.
 
 Then work through an issue:
 
@@ -170,8 +170,8 @@ Sets factory up in this repository. Run it again at any time; it offers only wha
    - OpenSpec, if the repository has none;
    - factory's labels, which it creates on GitHub straight away, because labels live there and not in the repository.
 6. **Offers a verify skill**, written by the verifier, that drives your app to check a change. Without one, your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app.
-7. **Builds the setup as a change.** The change holds `.factory/settings.jsonc` and whatever you accepted, and factory verifies and reviews it like any other.
-8. **Asks** `Merge? [y]es / [l]ater`. **Later** exits; `fx init` asks again.
+7. **Builds the setup** in a worktree on the branch `fx/setup`: `.factory/settings.jsonc` with your checks, and whatever you accepted. It is not a change, so it has no issue and no events in the log.
+8. **Asks** `Merge? [y]es / [l]ater`. **Yes** lands the setup as one commit, `chore: set up factory`, the way `fx merge` lands a change; nothing is pushed. **Later** exits; `fx init` asks again.
 
 ### fx issues
 

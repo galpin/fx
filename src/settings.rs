@@ -189,7 +189,7 @@ pub fn load(project: &Project) -> Result<Loaded> {
 }
 
 // JSON with comments and trailing commas, as VS Code reads its settings, and nothing looser.
-const JSONC: jsonc_parser::ParseOptions = jsonc_parser::ParseOptions {
+pub(crate) const JSONC: jsonc_parser::ParseOptions = jsonc_parser::ParseOptions {
     allow_comments: true,
     allow_trailing_commas: true,
     allow_loose_object_property_names: false,

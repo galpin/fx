@@ -201,6 +201,18 @@ impl Gh {
         Ok(())
     }
 
+    pub fn labels(&self) -> Result<Vec<String>> {
+        let args = [
+            "label", "list", "--repo", &self.repo, "--limit", "1000", "--json", "name",
+        ];
+        let labels: Vec<Label> = parse(&gh(&args, None)?, &args)?;
+        Ok(labels.into_iter().map(|l| l.name).collect())
+    }
+
+    pub fn exists(&self) -> bool {
+        gh(&["repo", "view", &self.repo, "--json", "name"], None).is_ok()
+    }
+
     pub fn signed_in(&self) -> bool {
         gh(&["auth", "status"], None).is_ok()
     }
