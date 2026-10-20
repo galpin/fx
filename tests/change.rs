@@ -212,3 +212,55 @@ fn yolo_builds_without_triage_or_a_proposal() {
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(types(&sandbox), ["started", "checked", "messaged"]);
 }
+
+#[test]
+fn merging_lands_one_commit_and_fast_forwards_the_checkout() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx_with(&["shape", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        git(&sandbox.repo, &["log", "--format=%s", "-2"]),
+        "fix(delivery): send each reminder once\nchore: start"
+    );
+    let body = git(&sandbox.repo, &["log", "-1", "--format=%b"]);
+    assert!(body.ends_with("Fixes #12"), "{body}");
+    assert!(
+        sandbox.repo.join("src/send.js").exists(),
+        "the checkout was fast-forwarded"
+    );
+    let archived = git(&sandbox.repo, &["ls-files", "openspec"]);
+    assert!(
+        archived.contains("archive/") && archived.contains("send-once"),
+        "{archived}"
+    );
+    assert!(!sandbox.home.join("test__app/worktrees/12").exists());
+    assert!(sandbox.labels(12).contains(&"fx: merged".into()));
+    assert!(text(&sandbox.fx(&["merge", "12"])).contains("no change to merge"));
+}
+
+#[test]
+fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    git(&sandbox.repo, &["checkout", "-q", "-b", "elsewhere"]);
+    let out = sandbox.fx_with(&["merge", "12"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!sandbox.repo.join("src/send.js").exists());
+    assert_eq!(
+        git(&sandbox.repo, &["log", "-1", "--format=%s", "main"]),
+        "fix(delivery): send each reminder once"
+    );
+}

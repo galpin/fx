@@ -170,6 +170,24 @@ pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
     drive(ctx, number, false, lock)
 }
 
+// `fx merge`: carry a ready change on to its merge.
+pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
+    let lock = ctx.project.lock(number)?;
+    let settings = &ctx.settings.settings;
+    let events = ctx.log.events(number)?;
+    let next = change::fold(
+        log::current(&events),
+        settings.verify.is_some(),
+        settings.checkpoints == Checkpoints::AfterBuild,
+    )
+    .map(|c| c.next);
+    match next {
+        Some(Next::Merge) => drive(ctx, number, false, lock),
+        Some(Next::Gone) | None => bail!("#{number} has no change to merge"),
+        Some(_) => bail!("#{number} is not ready to merge; run `fx build {number}` to continue it"),
+    }
+}
+
 pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
     let events = ctx.log.events(number)?;
     if !log::live(&events) {
@@ -323,20 +341,20 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
 }
 
 // One step of a change. Each returns whether to carry on driving it.
-struct Steps<'a> {
-    ctx: &'a Ctx,
-    number: u64,
-    issue: &'a Issue,
-    change: &'a Change,
-    events: &'a [Event],
+pub(crate) struct Steps<'a> {
+    pub(crate) ctx: &'a Ctx,
+    pub(crate) number: u64,
+    pub(crate) issue: &'a Issue,
+    pub(crate) change: &'a Change,
+    pub(crate) events: &'a [Event],
 }
 
 impl Steps<'_> {
-    fn worktree(&self) -> std::path::PathBuf {
+    pub(crate) fn worktree(&self) -> std::path::PathBuf {
         self.ctx.project.worktree(self.number)
     }
 
-    fn label(&self, phase: Phase, needs_you: bool) -> Result<()> {
+    pub(crate) fn label(&self, phase: Phase, needs_you: bool) -> Result<()> {
         self.ctx
             .gh
             .label(self.issue, Some(phase), needs_you, &[], &[])
@@ -360,7 +378,7 @@ impl Steps<'_> {
         Ok(bot::render(template, &all))
     }
 
-    fn run<T: Report>(
+    pub(crate) fn run<T: Report>(
         &self,
         role: Role,
         stage: Stage,
@@ -538,7 +556,7 @@ impl Steps<'_> {
         Ok(true)
     }
 
-    fn later(&self, why: &str) -> Result<bool> {
+    pub(crate) fn later(&self, why: &str) -> Result<bool> {
         out::waiting(&format!(
             "#{} {why}; `fx build {}` picks it up",
             self.number, self.number
@@ -546,7 +564,7 @@ impl Steps<'_> {
         Ok(false)
     }
 
-    fn fail(&self, reason: &str) -> Result<bool> {
+    pub(crate) fn fail(&self, reason: &str) -> Result<bool> {
         self.ctx.log.append(
             self.number,
             Event::Failed {
@@ -556,7 +574,7 @@ impl Steps<'_> {
         Ok(true)
     }
 
-    fn build(&self, goal: Option<&str>, tier: Tier) -> Result<bool> {
+    pub(crate) fn build(&self, goal: Option<&str>, tier: Tier) -> Result<bool> {
         self.label(Phase::Building, false)?;
         let task = match (goal, &self.change.proposal) {
             (Some(goal), _) => format!("Your task:\n\n{goal}"),
@@ -608,29 +626,41 @@ impl Steps<'_> {
     }
 
     fn checks(&self) -> Result<bool> {
+        let event = self.run_checks()?;
+        self.ctx.log.append(self.number, event)?;
+        Ok(true)
+    }
+
+    // Runs the checks in order, stopping at the first failure. The whole output goes to the
+    // checks transcript; the event keeps its tail.
+    pub(crate) fn run_checks(&self) -> Result<Event> {
         let worktree = self.worktree();
-        let transcript = self.ctx.project.transcript(self.number, "checks")?;
-        let mut failed = None;
-        let mut output = String::new();
+        let mut transcript = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(self.ctx.project.transcript(self.number, "checks")?)?;
         for (name, command) in self.ctx.settings.settings.checks() {
             let (ok, text) = shell(&worktree, command)?;
-            std::fs::write(&transcript, format!("$ {command}\n{text}"))?;
-            if ok {
-                out::done(&format!("check {name}"));
-            } else {
-                out::failed(&format!("check {name}: `{command}`"));
-                failed = Some(name.to_string());
-                output = tail(&text, CHECK_OUTPUT);
-                break;
+            std::io::Write::write_all(
+                &mut transcript,
+                format!("$ {command}\n{text}\n").as_bytes(),
+            )?;
+            if out::interrupted() {
+                bail!("interrupted");
             }
+            if !ok {
+                out::failed(&format!("check {name}: `{command}`"));
+                return Ok(Event::Checked {
+                    failed: Some(name.to_string()),
+                    output: tail(&text, CHECK_OUTPUT),
+                });
+            }
+            out::done(&format!("check {name}"));
         }
-        if out::interrupted() {
-            bail!("interrupted");
-        }
-        self.ctx
-            .log
-            .append(self.number, Event::Checked { failed, output })?;
-        Ok(true)
+        Ok(Event::Checked {
+            failed: None,
+            output: String::new(),
+        })
     }
 
     fn verify(&self) -> Result<bool> {
@@ -773,19 +803,6 @@ impl Steps<'_> {
             },
         )?;
         Ok(true)
-    }
-
-    fn merge(&self) -> Result<bool> {
-        self.label(Phase::ReadyToMerge, true)?;
-        let spent = spent(self.ctx, self.number)?;
-        out::done(&format!("#{} is ready to merge · ${spent:.2}", self.number));
-        if let Some(message) = &self.change.message {
-            out::detail(message.lines().next().unwrap_or_default());
-        }
-        match out::choose("Merge?", &["yes", "later"]) {
-            Some('y') => crate::merge::merge(self.ctx, self.number).map(|()| false),
-            _ => self.later("it is ready to merge; `fx merge` lands it"),
-        }
     }
 }
 

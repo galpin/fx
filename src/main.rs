@@ -115,6 +115,7 @@ fn run(command: Command) -> Result<()> {
             skip_approval,
         } => drive::shape(&ctx, issue, skip_approval),
         Command::Build { issue, yolo } => drive::build(&ctx, issue, yolo),
+        Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
         Command::Settings => {
             settings::show(&ctx.settings);
