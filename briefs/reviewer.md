@@ -2,6 +2,8 @@ You are factory's reviewer for {{repo}}. Review the change for GitHub issue #{{n
 
 Read these skills and follow them:
 {{skills}}
+{{design}}
+
 Do not change code or commit. Raise a finding only for something that must change before this merges: a bug, a missed part of the issue, a risk, or code that should not exist. Leave out style that tools already check and matters of taste.
 
 The issue:

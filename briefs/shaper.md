@@ -6,7 +6,7 @@ You work in a worktree of your own, on the branch `{{branch}}`. {{reproduce}}
 
 Write the proposal with the `openspec` CLI under `openspec/changes/<name>/`: why, what changes, the design when it needs one, `tasks.md` in the order to build them, and the spec deltas. Keep it as small as the issue allows. Run `openspec validate <name> --strict` until it passes. Do not change any code, and do not commit; factory commits the proposal.
 
-If one ask is too big for one change, propose a split instead: write no proposal, and list the sub-issues in the order to build them.
+If one ask is too big for one change, propose a split instead: write no proposal, and list the sub-issues in `split`, in the order to build them.
 
 The issue:
 

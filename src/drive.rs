@@ -17,13 +17,14 @@ const REVIEWER: &str = include_str!("../briefs/reviewer.md");
 const LEAD: &str = include_str!("../briefs/lead.md");
 const SCRIBE: &str = include_str!("../briefs/scribe.md");
 const CHECK_OUTPUT: usize = 4000;
+const INVALID: &str = "`openspec validate --strict` fails on the proposal:";
 
 impl Report for reports::Shape {
     fn check(&self) -> Result<(), String> {
         if self.split.is_empty() && self.proposal.trim().is_empty() {
             return Err("`proposal` is required unless you propose a split".into());
         }
-        if !self.split.is_empty() && self.split.len() < 2 {
+        if self.split.len() == 1 {
             return Err("a split needs at least two sub-issues".into());
         }
         Ok(())
@@ -140,13 +141,13 @@ fn describe(call: &LeadCall) -> String {
     }
 }
 
-// `fx shape`: triage if needed, start the change, and drive it.
 pub fn shape(ctx: &Ctx, number: u64, skip_approval: bool) -> Result<()> {
     if log::live(&ctx.log.events(number)?) {
         bail!("#{number} already has a change; run `fx build {number}` to continue it");
     }
     let issue = ctx.gh.view(number)?;
-    let ready = fresh_verdict(ctx, &issue)?.is_some_and(|v| v.state == Triage::Ready);
+    let fresh = verdict(ctx, number)?.filter(|(_, basis)| *basis == triage::basis(&issue));
+    let ready = fresh.is_some_and(|(v, _)| v.state == Triage::Ready);
     if !ready && triage::triage(ctx, number)?.state != Triage::Ready {
         return Ok(());
     }
@@ -155,7 +156,6 @@ pub fn shape(ctx: &Ctx, number: u64, skip_approval: bool) -> Result<()> {
     drive(ctx, number, skip_approval, lock)
 }
 
-// `fx build`: carry a change on, or start a yolo one.
 pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
     let live = log::live(&ctx.log.events(number)?);
     let lock = ctx.project.lock(number)?;
@@ -170,18 +170,11 @@ pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
     drive(ctx, number, false, lock)
 }
 
-// `fx merge`: carry a ready change on to its merge.
+// Carries a ready change on to its merge.
 pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
     let lock = ctx.project.lock(number)?;
-    let settings = &ctx.settings.settings;
     let events = ctx.log.events(number)?;
-    let next = change::fold(
-        log::current(&events),
-        settings.verify.is_some(),
-        settings.checkpoints == Checkpoints::AfterBuild,
-    )
-    .map(|c| c.next);
-    match next {
+    match current(ctx, &events).map(|c| c.next) {
         Some(Next::Merge) => drive(ctx, number, false, lock),
         Some(Next::Gone) | None => bail!("#{number} has no change to merge"),
         Some(_) => bail!("#{number} is not ready to merge; run `fx build {number}` to continue it"),
@@ -207,7 +200,23 @@ pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
     Ok(())
 }
 
+fn current(ctx: &Ctx, events: &[Event]) -> Option<Change> {
+    let settings = &ctx.settings.settings;
+    change::fold(
+        log::current(events),
+        settings.verify.is_some(),
+        settings.checkpoints == Checkpoints::AfterBuild,
+    )
+}
+
 fn discard(ctx: &Ctx, number: u64, change: &[Event]) -> Result<()> {
+    if let Some(Event::Started { branch, .. }) = change.first() {
+        remove_worktree(ctx, number, branch)?;
+    }
+    ctx.log.append(number, Event::Dropped)
+}
+
+pub(crate) fn remove_worktree(ctx: &Ctx, number: u64, branch: &str) -> Result<()> {
     let worktree = ctx.project.worktree(number);
     if worktree.exists() {
         git(
@@ -215,29 +224,21 @@ fn discard(ctx: &Ctx, number: u64, change: &[Event]) -> Result<()> {
             &["worktree", "remove", "--force", &worktree.to_string_lossy()],
         )?;
     }
-    if let Some(Event::Started { branch, .. }) = change.first() {
-        let _ = git(&ctx.project.root, &["branch", "-D", branch]);
-    }
-    ctx.log.append(number, Event::Dropped)
+    let _ = git(&ctx.project.root, &["branch", "-D", branch]);
+    Ok(())
 }
 
-// The issue's latest verdict, if nothing has changed on the issue since.
-fn fresh_verdict(ctx: &Ctx, issue: &Issue) -> Result<Option<reports::Verdict>> {
-    let basis = triage::basis(issue);
+// The issue's latest verdict and its basis.
+fn verdict(ctx: &Ctx, number: u64) -> Result<Option<(reports::Verdict, String)>> {
     Ok(ctx
         .log
-        .events(issue.number)?
+        .events(number)?
         .into_iter()
         .rev()
         .find_map(|e| match e {
-            Event::Triaged {
-                verdict,
-                basis: then,
-            } if then == basis => Some(Some(verdict)),
-            Event::Triaged { .. } => Some(None),
+            Event::Triaged { verdict, basis } => Some((verdict, basis)),
             _ => None,
-        })
-        .flatten())
+        }))
 }
 
 fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
@@ -248,13 +249,7 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
     }
     let branch = format!("fx/{}-{}", issue.number, slug(&issue.title));
     let worktree = ctx.project.worktree(issue.number);
-    if worktree.exists() {
-        git(
-            root,
-            &["worktree", "remove", "--force", &worktree.to_string_lossy()],
-        )?;
-    }
-    let _ = git(root, &["branch", "-D", &branch]);
+    remove_worktree(ctx, issue.number, &branch)?;
     git(
         root,
         &[
@@ -267,41 +262,39 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
             &base,
         ],
     )?;
-    ctx.gh.label(issue, Some(Phase::Queued), false, &[], &[])?;
-    ctx.log.append(
-        issue.number,
-        Event::Started {
-            branch: branch.clone(),
-            base: base.clone(),
-            yolo,
-        },
-    )?;
     let setup = ctx.settings.settings.setup.trim();
     if !setup.is_empty() {
         out::step(&format!("setting up the worktree: {setup}"));
         let (ok, output) = shell(&worktree, setup)?;
         if !ok {
+            remove_worktree(ctx, issue.number, &branch)?;
             bail!(
-                "setup `{setup}` failed in {}:\n{}",
-                worktree.display(),
+                "setup `{setup}` failed, so #{} was not started:\n{}",
+                issue.number,
                 tail(&output, CHECK_OUTPUT)
             );
         }
     }
+    ctx.gh.label(issue, Some(Phase::Queued), false, &[], &[])?;
+    ctx.log.append(
+        issue.number,
+        Event::Started {
+            branch: branch.clone(),
+            base,
+            yolo,
+        },
+    )?;
     out::detail(&format!("{branch} in {}", worktree.display()));
     Ok(())
 }
 
 fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> Result<()> {
-    let settings = &ctx.settings.settings;
-    let verify = settings.verify.is_some();
-    let checkpoint = settings.checkpoints == Checkpoints::AfterBuild;
     loop {
         if out::interrupted() {
             bail!("interrupted");
         }
         let events = ctx.log.events(number)?;
-        let Some(change) = change::fold(log::current(&events), verify, checkpoint) else {
+        let Some(change) = current(ctx, &events) else {
             bail!("#{number} has no change");
         };
         let issue = ctx.gh.view(number)?;
@@ -360,22 +353,26 @@ impl Steps<'_> {
             .label(self.issue, Some(phase), needs_you, &[], &[])
     }
 
-    fn values(&self) -> Vec<(&'static str, String)> {
-        vec![
-            ("repo", self.ctx.project.repo.clone()),
-            ("number", self.number.to_string()),
-            ("branch", self.change.branch.clone()),
-            ("base", self.change.base.clone()),
-            ("issue", triage::issue_text(self.issue)),
-        ]
-    }
-
     fn brief(&self, template: &str, role: Role, more: &[(&str, String)]) -> Result<String> {
-        let mut values = self.values();
-        values.push(("skills", bot::skill_list(self.ctx, role)?));
-        let mut all: Vec<(&str, &str)> = values.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        all.extend(more.iter().map(|(k, v)| (*k, v.as_str())));
-        Ok(bot::render(template, &all))
+        let (number, issue) = (self.number.to_string(), triage::issue_text(self.issue));
+        let skills = bot::skill_list(self.ctx, role)?;
+        let design = match &self.change.proposal {
+            Some(p) => format!(
+                "The approved design is in `openspec/changes/{p}/`; a task it lists that the change misses is a finding."
+            ),
+            None => String::new(),
+        };
+        let mut values = vec![
+            ("repo", self.ctx.project.repo.as_str()),
+            ("number", number.as_str()),
+            ("branch", self.change.branch.as_str()),
+            ("base", self.change.base.as_str()),
+            ("issue", issue.as_str()),
+            ("skills", skills.as_str()),
+            ("design", design.as_str()),
+        ];
+        values.extend(more.iter().map(|(k, v)| (*k, v.as_str())));
+        Ok(bot::render(template, &values))
     }
 
     pub(crate) fn run<T: Report>(
@@ -414,7 +411,7 @@ impl Steps<'_> {
         self.label(Phase::Shaping, false)?;
         let reproduce = match (
             self.ctx.settings.settings.verify.as_deref(),
-            kind(self.ctx, self.number)?,
+            verdict(self.ctx, self.number)?.map(|(v, _)| v.kind),
         ) {
             (Some(skill), Some(Kind::Bug)) => format!(
                 "This is a bug: reproduce it first with the project's verify skill, `{skill}`, and say in the proposal what you saw."
@@ -425,7 +422,7 @@ impl Steps<'_> {
             String::new()
         } else {
             format!(
-                "\nThe person asked you to revise your earlier proposal, which is in the worktree:\n{notes}\n"
+                "\nThe person asked you to revise your earlier proposal, which is in the worktree. Edit it in place, under the same name:\n{notes}\n"
             )
         };
         let brief = self.brief(
@@ -433,14 +430,20 @@ impl Steps<'_> {
             Role::Shaper,
             &[
                 ("reproduce", reproduce),
-                ("notes", triage_notes(self.ctx, self.number)?),
+                (
+                    "notes",
+                    verdict(self.ctx, self.number)?
+                        .map(|(v, _)| v.notes)
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or_else(|| "none".into()),
+                ),
                 ("revision", revision),
             ],
         )?;
         let tier = bot::tier(self.ctx, Role::Shaper);
         let Some(shape) = self.run::<reports::Shape>(Role::Shaper, Stage::Shape, tier, brief)?
         else {
-            return self.fail("the shaper got stuck");
+            return self.later("was not shaped, because the shaper got stuck");
         };
         if !shape.split.is_empty() {
             let list: String = shape
@@ -465,7 +468,7 @@ impl Steps<'_> {
             return Ok(false);
         }
         let worktree = self.worktree();
-        if self.ctx.project.root.join("openspec").is_dir() || worktree.join("openspec").is_dir() {
+        if worktree.join("openspec").is_dir() {
             let (ok, output) = shell(
                 &worktree,
                 &format!(
@@ -474,10 +477,23 @@ impl Steps<'_> {
                 ),
             )?;
             if !ok {
-                return self.fail(&format!(
-                    "the proposal does not validate:\n{}",
-                    tail(&output, CHECK_OUTPUT)
-                ));
+                let output = tail(&output, CHECK_OUTPUT);
+                let tries = self
+                    .events
+                    .iter()
+                    .filter(|e| matches!(e, Event::Revised { notes } if notes.starts_with(INVALID)))
+                    .count();
+                if tries >= 2 {
+                    return self.fail(&format!("the proposal still does not validate:\n{output}"));
+                }
+                out::waiting("the proposal does not validate; the shaper fixes it");
+                self.ctx.log.append(
+                    self.number,
+                    Event::Revised {
+                        notes: format!("{INVALID}\n{output}"),
+                    },
+                )?;
+                return Ok(true);
             }
         }
         commit(
@@ -603,7 +619,7 @@ impl Steps<'_> {
             .map(|(_, command)| format!("`{command}`"))
             .collect();
         let checks = if checks.is_empty() {
-            "there are none.".into()
+            "there are none".into()
         } else {
             checks.join(", ")
         };
@@ -674,7 +690,7 @@ impl Steps<'_> {
         self.label(Phase::Building, true)?;
         out::heading(&format!("#{} is built and its checks pass", self.number));
         out::detail(&format!("look at it in {}", self.worktree().display()));
-        match out::choose("Go on to review?", &["yes", "revise", "later"]) {
+        match out::choose("Go on?", &["yes", "revise", "later"]) {
             Some('y') => {
                 let notes =
                     out::ask("Notes for the steps to come (enter for none):").unwrap_or_default();
@@ -729,20 +745,18 @@ impl Steps<'_> {
         )?;
         let tier = bot::tier(self.ctx, Role::Lead);
         let Some(call) = self.run::<LeadCall>(Role::Lead, Stage::Lead, tier, brief)? else {
-            return self.fail("the lead got stuck");
+            return self.later("is waiting, because the lead got stuck");
         };
-        let name = match &call {
-            LeadCall::RunStep { .. } => "run_step",
-            LeadCall::WaiveFinding { .. } => "waive_finding",
-            LeadCall::AskYou { .. } => "ask_you",
-            LeadCall::GiveUp { .. } => "give_up",
-        };
-        let call = if tools.contains(&name) {
-            call
-        } else {
+        let over = matches!(
+            call,
+            LeadCall::RunStep { .. } | LeadCall::WaiveFinding { .. }
+        );
+        let call = if over && self.change.calls >= BUDGET {
             LeadCall::GiveUp {
-                reason: format!("the lead chose `{name}`, which it was not offered"),
+                reason: format!("the lead has used its {BUDGET} calls"),
             }
+        } else {
+            call
         };
         out::detail(&format!("lead: {}", describe(&call)));
         self.ctx.log.append(self.number, Event::Led { call })?;
@@ -788,20 +802,23 @@ impl Steps<'_> {
     }
 
     fn message(&self) -> Result<bool> {
-        let kind = kind(self.ctx, self.number)?.unwrap_or(Kind::Chore);
-        let brief = self.brief(SCRIBE, Role::Scribe, &[("type", commit_type(kind).into())])?;
+        let kind = verdict(self.ctx, self.number)?.map_or(Kind::Chore, |(v, _)| v.kind);
+        let kind = commit_type(kind);
+        let brief = self.brief(SCRIBE, Role::Scribe, &[("type", kind.into())])?;
         let tier = bot::tier(self.ctx, Role::Scribe);
-        let Some(message) =
-            self.run::<reports::Message>(Role::Scribe, Stage::Message, tier, brief)?
-        else {
-            return self.fail("the scribe got stuck");
-        };
-        self.ctx.log.append(
-            self.number,
-            Event::Messaged {
-                message: message.message.trim().to_string(),
+        let written = self.run::<reports::Message>(Role::Scribe, Stage::Message, tier, brief)?;
+        // A stuck scribe shouldn't cost finished work; the issue's title will do, and the person can
+        // edit it at the merge.
+        let message = written.map_or_else(
+            || {
+                let subject: String = self.issue.title.to_lowercase().chars().take(60).collect();
+                format!("{kind}: {subject}")
             },
-        )?;
+            |m| m.message.trim().to_string(),
+        );
+        self.ctx
+            .log
+            .append(self.number, Event::Messaged { message })?;
         Ok(true)
     }
 }
@@ -828,27 +845,6 @@ fn commit_type(kind: Kind) -> &'static str {
         Kind::Docs => "docs",
         Kind::Chore | Kind::Question => "chore",
     }
-}
-
-fn kind(ctx: &Ctx, number: u64) -> Result<Option<Kind>> {
-    Ok(ctx.log.events(number)?.iter().rev().find_map(|e| match e {
-        Event::Triaged { verdict, .. } => Some(verdict.kind),
-        _ => None,
-    }))
-}
-
-fn triage_notes(ctx: &Ctx, number: u64) -> Result<String> {
-    Ok(ctx
-        .log
-        .events(number)?
-        .iter()
-        .rev()
-        .find_map(|e| match e {
-            Event::Triaged { verdict, .. } => Some(verdict.notes.clone()),
-            _ => None,
-        })
-        .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| "none".into()))
 }
 
 fn history(events: &[Event]) -> String {
@@ -879,9 +875,9 @@ fn history(events: &[Event]) -> String {
             } => format!("check `{check}` failed"),
             Event::Led { call } => format!("lead: {}", describe(call)),
             Event::Answered { question, answer } => {
-                format!("you were asked {question} and answered {answer}")
+                format!("the person was asked {question} and answered {answer}")
             }
-            Event::Revised { notes } => format!("you asked for a revision: {notes}"),
+            Event::Revised { notes } => format!("the person asked for a revision: {notes}"),
             _ => continue,
         };
         lines.push_str(&format!("- {line}\n"));
@@ -889,7 +885,6 @@ fn history(events: &[Event]) -> String {
     lines
 }
 
-// What the issue's attempts have cost so far.
 fn spent(ctx: &Ctx, number: u64) -> Result<f64> {
     Ok(ctx
         .log
@@ -963,7 +958,6 @@ fn overlaps(ctx: &Ctx, number: u64, files: &[String]) -> Result<Vec<(u64, Vec<St
     Ok(found)
 }
 
-// Commits whatever the worktree holds, if anything.
 pub fn commit(dir: &std::path::Path, message: &str) -> Result<()> {
     git(dir, &["add", "-A"])?;
     if git(dir, &["diff", "--cached", "--quiet"]).is_err() {

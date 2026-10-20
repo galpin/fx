@@ -254,7 +254,7 @@ The rest of the process, in order:
 Along the way:
 - **Questions.** When the lead needs you, it asks with numbered options and its recommendation marked, or you answer in your own words.
 - **A stale proposal.** When the specs a proposal touches change on the base branch, factory shapes it again and asks for your approval again.
-- **Failure.** When the lead gives up, factory labels the issue `fx: failed`, prints the reason, and exits `1`. It keeps the worktree for you to look at until you drop it.
+- **Failure.** When the lead gives up, factory labels the issue `fx: failed`, prints the reason, and exits `1`. It keeps the worktree for you to look at until you drop it. A stuck shaper or lead doesn't fail the change; it waits, and `fx build` tries again.
 
 **`--yolo`** starts a change for an issue that has none, and builds it straight away. It skips triage, the proposal and your approval, and works without OpenSpec. Checks, verify, review and your merge still apply.
 

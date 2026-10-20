@@ -26,7 +26,6 @@ pub enum Next {
     Gone,
 }
 
-// What the log says about a change, and what to do next.
 #[derive(Debug)]
 pub struct Change {
     pub next: Next,
@@ -54,11 +53,11 @@ impl Change {
     }
 
     pub fn tools(&self) -> Vec<&'static str> {
-        let mut tools = vec!["ask_you", "give_up"];
         if self.calls < BUDGET {
-            tools.splice(0..0, ["run_step", "waive_finding"]);
+            vec!["run_step", "waive_finding", "ask_you", "give_up"]
+        } else {
+            vec!["ask_you", "give_up"]
         }
-        tools
     }
 }
 
@@ -93,17 +92,17 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
     let (mut verified, mut checkpointed, mut reviewed) = (false, false, false);
     let mut fixes = 0;
     let mut trouble = String::new();
+    let mut revisions: Vec<String> = Vec::new();
     let mut stages: HashMap<u32, Stage> = HashMap::new();
-    // Where the change goes once its checks pass.
     let after_checks = |c: &Change, verified: bool, checkpointed: bool, reviewed: bool| {
         if !c.open_findings().is_empty() {
             Next::Lead {
                 trouble: "findings are still open after the fix".into(),
             }
-        } else if reviewed {
-            Next::Message
         } else if verify && !verified {
             Next::Verify
+        } else if reviewed {
+            Next::Message
         } else if checkpoint && !checkpointed {
             Next::Checkpoint
         } else {
@@ -129,13 +128,15 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                 change.next = Next::Build;
             }
             Event::Revised { notes } if !approved => {
+                revisions.push(notes.clone());
                 change.next = Next::Shape {
-                    notes: notes.clone(),
+                    notes: revisions.join("\n"),
                 }
             }
             Event::Revised { notes } => {
                 change.notes.push(notes.clone());
                 checkpointed = false;
+                verified = false;
                 change.next = Next::Step {
                     goal: format!("Make the changes the person asked for: {notes}"),
                     tier: change.tier,
@@ -156,25 +157,32 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                     let (Resolution::Fixed { finding } | Resolution::Waived { finding, .. }) = r;
                     change.resolved.insert(*finding);
                 }
-                let first = change.findings.len() as u32 + 1;
-                let numbered: Vec<Finding> = findings
-                    .iter()
-                    .zip(first..)
-                    .map(|(f, id)| Finding { id, ..f.clone() })
-                    .collect();
-                change.findings.extend(numbered);
-                let stage = stages.get(attempt).copied();
+                let stage = stages.get(attempt).copied().unwrap_or(Stage::Build);
+                // Only verify and review raise findings; a builder's would be noise.
+                if matches!(stage, Stage::Verify | Stage::Review) {
+                    let first = change.findings.len() as u32 + 1;
+                    let numbered = findings
+                        .iter()
+                        .zip(first..)
+                        .map(|(f, id)| Finding { id, ..f.clone() });
+                    change.findings.extend(numbered);
+                }
                 change.next = match (stage, outcome) {
-                    (_, Outcome::Interrupted) | (Some(Stage::Shape | Stage::Lead), _) => continue,
-                    (Some(Stage::Message), _) => continue,
-                    (_, Outcome::Stuck) => {
-                        trouble = format!("a {stage:?} step got stuck: {summary}").to_lowercase();
-                        Next::Lead {
-                            trouble: trouble.clone(),
-                        }
+                    (_, Outcome::Interrupted)
+                    | (
+                        Stage::Shape | Stage::Lead | Stage::Message | Stage::Triage | Stage::Init,
+                        _,
+                    ) => {
+                        continue;
                     }
-                    (Some(Stage::Build | Stage::Fix), _) => Next::Checks,
-                    (Some(Stage::Verify), _) => {
+                    (_, Outcome::Stuck) => Next::Lead {
+                        trouble: format!(
+                            "the {} step got stuck: {summary}",
+                            format!("{stage:?}").to_lowercase()
+                        ),
+                    },
+                    (Stage::Build | Stage::Fix, _) => Next::Checks,
+                    (Stage::Verify, _) => {
                         verified = true;
                         if findings.is_empty() {
                             after_checks(&change, verified, checkpointed, reviewed)
@@ -182,15 +190,15 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                             fix_findings(&change)
                         }
                     }
-                    (Some(Stage::Review), _) => {
+                    (Stage::Review, _) => {
                         reviewed = true;
                         if findings.is_empty() {
                             Next::Message
                         } else {
+                            verified = false;
                             fix_findings(&change)
                         }
                     }
-                    _ => continue,
                 };
             }
             Event::Checked { failed: None, .. } => {
@@ -203,9 +211,8 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
             } => {
                 fixes += 1;
                 change.next = if fixes > MAX_FIXES {
-                    trouble = format!("the `{check}` check still fails after {MAX_FIXES} fixes");
                     Next::Lead {
-                        trouble: trouble.clone(),
+                        trouble: format!("the `{check}` check still fails after {MAX_FIXES} fixes"),
                     }
                 } else {
                     Next::Step {
@@ -224,13 +231,18 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                 change.calls += 1;
                 change.next = match call {
                     LeadCall::RunStep { goal } => Next::Step {
-                        goal: goal.clone(),
+                        goal: match fix_findings(&change) {
+                            Next::Step { goal: list, .. } if !change.open_findings().is_empty() => {
+                                format!("{goal}\n\n{list}")
+                            }
+                            _ => goal.clone(),
+                        },
                         tier: change.tier,
                     },
                     LeadCall::WaiveFinding { finding, .. } => {
                         change.resolved.insert(*finding);
                         if change.open_findings().is_empty() {
-                            Next::Checks
+                            after_checks(&change, verified, checkpointed, reviewed)
                         } else {
                             Next::Lead {
                                 trouble: trouble.clone(),
@@ -271,6 +283,9 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
             }
             Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
             Event::Started { .. } | Event::Triaged { .. } => {}
+        }
+        if let Next::Lead { trouble: now } = &change.next {
+            trouble = now.clone();
         }
     }
     Some(change)
@@ -469,7 +484,56 @@ mod tests {
                 reason: "style".into(),
             },
         });
-        assert_eq!(next(&events), Next::Checks);
+        assert_eq!(next(&events), Next::Message);
+    }
+
+    #[test]
+    fn verify_runs_again_after_review_fixes_and_the_lead_hears_the_findings() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(passed());
+        events.extend(attempt(2, Stage::Verify, Outcome::Done, vec![]));
+        events.extend(attempt(
+            3,
+            Stage::Review,
+            Outcome::Findings,
+            vec![finding(0)],
+        ));
+        events.extend(attempt(4, Stage::Fix, Outcome::Stuck, vec![]));
+        let change = fold(&events, true, false).unwrap();
+        let Next::Lead { trouble } = &change.next else {
+            panic!("{:?}", change.next)
+        };
+        assert!(trouble.starts_with("the fix step got stuck"), "{trouble}");
+        events.push(Event::Led {
+            call: LeadCall::RunStep {
+                goal: "Try again.".into(),
+            },
+        });
+        let Next::Step { goal, .. } = fold(&events, true, false).unwrap().next else {
+            panic!()
+        };
+        assert!(goal.contains("finding 1: a.rs"), "{goal}");
+        let [s, mut e] = attempt(5, Stage::Fix, Outcome::Done, vec![]);
+        if let Event::AttemptEnded { resolutions, .. } = &mut e {
+            resolutions.push(Resolution::Fixed { finding: 1 });
+        }
+        events.extend([s, e]);
+        events.push(passed());
+        assert_eq!(fold(&events, true, false).unwrap().next, Next::Verify);
+    }
+
+    #[test]
+    fn a_builders_findings_are_ignored() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(
+            1,
+            Stage::Build,
+            Outcome::Findings,
+            vec![finding(0)],
+        ));
+        events.push(passed());
+        assert_eq!(next(&events), Next::Review);
     }
 
     #[test]
@@ -501,7 +565,13 @@ mod tests {
             answer: "no".into(),
         });
         let change = fold(&events, false, false).unwrap();
-        assert!(matches!(change.next, Next::Lead { .. }));
+        let Next::Lead { trouble } = &change.next else {
+            panic!("{:?}", change.next)
+        };
+        assert!(
+            trouble.contains("stuck"),
+            "the lead still knows what went wrong"
+        );
         assert_eq!(change.notes.len(), 1);
         for _ in 1..BUDGET {
             events.push(Event::Led {

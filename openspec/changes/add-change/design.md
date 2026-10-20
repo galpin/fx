@@ -14,3 +14,6 @@
 - **The scribe** writes the message on `cheap`. factory checks the Conventional Commit header and sends a bad one back once.
 - **Branches** are `fx/<issue>-<slug>`, worktrees `~/.factory/<owner>__<name>/worktrees/<issue>`, made from the branch the person's checkout is on.
 - **Setup** runs in a new worktree before the first bot works in it.
+- **Only a give-up fails a change.** A stuck shaper or lead leaves the change waiting for `fx build`; a stuck scribe falls back to the issue's title as the message; a proposal that fails `openspec validate` goes back to the shaper twice before the change fails.
+- **Setup runs before the change is recorded,** so a failed setup leaves nothing behind and `fx shape` can be run again.
+- **Verify runs again** after review fixes and after a revision at the checkpoint.

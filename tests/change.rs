@@ -264,3 +264,17 @@ fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
         "fix(delivery): send each reminder once"
     );
 }
+
+#[test]
+fn a_stuck_scribe_falls_back_to_the_title_rather_than_failing() {
+    let stuck = json!({ "when": "You are factory's scribe", "reply": "No idea." });
+    let sandbox = sandbox(json!([builder(), reviewer(json!([])), stuck]));
+    let out = sandbox.fx(&["build", "12", "--yolo"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let messaged: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "messaged")
+        .collect();
+    assert_eq!(messaged[0]["message"], "chore: reminders send twice");
+}
