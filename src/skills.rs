@@ -53,7 +53,6 @@ fn bundled(role: Role) -> &'static [&'static str] {
     }
 }
 
-// Where a repository keeps its own skills.
 const PROJECT_DIRS: [&str; 4] = [
     ".claude/skills",
     ".cursor/skills",
@@ -88,8 +87,11 @@ fn installed(project: &Project) -> Result<PathBuf> {
         }
     }
     // Another fx may have finished first; either copy will do.
-    if fs::rename(&staging, &dir).is_err() {
+    if let Err(e) = fs::rename(&staging, &dir) {
         fs::remove_dir_all(&staging)?;
+        if !dir.is_dir() {
+            return Err(e.into());
+        }
     }
     Ok(dir)
 }

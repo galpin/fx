@@ -36,7 +36,7 @@ fn a_clear_bug_is_rewritten_labelled_and_commented() {
     );
     let comment = issue["comments"][0].as_str().unwrap();
     assert!(
-        comment.contains("**Triage: is ready to shape** · bug"),
+        comment.contains("**This issue is ready to shape.** Kind: bug"),
         "{comment}"
     );
     let events = sandbox.events();
@@ -82,4 +82,28 @@ fn a_stuck_triager_changes_nothing_on_github() {
     let issue = sandbox.issue(4);
     assert_eq!(issue["body"], "fix it");
     assert!(sandbox.labels(4).is_empty());
+}
+
+#[test]
+fn a_model_the_agent_lacks_falls_through_to_the_next() {
+    let sandbox = Sandbox::new(json!([{ "number": 5, "title": "Typo", "body": "teh" }]));
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #5",
+        "reply": report(json!({
+            "state": "ready", "kind": "docs", "summary": "Fix a typo.",
+            "body": "<!-- fx:issue v1 docs -->\n## Summary\nFix a typo."
+        }))
+    }]));
+    sandbox.settings(json!({ "tiers": {
+        "cheap": ["claude/haiku"], "standard": ["claude/nope", "claude/sonnet"], "strong": ["claude/opus"]
+    } }));
+    let out = sandbox.fx(&["triage", "5"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let events = sandbox.events();
+    let started: Vec<&Value> = events
+        .iter()
+        .filter(|e| e["type"] == "attempt_started")
+        .collect();
+    assert_eq!(started.len(), 1);
+    assert_eq!(started[0]["model"], "claude/sonnet");
 }

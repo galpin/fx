@@ -8,12 +8,22 @@ use serde::de::DeserializeOwned;
 use std::path::Path;
 use std::time::Instant;
 
-// What an attempt's report says about how it went, for its `AttemptEnded`.
 pub struct Ended {
     pub outcome: Outcome,
     pub summary: String,
     pub findings: Vec<Finding>,
     pub resolutions: Vec<Resolution>,
+}
+
+impl Ended {
+    pub fn plain(outcome: Outcome, summary: impl Into<String>) -> Self {
+        Ended {
+            outcome,
+            summary: summary.into(),
+            findings: Vec::new(),
+            resolutions: Vec::new(),
+        }
+    }
 }
 
 pub trait Report: DeserializeOwned {
@@ -28,24 +38,17 @@ pub struct Job<'a> {
     pub tier: Tier,
     pub cwd: &'a Path,
     pub brief: String,
+    // Refuses the agent's edits and commands, for a bot that works in the person's own checkout.
+    pub read_only: bool,
 }
 
-pub fn default_tier(role: Role) -> Tier {
-    match role {
+pub fn tier(ctx: &Ctx, role: Role) -> Tier {
+    let configured = ctx.settings.settings.roles.get(&role).and_then(|r| r.tier);
+    configured.unwrap_or(match role {
         Role::Scribe => Tier::Cheap,
         Role::Lead => Tier::Strong,
         _ => Tier::Standard,
-    }
-}
-
-// The tier a role runs on: the settings' choice, or factory's.
-pub fn tier(ctx: &Ctx, role: Role) -> Tier {
-    ctx.settings
-        .settings
-        .roles
-        .get(&role)
-        .and_then(|r| r.tier)
-        .unwrap_or_else(|| default_tier(role))
+    })
 }
 
 // The brief's skills section: the role's bundled skills, then the project's, as paths to read.
@@ -55,38 +58,33 @@ pub fn skill_list(ctx: &Ctx, role: Role) -> Result<String> {
         .settings
         .roles
         .get(&role)
-        .map(|r| r.skills.clone())
-        .unwrap_or_default();
-    let paths = skills::for_role(&ctx.project, role, &extra)?;
+        .map_or(&[][..], |r| &r.skills);
+    let paths = skills::for_role(&ctx.project, role, extra)?;
     Ok(paths
         .iter()
         .map(|p| format!("- {}\n", p.display()))
         .collect())
 }
 
-// Runs one attempt: the first model of the job's tier whose agent starts. Returns the report, or
-// None when the bot got stuck. Interrupting returns an error after the attempt is recorded.
-pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Option<T>> {
+// Runs one attempt on the first model of the job's tier whose agent starts. Ok(Err(reason)) means
+// the bot got stuck, with its transcript named in the reason. Interrupting records the attempt,
+// then returns an error.
+pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
     let settings = &ctx.settings.settings;
     let attempt = next_attempt(ctx, job.issue)?;
+    let stage = format!("{:?}", job.stage).to_lowercase();
     let transcript = ctx
         .project
-        .transcript(job.issue, &format!("{attempt}-{}", name(job.stage)))?;
+        .transcript(job.issue, &format!("{attempt}-{stage}"))?;
     let mut unavailable = Vec::new();
     for model in settings.tiers.models(job.tier) {
+        if out::interrupted() {
+            bail!("interrupted");
+        }
         let (agent_name, model_name) = model
             .split_once('/')
             .ok_or_else(|| anyhow!("model `{model}` must be `agent/model`"))?;
         let agent = &settings.agents[agent_name];
-        ctx.log.append(
-            job.issue,
-            Event::AttemptStarted {
-                attempt,
-                stage: job.stage,
-                role: job.role,
-                model: model.clone(),
-            },
-        )?;
         let started = Instant::now();
         let mut retried = false;
         let reply = acp::converse(
@@ -95,6 +93,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Option<T>> {
             job.cwd,
             &transcript,
             job.brief.clone(),
+            job.read_only,
             |reply| {
                 let error = accept::<T>(&reply.text).err()?;
                 if retried {
@@ -106,18 +105,28 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Option<T>> {
                 ))
             },
         );
-        let end = |outcome: Outcome, summary: String, usd: f64, ended: Option<Ended>| {
-            let ended = ended.unwrap_or(Ended {
-                outcome,
-                summary,
-                findings: Vec::new(),
-                resolutions: Vec::new(),
-            });
+        if let Err(e) = &reply
+            && e.downcast_ref::<Unavailable>().is_some()
+        {
+            unavailable.push(format!("{model}: {e:#}"));
+            continue;
+        }
+        let end = |ended: Ended, usd: f64| {
             let secs = started.elapsed().as_secs();
+            let outcome = ended.outcome;
+            ctx.log.append(
+                job.issue,
+                Event::AttemptStarted {
+                    attempt,
+                    stage: job.stage,
+                    role: job.role,
+                    model: model.clone(),
+                },
+            )?;
             ctx.log.end_attempt(
                 Event::AttemptEnded {
                     attempt,
-                    outcome: ended.outcome,
+                    outcome,
                     summary: ended.summary,
                     usd,
                     secs,
@@ -136,61 +145,60 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Option<T>> {
                     tier: job.tier,
                     usd,
                     secs,
-                    outcome: ended.outcome,
+                    outcome,
                 },
             )
         };
+        let stuck = |reason: String| {
+            Err(format!(
+                "the {stage} bot got stuck on #{}: {reason}\ntranscript: {}",
+                job.issue,
+                transcript.display()
+            ))
+        };
         let reply = match reply {
-            Err(e) if e.downcast_ref::<Unavailable>().is_some() => {
-                end(Outcome::Stuck, format!("unavailable: {e:#}"), 0.0, None)?;
-                unavailable.push(format!("{model}: {e:#}"));
-                continue;
+            Ok(reply) => reply,
+            Err(e) => {
+                end(
+                    Ended::plain(Outcome::Stuck, format!("the agent failed: {e:#}")),
+                    0.0,
+                )?;
+                return Ok(stuck(format!("the agent failed: {e:#}")));
             }
-            reply => reply?,
         };
         if out::interrupted() {
-            end(Outcome::Interrupted, "interrupted".into(), reply.cost, None)?;
+            end(
+                Ended::plain(Outcome::Interrupted, "interrupted"),
+                reply.cost,
+            )?;
             bail!("interrupted");
         }
         if let Some(reason) = reply.stopped {
-            end(
-                Outcome::Stuck,
-                format!("the agent stopped: {reason}"),
-                reply.cost,
-                None,
-            )?;
-            return Ok(None);
+            let reason = format!("the agent stopped: {reason}");
+            end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
+            return Ok(stuck(reason));
         }
         return match accept::<T>(&reply.text) {
             Ok(report) => {
-                end(
-                    Outcome::Done,
-                    String::new(),
-                    reply.cost,
-                    Some(report.ended()),
-                )?;
-                Ok(Some(report))
+                end(report.ended(), reply.cost)?;
+                Ok(Ok(report))
             }
             Err(error) => {
-                end(
-                    Outcome::Stuck,
-                    format!("no valid report: {error}"),
-                    reply.cost,
-                    None,
-                )?;
-                Ok(None)
+                let reason = format!("no valid report: {error}");
+                end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
+                Ok(stuck(reason))
             }
         };
     }
     bail!(
-        "no model in the `{}` tier could run:\n{}",
+        "no model in the `{}` tier could run:\n{}\nCheck the tier's models with `fx settings`.",
         job.tier.name(),
         unavailable.join("\n")
     )
 }
 
 fn next_attempt(ctx: &Ctx, issue: u64) -> Result<u32> {
-    let started = ctx
+    let last = ctx
         .log
         .events(issue)?
         .iter()
@@ -199,21 +207,7 @@ fn next_attempt(ctx: &Ctx, issue: u64) -> Result<u32> {
             _ => None,
         })
         .max();
-    Ok(started.map_or(1, |a| a + 1))
-}
-
-fn name(stage: Stage) -> &'static str {
-    match stage {
-        Stage::Triage => "triage",
-        Stage::Shape => "shape",
-        Stage::Build => "build",
-        Stage::Fix => "fix",
-        Stage::Verify => "verify",
-        Stage::Review => "review",
-        Stage::Lead => "lead",
-        Stage::Message => "message",
-        Stage::Init => "init",
-    }
+    Ok(last.map_or(1, |a| a + 1))
 }
 
 // The last fenced json block of a reply, parsed and checked. Fences count only on lines of their
@@ -222,7 +216,7 @@ fn accept<T: Report>(text: &str) -> Result<T, String> {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines
         .iter()
-        .rposition(|l| l.trim() == "```json")
+        .rposition(|l| l.trim().eq_ignore_ascii_case("```json"))
         .ok_or("no fenced json block")?
         + 1;
     let end = start
@@ -236,16 +230,25 @@ fn accept<T: Report>(text: &str) -> Result<T, String> {
     Ok(report)
 }
 
-// Fills `{{name}}` placeholders in a brief.
+// Fills `{{name}}` placeholders in one pass, so text that goes in is never read as a placeholder.
 pub fn render(template: &str, values: &[(&str, &str)]) -> String {
-    let mut text = template.to_string();
-    for (name, value) in values {
-        text = text.replace(&format!("{{{{{name}}}}}"), value);
+    let mut text = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find("{{") {
+        text.push_str(&rest[..open]);
+        let after = &rest[open + 2..];
+        let close = after
+            .find("}}")
+            .expect("a brief has an unclosed placeholder");
+        let name = &after[..close];
+        let value = values
+            .iter()
+            .find(|(n, _)| *n == name)
+            .unwrap_or_else(|| panic!("a brief's placeholder `{name}` was not given"));
+        text.push_str(value.1);
+        rest = &after[close + 2..];
     }
-    debug_assert!(
-        !text.contains("{{"),
-        "a placeholder was left unfilled:\n{text}"
-    );
+    text.push_str(rest);
     text
 }
 
@@ -268,18 +271,13 @@ mod tests {
         }
 
         fn ended(&self) -> Ended {
-            Ended {
-                outcome: Outcome::Done,
-                summary: self.text.clone(),
-                findings: Vec::new(),
-                resolutions: Vec::new(),
-            }
+            Ended::plain(Outcome::Done, self.text.clone())
         }
     }
 
     #[test]
     fn accepts_the_last_json_block_and_checks_it() {
-        let reply = "Here:\n```json\n{\"text\": \"first\"}\n```\nThen:\n```json\n{\"text\": \"a ``` b\"}\n```\n";
+        let reply = "Here:\n```json\n{\"text\": \"first\"}\n```\nThen:\n```JSON\n{\"text\": \"a ``` b\"}\n```\n";
         assert_eq!(accept::<Note>(reply).unwrap().text, "a ``` b");
         assert_eq!(
             accept::<Note>("none").err().unwrap(),
@@ -290,10 +288,13 @@ mod tests {
     }
 
     #[test]
-    fn fills_placeholders() {
+    fn fills_placeholders_once() {
         assert_eq!(
-            render("#{{n}}: {{t}}", &[("n", "12"), ("t", "x")]),
-            "#12: x"
+            render(
+                "#{{n}}: {{t}}",
+                &[("n", "12"), ("t", "uses ${{ secrets.X }}")]
+            ),
+            "#12: uses ${{ secrets.X }}"
         );
     }
 }

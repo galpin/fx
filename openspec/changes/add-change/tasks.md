@@ -11,6 +11,7 @@
 - [ ] 2.3 Approval prompt: yes, revise with notes, drop, later; assign the issue on yes
 - [ ] 2.4 Split from the shaper
 - [ ] 2.5 `--skip-approval`
+- [ ] 2.6 `fx triage` offers to shape a ready issue
 
 ## 3. Build
 

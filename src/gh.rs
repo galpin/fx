@@ -149,13 +149,15 @@ impl Gh {
         self.issue("edit", number, &["--add-assignee", "@me"], None)
     }
 
-    // Moves the issue to `phase` (or to none), sets `fx: needs you`, and adds `add`, in one call.
+    // Moves the issue to `phase` (or to none), sets `fx: needs you`, adds `add` and takes off
+    // `remove`, in one call.
     pub fn label(
         &self,
         issue: &Issue,
         phase: Option<Phase>,
         needs_you: bool,
         add: &[&str],
+        remove: &[&str],
     ) -> Result<()> {
         let stage = phase.map(Phase::label);
         let mut adding: Vec<&str> = add.iter().copied().filter(|l| !issue.has(l)).collect();
@@ -170,6 +172,7 @@ impl Gh {
             .filter(|l| {
                 (Phase::ALL.iter().any(|p| p.label() == *l) && Some(*l) != stage)
                     || (*l == NEEDS_YOU && !needs_you)
+                    || remove.contains(l)
             })
             .collect();
         let (add, remove) = (adding.join(","), removing.join(","));

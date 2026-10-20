@@ -7,7 +7,7 @@ use agent_client_protocol::schema::v1::{
     RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigKind, SessionConfigOption,
     SessionConfigOptionCategory, SessionConfigSelectOption, SessionConfigSelectOptions,
     SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
-    StopReason, ToolCallContent, ToolCallStatus,
+    StopReason, ToolCallContent, ToolCallStatus, ToolKind,
 };
 use agent_client_protocol::util::MatchDispatch;
 use agent_client_protocol::{AcpAgent, Client, LineDirection, SessionMessage};
@@ -51,6 +51,7 @@ pub fn converse(
     cwd: &Path,
     transcript: &Path,
     first: String,
+    read_only: bool,
     mut next: impl FnMut(&Reply) -> Option<String>,
 ) -> Result<Reply> {
     let command = &agent.command;
@@ -128,6 +129,8 @@ pub fn converse(
                                         .send_notification(CancelNotification::new(id.clone()))?;
                                     continue;
                                 }
+                                // An agent that ignores the cancel is left behind.
+                                () = tokio::time::sleep(Duration::from_secs(5)), if cancelled => break,
                             };
                             match message {
                                 SessionMessage::StopReason(reason) => {
@@ -140,7 +143,7 @@ pub fn converse(
                                     MatchDispatch::new(dispatch)
                                         .if_request(
                                             async |request: RequestPermissionRequest, responder| {
-                                                responder.respond(permit(&request))
+                                                responder.respond(permit(&request, read_only))
                                             },
                                         )
                                         .await
@@ -236,7 +239,7 @@ fn record(
                 tools.last = id;
             }
         }
-        // The session's running total.
+        // A running total, not a delta.
         SessionUpdate::UsageUpdate(usage) => {
             if let Some(total) = usage.cost {
                 *cost = total.amount;
@@ -323,15 +326,23 @@ fn offers_model(option: &SessionConfigOption, wanted: &str) -> bool {
         }
 }
 
-// Grants every permission with the first option that allows it: bots work unattended in their
-// own worktree.
-fn permit(request: &RequestPermissionRequest) -> RequestPermissionResponse {
-    let allow = request.options.iter().find(|o| {
-        matches!(
-            o.kind,
-            PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways
-        )
-    });
+// Bots work unattended, so every permission is granted, except anything but reading for a
+// read-only bot.
+fn permit(request: &RequestPermissionRequest, read_only: bool) -> RequestPermissionResponse {
+    let reads = matches!(
+        request.tool_call.fields.kind,
+        Some(ToolKind::Read | ToolKind::Search | ToolKind::Think | ToolKind::Fetch)
+    );
+    let allow = request
+        .options
+        .iter()
+        .filter(|_| reads || !read_only)
+        .find(|o| {
+            matches!(
+                o.kind,
+                PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways
+            )
+        });
     RequestPermissionResponse::new(match allow {
         Some(option) => RequestPermissionOutcome::Selected(SelectedPermissionOutcome::new(
             option.option_id.clone(),

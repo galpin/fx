@@ -1,7 +1,7 @@
 use crate::bot::{self, Ended, Job, Report};
 use crate::gh::{Issue, Phase};
 use crate::log::{self, Event};
-use crate::report::{Outcome, Question, Role, Stage, Triage, Verdict};
+use crate::report::{Kind, Outcome, Question, Role, Stage, Triage, Verdict};
 use crate::{Ctx, out};
 use anyhow::{Result, bail};
 
@@ -36,6 +36,9 @@ impl Report for Verdict {
             Some(body) if rewrites && !body.trim_start().starts_with(MARKER) => {
                 return Err(format!("`body` must start with `{MARKER}<kind> -->`"));
             }
+            Some(_) if !rewrites => {
+                return Err("`body` must be null unless ready or needs_info".into());
+            }
             _ => {}
         }
         if self.state == Triage::NeedsInfo && self.questions.is_empty() {
@@ -55,18 +58,13 @@ impl Report for Verdict {
     }
 
     fn ended(&self) -> Ended {
-        Ended {
-            outcome: Outcome::Done,
-            summary: self.summary.clone(),
-            findings: Vec::new(),
-            resolutions: Vec::new(),
-        }
+        Ended::plain(Outcome::Done, self.summary.clone())
     }
 }
 
 pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     if log::live(&ctx.log.events(number)?) {
-        bail!("#{number} has a change in progress; `fx build {number}` carries it on");
+        bail!("#{number} has a change in progress; run `fx build {number}` to continue it");
     }
     let mut issue = ctx.gh.view(number)?;
     out::step(&format!("triaging #{number} {}", issue.title));
@@ -86,17 +84,9 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         tier: bot::tier(ctx, Role::Triager),
         cwd: &ctx.project.root,
         brief,
+        read_only: true,
     };
-    let Some(verdict) = bot::run::<Verdict>(ctx, job)? else {
-        bail!(
-            "the triager got stuck on #{number}; its transcript is in {}",
-            ctx.project
-                .dir()
-                .join("transcripts")
-                .join(number.to_string())
-                .display()
-        );
-    };
+    let verdict = bot::run::<Verdict>(ctx, job)?.map_err(anyhow::Error::msg)?;
     if let Some(body) = &verdict.body {
         issue.body = canonical(body, &issue.body);
         ctx.gh.edit_body(number, &issue.body)?;
@@ -110,7 +100,12 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     };
     let mut add = vec![verdict.kind.label()];
     add.extend(closing);
-    ctx.gh.label(&issue, phase, false, &add)?;
+    let stale: Vec<&str> = Kind::ALL
+        .map(Kind::label)
+        .into_iter()
+        .filter(|k| *k != verdict.kind.label())
+        .collect();
+    ctx.gh.label(&issue, phase, false, &add, &stale)?;
     ctx.gh.comment(number, &comment(&verdict))?;
     ctx.log.append(
         number,
@@ -156,7 +151,7 @@ fn headline(verdict: &Verdict) -> &'static str {
     match verdict.state {
         Triage::Ready => "is ready to shape",
         Triage::NeedsInfo => "needs information",
-        Triage::Split => "holds several asks",
+        Triage::Split => "should be split",
         Triage::NotPlanned => "is not planned",
     }
 }
@@ -164,7 +159,7 @@ fn headline(verdict: &Verdict) -> &'static str {
 fn comment(verdict: &Verdict) -> String {
     let mut lines = vec![
         format!(
-            "**Triage: {}** · {}",
+            "**This issue {}.** Kind: {}",
             headline(verdict),
             verdict.kind.label()
         ),

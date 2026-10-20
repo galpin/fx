@@ -107,6 +107,17 @@ impl Sandbox {
         fs::write(self.home.join("settings.jsonc"), settings.to_string()).unwrap();
     }
 
+    // Lays `more` over the user settings the script wrote.
+    pub fn settings(&self, more: Value) {
+        let path = self.home.join("settings.jsonc");
+        let mut settings: Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        for (key, value) in more.as_object().unwrap() {
+            settings[key] = value.clone();
+        }
+        fs::write(path, settings.to_string()).unwrap();
+    }
+
     pub fn fx(&self, args: &[&str]) -> Output {
         self.fx_with(args, &[])
     }

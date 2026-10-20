@@ -11,7 +11,7 @@
 
 - [x] 2.1 factory's `triage-issue` skill, with the issue format
 - [x] 2.2 `fx triage`: run the triager, rewrite the body, set labels, comment, record the verdict
-- [ ] 2.3 Offer to shape a ready issue (lands with `fx shape` in add-change)
+- [x] 2.3 Offer to shape a ready issue (moved to add-change, which brings `fx shape`)
 
 ## 3. Tests
 

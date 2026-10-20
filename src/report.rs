@@ -112,9 +112,11 @@ pub struct SubIssue {
     pub covers: String,
 }
 
+// Bots leave `id` out; factory numbers findings across the change.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Finding {
+    #[serde(default)]
     pub id: u32,
     pub file: String,
     pub problem: String,
@@ -135,6 +137,51 @@ pub enum LeadCall {
     WaiveFinding { finding: u32, reason: String },
     AskYou { question: Question },
     GiveUp { reason: String },
+}
+
+// The shaper's report.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Shape {
+    #[serde(default)]
+    pub proposal: String,
+    pub summary: String,
+    #[serde(default = "standard")]
+    pub tier: crate::settings::Tier,
+    #[serde(default)]
+    pub files: Vec<String>,
+    #[serde(default)]
+    pub split: Vec<SubIssue>,
+}
+
+fn standard() -> crate::settings::Tier {
+    crate::settings::Tier::Standard
+}
+
+// What a builder, fixer or verifier reports.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    pub outcome: Outcome,
+    pub summary: String,
+    #[serde(default)]
+    pub findings: Vec<Finding>,
+    #[serde(default)]
+    pub resolutions: Vec<Resolution>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Review {
+    pub summary: String,
+    #[serde(default)]
+    pub findings: Vec<Finding>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Message {
+    pub message: String,
 }
 
 #[cfg(test)]
