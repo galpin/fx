@@ -52,11 +52,18 @@ fn send(message: Value) {
 fn main() {
     let script = env::args().nth(1).expect("usage: fake_agent <script.json>");
     let turns: Vec<Turn> = serde_json::from_value(
-        serde_json::from_str::<Value>(&fs::read_to_string(script).unwrap()).unwrap()["turns"]
+        serde_json::from_str::<Value>(&fs::read_to_string(&script).unwrap()).unwrap()["turns"]
             .take(),
     )
     .unwrap();
+    // Each bot is a new process, so the turns already played are kept beside the script.
+    let record = PathBuf::from(format!("{script}.played"));
     let mut played = vec![false; turns.len()];
+    for i in fs::read_to_string(&record).unwrap_or_default().lines() {
+        if let Ok(i) = i.parse::<usize>() {
+            played[i] = true;
+        }
+    }
     // The models this agent offers, as FAKE_AGENT_MODELS lists them.
     let offered: Vec<String> = env::var("FAKE_AGENT_MODELS")
         .unwrap_or_else(|_| "haiku,sonnet,opus".into())
@@ -113,6 +120,12 @@ fn main() {
                     None => "The script has no turn for this prompt.".to_string(),
                     Some(i) => {
                         played[i] = true;
+                        let mut file = fs::File::options()
+                            .create(true)
+                            .append(true)
+                            .open(&record)
+                            .unwrap();
+                        writeln!(file, "{i}").unwrap();
                         play(&turns[i], &cwd, &mut lines)
                     }
                 };

@@ -1,0 +1,536 @@
+use crate::log::Event;
+use crate::report::{Finding, LeadCall, Outcome, Question, Resolution, Stage};
+use crate::settings::Tier;
+use std::collections::{HashMap, HashSet};
+
+// The most the lead may call before it can only ask you or give up.
+pub const BUDGET: u32 = 6;
+const MAX_FIXES: u32 = 2;
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum Next {
+    Shape { notes: String },
+    Approve,
+    Build,
+    // A builder step for a goal: a fix, your revision, findings, or the lead's.
+    Step { goal: String, tier: Tier },
+    Checks,
+    Verify,
+    Checkpoint,
+    Review,
+    Lead { trouble: String },
+    Ask { question: Question },
+    Message,
+    Merge,
+    Failed { reason: String },
+    Gone,
+}
+
+// What the log says about a change, and what to do next.
+#[derive(Debug)]
+pub struct Change {
+    pub next: Next,
+    pub branch: String,
+    pub base: String,
+    pub yolo: bool,
+    pub proposal: Option<String>,
+    pub summary: String,
+    pub tier: Tier,
+    pub files: Vec<String>,
+    pub calls: u32,
+    pub findings: Vec<Finding>,
+    pub resolved: HashSet<u32>,
+    // Your notes and answers, for every later step.
+    pub notes: Vec<String>,
+    pub message: Option<String>,
+}
+
+impl Change {
+    pub fn open_findings(&self) -> Vec<&Finding> {
+        self.findings
+            .iter()
+            .filter(|f| !self.resolved.contains(&f.id))
+            .collect()
+    }
+
+    pub fn tools(&self) -> Vec<&'static str> {
+        let mut tools = vec!["ask_you", "give_up"];
+        if self.calls < BUDGET {
+            tools.splice(0..0, ["run_step", "waive_finding"]);
+        }
+        tools
+    }
+}
+
+// The change the events describe, from its `Started` on. `verify` and `checkpoint` are whether the
+// settings ask for a verify step and a checkpoint after the build.
+pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> {
+    let Some(Event::Started { branch, base, yolo }) = events.first() else {
+        return None;
+    };
+    let mut change = Change {
+        next: if *yolo {
+            Next::Build
+        } else {
+            Next::Shape {
+                notes: String::new(),
+            }
+        },
+        branch: branch.clone(),
+        base: base.clone(),
+        yolo: *yolo,
+        proposal: None,
+        summary: String::new(),
+        tier: Tier::Standard,
+        files: Vec::new(),
+        calls: 0,
+        findings: Vec::new(),
+        resolved: HashSet::new(),
+        notes: Vec::new(),
+        message: None,
+    };
+    let mut approved = *yolo;
+    let (mut verified, mut checkpointed, mut reviewed) = (false, false, false);
+    let mut fixes = 0;
+    let mut trouble = String::new();
+    let mut stages: HashMap<u32, Stage> = HashMap::new();
+    // Where the change goes once its checks pass.
+    let after_checks = |c: &Change, verified: bool, checkpointed: bool, reviewed: bool| {
+        if !c.open_findings().is_empty() {
+            Next::Lead {
+                trouble: "findings are still open after the fix".into(),
+            }
+        } else if reviewed {
+            Next::Message
+        } else if verify && !verified {
+            Next::Verify
+        } else if checkpoint && !checkpointed {
+            Next::Checkpoint
+        } else {
+            Next::Review
+        }
+    };
+    for event in &events[1..] {
+        match event {
+            Event::Shaped {
+                proposal,
+                summary,
+                tier,
+                files,
+            } => {
+                change.proposal = Some(proposal.clone());
+                change.summary = summary.clone();
+                change.tier = *tier;
+                change.files = files.clone();
+                change.next = Next::Approve;
+            }
+            Event::Approved { .. } => {
+                approved = true;
+                change.next = Next::Build;
+            }
+            Event::Revised { notes } if !approved => {
+                change.next = Next::Shape {
+                    notes: notes.clone(),
+                }
+            }
+            Event::Revised { notes } => {
+                change.notes.push(notes.clone());
+                checkpointed = false;
+                change.next = Next::Step {
+                    goal: format!("Make the changes the person asked for: {notes}"),
+                    tier: change.tier,
+                };
+            }
+            Event::AttemptStarted { attempt, stage, .. } => {
+                stages.insert(*attempt, *stage);
+            }
+            Event::AttemptEnded {
+                attempt,
+                outcome,
+                summary,
+                findings,
+                resolutions,
+                ..
+            } => {
+                for r in resolutions {
+                    let (Resolution::Fixed { finding } | Resolution::Waived { finding, .. }) = r;
+                    change.resolved.insert(*finding);
+                }
+                let first = change.findings.len() as u32 + 1;
+                let numbered: Vec<Finding> = findings
+                    .iter()
+                    .zip(first..)
+                    .map(|(f, id)| Finding { id, ..f.clone() })
+                    .collect();
+                change.findings.extend(numbered);
+                let stage = stages.get(attempt).copied();
+                change.next = match (stage, outcome) {
+                    (_, Outcome::Interrupted) | (Some(Stage::Shape | Stage::Lead), _) => continue,
+                    (Some(Stage::Message), _) => continue,
+                    (_, Outcome::Stuck) => {
+                        trouble = format!("a {stage:?} step got stuck: {summary}").to_lowercase();
+                        Next::Lead {
+                            trouble: trouble.clone(),
+                        }
+                    }
+                    (Some(Stage::Build | Stage::Fix), _) => Next::Checks,
+                    (Some(Stage::Verify), _) => {
+                        verified = true;
+                        if findings.is_empty() {
+                            after_checks(&change, verified, checkpointed, reviewed)
+                        } else {
+                            fix_findings(&change)
+                        }
+                    }
+                    (Some(Stage::Review), _) => {
+                        reviewed = true;
+                        if findings.is_empty() {
+                            Next::Message
+                        } else {
+                            fix_findings(&change)
+                        }
+                    }
+                    _ => continue,
+                };
+            }
+            Event::Checked { failed: None, .. } => {
+                fixes = 0;
+                change.next = after_checks(&change, verified, checkpointed, reviewed);
+            }
+            Event::Checked {
+                failed: Some(check),
+                output,
+            } => {
+                fixes += 1;
+                change.next = if fixes > MAX_FIXES {
+                    trouble = format!("the `{check}` check still fails after {MAX_FIXES} fixes");
+                    Next::Lead {
+                        trouble: trouble.clone(),
+                    }
+                } else {
+                    Next::Step {
+                        goal: format!(
+                            "The `{check}` check fails. Make it pass by fixing the cause.\n\nIts output ends:\n{output}"
+                        ),
+                        tier: if fixes == MAX_FIXES {
+                            Tier::Strong
+                        } else {
+                            change.tier
+                        },
+                    }
+                };
+            }
+            Event::Led { call } => {
+                change.calls += 1;
+                change.next = match call {
+                    LeadCall::RunStep { goal } => Next::Step {
+                        goal: goal.clone(),
+                        tier: change.tier,
+                    },
+                    LeadCall::WaiveFinding { finding, .. } => {
+                        change.resolved.insert(*finding);
+                        if change.open_findings().is_empty() {
+                            Next::Checks
+                        } else {
+                            Next::Lead {
+                                trouble: trouble.clone(),
+                            }
+                        }
+                    }
+                    LeadCall::AskYou { question } => Next::Ask {
+                        question: question.clone(),
+                    },
+                    LeadCall::GiveUp { reason } => Next::Failed {
+                        reason: reason.clone(),
+                    },
+                };
+            }
+            Event::Answered { question, answer } => {
+                change
+                    .notes
+                    .push(format!("Asked: {question}\nAnswer: {answer}"));
+                change.next = Next::Lead {
+                    trouble: trouble.clone(),
+                };
+            }
+            Event::WentOn { notes } => {
+                if !notes.is_empty() {
+                    change.notes.push(notes.clone());
+                }
+                checkpointed = true;
+                change.next = Next::Review;
+            }
+            Event::Messaged { message } => {
+                change.message = Some(message.clone());
+                change.next = Next::Merge;
+            }
+            Event::Failed { reason } => {
+                change.next = Next::Failed {
+                    reason: reason.clone(),
+                }
+            }
+            Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
+            Event::Started { .. } | Event::Triaged { .. } => {}
+        }
+    }
+    Some(change)
+}
+
+fn fix_findings(change: &Change) -> Next {
+    let list: String = change
+        .open_findings()
+        .iter()
+        .map(|f| {
+            format!(
+                "- finding {}: {}: {} Suggested fix: {}\n",
+                f.id, f.file, f.problem, f.fix
+            )
+        })
+        .collect();
+    Next::Step {
+        goal: format!(
+            "Resolve each finding: fix it, or waive it with a reason if it is wrong.\n\n{list}"
+        ),
+        tier: change.tier,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn started(yolo: bool) -> Event {
+        Event::Started {
+            branch: "fx/12-x".into(),
+            base: "main".into(),
+            yolo,
+        }
+    }
+
+    fn attempt(n: u32, stage: Stage, outcome: Outcome, findings: Vec<Finding>) -> [Event; 2] {
+        [
+            Event::AttemptStarted {
+                attempt: n,
+                stage,
+                role: crate::report::Role::Builder,
+                model: "claude/sonnet".into(),
+            },
+            Event::AttemptEnded {
+                attempt: n,
+                outcome,
+                summary: "s".into(),
+                usd: 0.0,
+                secs: 0,
+                findings,
+                resolutions: Vec::new(),
+            },
+        ]
+    }
+
+    fn shaped() -> Event {
+        Event::Shaped {
+            proposal: "fix-x".into(),
+            summary: "s".into(),
+            tier: Tier::Standard,
+            files: vec![],
+        }
+    }
+
+    fn passed() -> Event {
+        Event::Checked {
+            failed: None,
+            output: String::new(),
+        }
+    }
+
+    fn failed() -> Event {
+        Event::Checked {
+            failed: Some("test".into()),
+            output: "1 failed".into(),
+        }
+    }
+
+    fn finding(id: u32) -> Finding {
+        Finding {
+            id,
+            file: "a.rs".into(),
+            problem: "p".into(),
+            fix: "f".into(),
+        }
+    }
+
+    fn next(events: &[Event]) -> Next {
+        fold(events, false, false).unwrap().next
+    }
+
+    #[test]
+    fn walks_the_fixed_stages_in_order() {
+        let mut events = vec![started(false)];
+        assert!(matches!(next(&events), Next::Shape { .. }));
+        events.push(shaped());
+        assert_eq!(next(&events), Next::Approve);
+        events.push(Event::Approved { automatic: false });
+        assert_eq!(next(&events), Next::Build);
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        assert_eq!(next(&events), Next::Checks);
+        events.push(passed());
+        assert_eq!(next(&events), Next::Review);
+        events.extend(attempt(2, Stage::Review, Outcome::Done, vec![]));
+        assert_eq!(next(&events), Next::Message);
+        events.push(Event::Messaged {
+            message: "fix: x".into(),
+        });
+        assert_eq!(next(&events), Next::Merge);
+        events.push(Event::Merged {
+            commit: "abc".into(),
+        });
+        assert_eq!(next(&events), Next::Gone);
+    }
+
+    #[test]
+    fn verify_and_the_checkpoint_come_between_checks_and_review() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(passed());
+        assert_eq!(fold(&events, true, true).unwrap().next, Next::Verify);
+        events.extend(attempt(2, Stage::Verify, Outcome::Done, vec![]));
+        assert_eq!(fold(&events, true, true).unwrap().next, Next::Checkpoint);
+        events.push(Event::WentOn {
+            notes: String::new(),
+        });
+        assert_eq!(fold(&events, true, true).unwrap().next, Next::Review);
+    }
+
+    #[test]
+    fn a_failing_check_gets_two_fixes_the_second_strong_then_the_lead() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(failed());
+        assert!(matches!(
+            next(&events),
+            Next::Step {
+                tier: Tier::Standard,
+                ..
+            }
+        ));
+        events.extend(attempt(2, Stage::Fix, Outcome::Done, vec![]));
+        events.push(failed());
+        assert!(matches!(
+            next(&events),
+            Next::Step {
+                tier: Tier::Strong,
+                ..
+            }
+        ));
+        events.extend(attempt(3, Stage::Fix, Outcome::Done, vec![]));
+        events.push(failed());
+        assert!(matches!(next(&events), Next::Lead { .. }));
+    }
+
+    #[test]
+    fn findings_are_fixed_then_checked_before_the_message() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(passed());
+        events.extend(attempt(
+            2,
+            Stage::Review,
+            Outcome::Findings,
+            vec![finding(1)],
+        ));
+        assert!(matches!(next(&events), Next::Step { .. }));
+        let [s, mut e] = attempt(3, Stage::Fix, Outcome::Done, vec![]);
+        if let Event::AttemptEnded { resolutions, .. } = &mut e {
+            resolutions.push(Resolution::Fixed { finding: 1 });
+        }
+        events.extend([s, e]);
+        assert_eq!(next(&events), Next::Checks);
+        events.push(passed());
+        assert_eq!(next(&events), Next::Message);
+    }
+
+    #[test]
+    fn an_open_finding_after_the_fix_goes_to_the_lead_who_may_waive_it() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(passed());
+        events.extend(attempt(
+            2,
+            Stage::Review,
+            Outcome::Findings,
+            vec![finding(1)],
+        ));
+        events.extend(attempt(3, Stage::Fix, Outcome::Done, vec![]));
+        events.push(passed());
+        assert!(matches!(next(&events), Next::Lead { .. }));
+        events.push(Event::Led {
+            call: LeadCall::WaiveFinding {
+                finding: 1,
+                reason: "style".into(),
+            },
+        });
+        assert_eq!(next(&events), Next::Checks);
+    }
+
+    #[test]
+    fn an_interrupted_attempt_runs_again_and_a_stuck_one_goes_to_the_lead() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Interrupted, vec![]));
+        assert_eq!(next(&events), Next::Build);
+        events.extend(attempt(2, Stage::Build, Outcome::Stuck, vec![]));
+        assert!(matches!(next(&events), Next::Lead { .. }));
+    }
+
+    #[test]
+    fn the_lead_asks_then_hears_the_answer_and_runs_out_of_budget() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Stuck, vec![]));
+        let question = Question {
+            question: "Keep the old API?".into(),
+            options: vec!["yes".into(), "no".into()],
+            recommended: Some("no".into()),
+        };
+        events.push(Event::Led {
+            call: LeadCall::AskYou {
+                question: question.clone(),
+            },
+        });
+        assert_eq!(next(&events), Next::Ask { question });
+        events.push(Event::Answered {
+            question: "Keep the old API?".into(),
+            answer: "no".into(),
+        });
+        let change = fold(&events, false, false).unwrap();
+        assert!(matches!(change.next, Next::Lead { .. }));
+        assert_eq!(change.notes.len(), 1);
+        for _ in 1..BUDGET {
+            events.push(Event::Led {
+                call: LeadCall::RunStep { goal: "g".into() },
+            });
+        }
+        assert_eq!(
+            fold(&events, false, false).unwrap().tools(),
+            ["ask_you", "give_up"]
+        );
+    }
+
+    #[test]
+    fn revising_before_approval_shapes_again_and_after_it_adds_a_step() {
+        let mut events = vec![started(false), shaped()];
+        events.push(Event::Revised {
+            notes: "smaller".into(),
+        });
+        assert_eq!(
+            next(&events),
+            Next::Shape {
+                notes: "smaller".into()
+            }
+        );
+        events.push(shaped());
+        events.push(Event::Approved { automatic: false });
+        events.push(Event::Revised {
+            notes: "rename it".into(),
+        });
+        assert!(matches!(next(&events), Next::Step { .. }));
+    }
+}

@@ -1,0 +1,1014 @@
+use crate::bot::{self, Ended, Job, Report};
+use crate::change::{self, BUDGET, Change, Next};
+use crate::gh::{Issue, Phase};
+use crate::git::git;
+use crate::log::{self, Event};
+use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
+use crate::settings::{Checkpoints, Tier};
+use crate::{Ctx, out, triage};
+use anyhow::{Context, Result, bail};
+use std::collections::HashMap;
+use std::process::Command;
+
+const SHAPER: &str = include_str!("../briefs/shaper.md");
+const BUILDER: &str = include_str!("../briefs/builder.md");
+const VERIFIER: &str = include_str!("../briefs/verifier.md");
+const REVIEWER: &str = include_str!("../briefs/reviewer.md");
+const LEAD: &str = include_str!("../briefs/lead.md");
+const SCRIBE: &str = include_str!("../briefs/scribe.md");
+const CHECK_OUTPUT: usize = 4000;
+
+impl Report for reports::Shape {
+    fn check(&self) -> Result<(), String> {
+        if self.split.is_empty() && self.proposal.trim().is_empty() {
+            return Err("`proposal` is required unless you propose a split".into());
+        }
+        if !self.split.is_empty() && self.split.len() < 2 {
+            return Err("a split needs at least two sub-issues".into());
+        }
+        Ok(())
+    }
+
+    fn ended(&self) -> Ended {
+        Ended::plain(Outcome::Done, self.summary.clone())
+    }
+}
+
+impl Report for reports::Step {
+    fn check(&self) -> Result<(), String> {
+        match self.outcome {
+            Outcome::Interrupted => Err("`outcome` must be done, findings or stuck".into()),
+            Outcome::Findings if self.findings.is_empty() => {
+                Err("`findings` is empty, so the outcome is done".into())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn ended(&self) -> Ended {
+        Ended {
+            outcome: self.outcome,
+            summary: self.summary.clone(),
+            findings: self.findings.clone(),
+            resolutions: self.resolutions.clone(),
+        }
+    }
+}
+
+impl Report for reports::Review {
+    fn check(&self) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn ended(&self) -> Ended {
+        Ended {
+            outcome: if self.findings.is_empty() {
+                Outcome::Done
+            } else {
+                Outcome::Findings
+            },
+            summary: self.summary.clone(),
+            findings: self.findings.clone(),
+            resolutions: Vec::new(),
+        }
+    }
+}
+
+impl Report for LeadCall {
+    fn check(&self) -> Result<(), String> {
+        if let LeadCall::AskYou { question } = self
+            && let Some(r) = &question.recommended
+            && !question.options.contains(r)
+        {
+            return Err(format!("recommended `{r}` is not one of its options"));
+        }
+        Ok(())
+    }
+
+    fn ended(&self) -> Ended {
+        Ended::plain(Outcome::Done, describe(self))
+    }
+}
+
+impl Report for reports::Message {
+    fn check(&self) -> Result<(), String> {
+        conventional(&self.message)
+    }
+
+    fn ended(&self) -> Ended {
+        Ended::plain(
+            Outcome::Done,
+            self.message.lines().next().unwrap_or_default(),
+        )
+    }
+}
+
+// Checks a Conventional Commit header: `type(scope)!: subject`, under 72 characters.
+pub fn conventional(message: &str) -> Result<(), String> {
+    const TYPES: [&str; 11] = [
+        "feat", "fix", "perf", "docs", "chore", "refactor", "test", "build", "ci", "style",
+        "revert",
+    ];
+    let header = message.lines().next().unwrap_or_default();
+    let Some((head, subject)) = header.split_once(": ") else {
+        return Err(format!("`{header}` is not `type(scope): subject`"));
+    };
+    let kind = head.trim_end_matches('!');
+    let kind = match kind.split_once('(') {
+        Some((kind, scope)) if scope.ends_with(')') && scope.len() > 1 => kind,
+        Some(_) => return Err(format!("`{head}` has a malformed scope")),
+        None => kind,
+    };
+    if !TYPES.contains(&kind) {
+        return Err(format!("`{kind}` is not one of {}", TYPES.join(", ")));
+    }
+    if subject.trim().is_empty() {
+        return Err("the subject is empty".into());
+    }
+    if header.chars().count() > 72 {
+        return Err("the header is longer than 72 characters".into());
+    }
+    Ok(())
+}
+
+fn describe(call: &LeadCall) -> String {
+    match call {
+        LeadCall::RunStep { goal } => format!("run a step: {goal}"),
+        LeadCall::WaiveFinding { finding, reason } => format!("waive finding {finding}: {reason}"),
+        LeadCall::AskYou { question } => format!("ask you: {}", question.question),
+        LeadCall::GiveUp { reason } => format!("give up: {reason}"),
+    }
+}
+
+// `fx shape`: triage if needed, start the change, and drive it.
+pub fn shape(ctx: &Ctx, number: u64, skip_approval: bool) -> Result<()> {
+    if log::live(&ctx.log.events(number)?) {
+        bail!("#{number} already has a change; run `fx build {number}` to continue it");
+    }
+    let issue = ctx.gh.view(number)?;
+    let ready = fresh_verdict(ctx, &issue)?.is_some_and(|v| v.state == Triage::Ready);
+    if !ready && triage::triage(ctx, number)?.state != Triage::Ready {
+        return Ok(());
+    }
+    let lock = ctx.project.lock(number)?;
+    start(ctx, &ctx.gh.view(number)?, false)?;
+    drive(ctx, number, skip_approval, lock)
+}
+
+// `fx build`: carry a change on, or start a yolo one.
+pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
+    let live = log::live(&ctx.log.events(number)?);
+    let lock = ctx.project.lock(number)?;
+    match (live, yolo) {
+        (true, true) => {
+            bail!("#{number} already has a change; run `fx build {number}` to continue it")
+        }
+        (false, false) => bail!("#{number} has no change; run `fx shape {number}` to start one"),
+        (false, true) => start(ctx, &ctx.gh.view(number)?, true)?,
+        (true, false) => {}
+    }
+    drive(ctx, number, false, lock)
+}
+
+pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
+    let events = ctx.log.events(number)?;
+    if !log::live(&events) {
+        bail!("#{number} has no change to drop");
+    }
+    if !out::can_ask() {
+        bail!("dropping throws work away, so it needs you at a terminal");
+    }
+    if out::choose(&format!("Drop #{number}'s change?"), &["yes", "no"]) != Some('y') {
+        return Ok(());
+    }
+    let _lock = ctx.project.lock(number)?;
+    discard(ctx, number, log::current(&events))?;
+    let issue = ctx.gh.view(number)?;
+    ctx.gh.label(&issue, None, false, &[], &[])?;
+    out::done(&format!("dropped #{number}'s change"));
+    Ok(())
+}
+
+fn discard(ctx: &Ctx, number: u64, change: &[Event]) -> Result<()> {
+    let worktree = ctx.project.worktree(number);
+    if worktree.exists() {
+        git(
+            &ctx.project.root,
+            &["worktree", "remove", "--force", &worktree.to_string_lossy()],
+        )?;
+    }
+    if let Some(Event::Started { branch, .. }) = change.first() {
+        let _ = git(&ctx.project.root, &["branch", "-D", branch]);
+    }
+    ctx.log.append(number, Event::Dropped)
+}
+
+// The issue's latest verdict, if nothing has changed on the issue since.
+fn fresh_verdict(ctx: &Ctx, issue: &Issue) -> Result<Option<reports::Verdict>> {
+    let basis = triage::basis(issue);
+    Ok(ctx
+        .log
+        .events(issue.number)?
+        .into_iter()
+        .rev()
+        .find_map(|e| match e {
+            Event::Triaged {
+                verdict,
+                basis: then,
+            } if then == basis => Some(Some(verdict)),
+            Event::Triaged { .. } => Some(None),
+            _ => None,
+        })
+        .flatten())
+}
+
+fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
+    let root = &ctx.project.root;
+    let base = git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    if base == "HEAD" {
+        bail!("your checkout is not on a branch; check one out to build changes from");
+    }
+    let branch = format!("fx/{}-{}", issue.number, slug(&issue.title));
+    let worktree = ctx.project.worktree(issue.number);
+    if worktree.exists() {
+        git(
+            root,
+            &["worktree", "remove", "--force", &worktree.to_string_lossy()],
+        )?;
+    }
+    let _ = git(root, &["branch", "-D", &branch]);
+    git(
+        root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            &branch,
+            &worktree.to_string_lossy(),
+            &base,
+        ],
+    )?;
+    ctx.gh.label(issue, Some(Phase::Queued), false, &[], &[])?;
+    ctx.log.append(
+        issue.number,
+        Event::Started {
+            branch: branch.clone(),
+            base: base.clone(),
+            yolo,
+        },
+    )?;
+    let setup = ctx.settings.settings.setup.trim();
+    if !setup.is_empty() {
+        out::step(&format!("setting up the worktree: {setup}"));
+        let (ok, output) = shell(&worktree, setup)?;
+        if !ok {
+            bail!(
+                "setup `{setup}` failed in {}:\n{}",
+                worktree.display(),
+                tail(&output, CHECK_OUTPUT)
+            );
+        }
+    }
+    out::detail(&format!("{branch} in {}", worktree.display()));
+    Ok(())
+}
+
+fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> Result<()> {
+    let settings = &ctx.settings.settings;
+    let verify = settings.verify.is_some();
+    let checkpoint = settings.checkpoints == Checkpoints::AfterBuild;
+    loop {
+        if out::interrupted() {
+            bail!("interrupted");
+        }
+        let events = ctx.log.events(number)?;
+        let Some(change) = change::fold(log::current(&events), verify, checkpoint) else {
+            bail!("#{number} has no change");
+        };
+        let issue = ctx.gh.view(number)?;
+        let at = Steps {
+            ctx,
+            number,
+            issue: &issue,
+            change: &change,
+            events: log::current(&events),
+        };
+        let carry_on = match change.next.clone() {
+            Next::Shape { notes } => at.shape(&notes, skip_approval)?,
+            Next::Approve => at.approve()?,
+            Next::Build => at.build(None, change.tier)?,
+            Next::Step { goal, tier } => at.build(Some(&goal), tier)?,
+            Next::Checks => at.checks()?,
+            Next::Verify => at.verify()?,
+            Next::Checkpoint => at.checkpoint()?,
+            Next::Review => at.review()?,
+            Next::Lead { trouble } => at.lead(&trouble)?,
+            Next::Ask { question } => at.ask(&question)?,
+            Next::Message => at.message()?,
+            Next::Merge => at.merge()?,
+            Next::Failed { reason } => {
+                ctx.gh.label(&issue, Some(Phase::Failed), false, &[], &[])?;
+                bail!(
+                    "#{number} failed: {reason}\nIts worktree is kept at {}; `fx drop {number}` throws it away.",
+                    ctx.project.worktree(number).display()
+                );
+            }
+            Next::Gone => false,
+        };
+        if !carry_on {
+            return Ok(());
+        }
+    }
+}
+
+// One step of a change. Each returns whether to carry on driving it.
+struct Steps<'a> {
+    ctx: &'a Ctx,
+    number: u64,
+    issue: &'a Issue,
+    change: &'a Change,
+    events: &'a [Event],
+}
+
+impl Steps<'_> {
+    fn worktree(&self) -> std::path::PathBuf {
+        self.ctx.project.worktree(self.number)
+    }
+
+    fn label(&self, phase: Phase, needs_you: bool) -> Result<()> {
+        self.ctx
+            .gh
+            .label(self.issue, Some(phase), needs_you, &[], &[])
+    }
+
+    fn values(&self) -> Vec<(&'static str, String)> {
+        vec![
+            ("repo", self.ctx.project.repo.clone()),
+            ("number", self.number.to_string()),
+            ("branch", self.change.branch.clone()),
+            ("base", self.change.base.clone()),
+            ("issue", triage::issue_text(self.issue)),
+        ]
+    }
+
+    fn brief(&self, template: &str, role: Role, more: &[(&str, String)]) -> Result<String> {
+        let mut values = self.values();
+        values.push(("skills", bot::skill_list(self.ctx, role)?));
+        let mut all: Vec<(&str, &str)> = values.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        all.extend(more.iter().map(|(k, v)| (*k, v.as_str())));
+        Ok(bot::render(template, &all))
+    }
+
+    fn run<T: Report>(
+        &self,
+        role: Role,
+        stage: Stage,
+        tier: Tier,
+        brief: String,
+    ) -> Result<Option<T>> {
+        out::step(&format!(
+            "{} #{} on {}",
+            verb(stage),
+            self.number,
+            tier.name()
+        ));
+        let worktree = self.worktree();
+        let job = Job {
+            issue: self.number,
+            role,
+            stage,
+            tier,
+            cwd: &worktree,
+            brief,
+            read_only: false,
+        };
+        match bot::run::<T>(self.ctx, job)? {
+            Ok(report) => Ok(Some(report)),
+            Err(stuck) => {
+                out::failed(&stuck);
+                Ok(None)
+            }
+        }
+    }
+
+    fn shape(&self, notes: &str, skip_approval: bool) -> Result<bool> {
+        self.label(Phase::Shaping, false)?;
+        let reproduce = match (
+            self.ctx.settings.settings.verify.as_deref(),
+            kind(self.ctx, self.number)?,
+        ) {
+            (Some(skill), Some(Kind::Bug)) => format!(
+                "This is a bug: reproduce it first with the project's verify skill, `{skill}`, and say in the proposal what you saw."
+            ),
+            _ => String::new(),
+        };
+        let revision = if notes.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\nThe person asked you to revise your earlier proposal, which is in the worktree:\n{notes}\n"
+            )
+        };
+        let brief = self.brief(
+            SHAPER,
+            Role::Shaper,
+            &[
+                ("reproduce", reproduce),
+                ("notes", triage_notes(self.ctx, self.number)?),
+                ("revision", revision),
+            ],
+        )?;
+        let tier = bot::tier(self.ctx, Role::Shaper);
+        let Some(shape) = self.run::<reports::Shape>(Role::Shaper, Stage::Shape, tier, brief)?
+        else {
+            return self.fail("the shaper got stuck");
+        };
+        if !shape.split.is_empty() {
+            let list: String = shape
+                .split
+                .iter()
+                .enumerate()
+                .map(|(i, s)| format!("{}. **{}**: {}\n", i + 1, s.title, s.covers))
+                .collect();
+            self.ctx.gh.comment(
+                self.number,
+                &format!(
+                    "**This issue is too big for one change.** Proposed sub-issues, in the order to build them:\n\n{list}\n<sub>factory</sub> {}",
+                    triage::SIGNED
+                ),
+            )?;
+            discard(self.ctx, self.number, self.events)?;
+            self.label(Phase::Split, false)?;
+            out::waiting(&format!(
+                "#{} should be split; the sub-issues are on the issue",
+                self.number
+            ));
+            return Ok(false);
+        }
+        let worktree = self.worktree();
+        if self.ctx.project.root.join("openspec").is_dir() || worktree.join("openspec").is_dir() {
+            let (ok, output) = shell(
+                &worktree,
+                &format!(
+                    "openspec validate '{}' --strict",
+                    shape.proposal.replace('\'', "")
+                ),
+            )?;
+            if !ok {
+                return self.fail(&format!(
+                    "the proposal does not validate:\n{}",
+                    tail(&output, CHECK_OUTPUT)
+                ));
+            }
+        }
+        commit(
+            &worktree,
+            &format!("docs(openspec): propose {}", shape.proposal),
+        )?;
+        self.ctx.log.append(
+            self.number,
+            Event::Shaped {
+                proposal: shape.proposal.clone(),
+                summary: shape.summary.clone(),
+                tier: shape.tier,
+                files: shape.files.clone(),
+            },
+        )?;
+        if skip_approval {
+            self.ctx
+                .log
+                .append(self.number, Event::Approved { automatic: true })?;
+            out::done(&format!("shaped #{}: {}", self.number, shape.summary));
+            self.show_estimate()?;
+        }
+        Ok(true)
+    }
+
+    fn show_estimate(&self) -> Result<()> {
+        match estimate(self.ctx)? {
+            Some((low, high)) => out::detail(&format!("estimate ${low:.2} to ${high:.2}")),
+            None => out::detail("no estimate yet: it needs five merged changes in this project"),
+        }
+        Ok(())
+    }
+
+    fn approve(&self) -> Result<bool> {
+        let change = self.change;
+        out::heading(&format!("#{} {}", self.number, self.issue.title));
+        out::step(&change.summary);
+        if let Some(proposal) = &change.proposal {
+            out::detail(&format!(
+                "proposal: {}",
+                self.worktree()
+                    .join("openspec/changes")
+                    .join(proposal)
+                    .display()
+            ));
+        }
+        self.show_estimate()?;
+        for (other, files) in overlaps(self.ctx, self.number, &change.files)? {
+            out::waiting(&format!("#{other} is also changing {}", files.join(", ")));
+        }
+        self.label(Phase::Proposed, true)?;
+        match out::choose("Approve?", &["yes", "revise", "drop", "later"]) {
+            Some('y') => {
+                self.ctx
+                    .log
+                    .append(self.number, Event::Approved { automatic: false })?;
+                self.ctx.gh.assign_me(self.number)?;
+                Ok(true)
+            }
+            Some('r') => self.revise(),
+            Some('d') => {
+                discard(self.ctx, self.number, self.events)?;
+                self.ctx.gh.label(self.issue, None, false, &[], &[])?;
+                out::done(&format!("dropped #{}'s change", self.number));
+                Ok(false)
+            }
+            _ => self.later("its proposal waits for your approval"),
+        }
+    }
+
+    fn revise(&self) -> Result<bool> {
+        let Some(notes) = out::ask("What should change?").filter(|n| !n.is_empty()) else {
+            return self.later("it waits for you");
+        };
+        self.ctx.log.append(self.number, Event::Revised { notes })?;
+        Ok(true)
+    }
+
+    fn later(&self, why: &str) -> Result<bool> {
+        out::waiting(&format!(
+            "#{} {why}; `fx build {}` picks it up",
+            self.number, self.number
+        ));
+        Ok(false)
+    }
+
+    fn fail(&self, reason: &str) -> Result<bool> {
+        self.ctx.log.append(
+            self.number,
+            Event::Failed {
+                reason: reason.to_string(),
+            },
+        )?;
+        Ok(true)
+    }
+
+    fn build(&self, goal: Option<&str>, tier: Tier) -> Result<bool> {
+        self.label(Phase::Building, false)?;
+        let task = match (goal, &self.change.proposal) {
+            (Some(goal), _) => format!("Your task:\n\n{goal}"),
+            (None, Some(proposal)) => format!(
+                "Build the approved proposal in `openspec/changes/{proposal}/`: read it, then work through its `tasks.md` in order, ticking each task off as you finish it."
+            ),
+            (None, None) => {
+                "Make the change the issue asks for, as small as it can be. There is no proposal."
+                    .into()
+            }
+        };
+        let notes = if self.change.notes.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\nWhat the person has said along the way:\n{}\n",
+                self.change.notes.join("\n")
+            )
+        };
+        let checks: Vec<String> = self
+            .ctx
+            .settings
+            .settings
+            .checks()
+            .iter()
+            .map(|(_, command)| format!("`{command}`"))
+            .collect();
+        let checks = if checks.is_empty() {
+            "there are none.".into()
+        } else {
+            checks.join(", ")
+        };
+        let brief = self.brief(
+            BUILDER,
+            Role::Builder,
+            &[("task", task), ("notes", notes), ("checks", checks)],
+        )?;
+        let stage = if goal.is_some() {
+            Stage::Fix
+        } else {
+            Stage::Build
+        };
+        self.run::<reports::Step>(Role::Builder, stage, tier, brief)?;
+        commit(
+            &self.worktree(),
+            &format!("chore: work in progress on #{}", self.number),
+        )?;
+        Ok(true)
+    }
+
+    fn checks(&self) -> Result<bool> {
+        let worktree = self.worktree();
+        let transcript = self.ctx.project.transcript(self.number, "checks")?;
+        let mut failed = None;
+        let mut output = String::new();
+        for (name, command) in self.ctx.settings.settings.checks() {
+            let (ok, text) = shell(&worktree, command)?;
+            std::fs::write(&transcript, format!("$ {command}\n{text}"))?;
+            if ok {
+                out::done(&format!("check {name}"));
+            } else {
+                out::failed(&format!("check {name}: `{command}`"));
+                failed = Some(name.to_string());
+                output = tail(&text, CHECK_OUTPUT);
+                break;
+            }
+        }
+        if out::interrupted() {
+            bail!("interrupted");
+        }
+        self.ctx
+            .log
+            .append(self.number, Event::Checked { failed, output })?;
+        Ok(true)
+    }
+
+    fn verify(&self) -> Result<bool> {
+        let brief = self.brief(VERIFIER, Role::Verifier, &[])?;
+        let tier = bot::tier(self.ctx, Role::Verifier);
+        self.run::<reports::Step>(Role::Verifier, Stage::Verify, tier, brief)?;
+        Ok(true)
+    }
+
+    fn checkpoint(&self) -> Result<bool> {
+        self.label(Phase::Building, true)?;
+        out::heading(&format!("#{} is built and its checks pass", self.number));
+        out::detail(&format!("look at it in {}", self.worktree().display()));
+        match out::choose("Go on to review?", &["yes", "revise", "later"]) {
+            Some('y') => {
+                let notes =
+                    out::ask("Notes for the steps to come (enter for none):").unwrap_or_default();
+                self.ctx.log.append(self.number, Event::WentOn { notes })?;
+                self.label(Phase::Building, false)?;
+                Ok(true)
+            }
+            Some('r') => self.revise(),
+            _ => self.later("it waits at its checkpoint"),
+        }
+    }
+
+    fn review(&self) -> Result<bool> {
+        let brief = self.brief(REVIEWER, Role::Reviewer, &[])?;
+        let tier = bot::tier(self.ctx, Role::Reviewer);
+        if let Some(review) =
+            self.run::<reports::Review>(Role::Reviewer, Stage::Review, tier, brief)?
+        {
+            match review.findings.len() {
+                0 => out::done("review found nothing to change"),
+                n => out::waiting(&format!("review found {n} thing(s) to change")),
+            }
+        }
+        Ok(true)
+    }
+
+    fn lead(&self, trouble: &str) -> Result<bool> {
+        let tools = self.change.tools();
+        let findings: String = self
+            .change
+            .open_findings()
+            .iter()
+            .map(|f| format!("- {}: {}: {}\n", f.id, f.file, f.problem))
+            .collect();
+        let brief = self.brief(
+            LEAD,
+            Role::Lead,
+            &[
+                ("trouble", trouble.to_string()),
+                ("history", history(self.events)),
+                (
+                    "findings",
+                    if findings.is_empty() {
+                        "none\n".into()
+                    } else {
+                        findings
+                    },
+                ),
+                ("tools", tools.iter().map(|t| format!("- {t}\n")).collect()),
+                ("left", BUDGET.saturating_sub(self.change.calls).to_string()),
+            ],
+        )?;
+        let tier = bot::tier(self.ctx, Role::Lead);
+        let Some(call) = self.run::<LeadCall>(Role::Lead, Stage::Lead, tier, brief)? else {
+            return self.fail("the lead got stuck");
+        };
+        let name = match &call {
+            LeadCall::RunStep { .. } => "run_step",
+            LeadCall::WaiveFinding { .. } => "waive_finding",
+            LeadCall::AskYou { .. } => "ask_you",
+            LeadCall::GiveUp { .. } => "give_up",
+        };
+        let call = if tools.contains(&name) {
+            call
+        } else {
+            LeadCall::GiveUp {
+                reason: format!("the lead chose `{name}`, which it was not offered"),
+            }
+        };
+        out::detail(&format!("lead: {}", describe(&call)));
+        self.ctx.log.append(self.number, Event::Led { call })?;
+        Ok(true)
+    }
+
+    fn ask(&self, question: &reports::Question) -> Result<bool> {
+        self.label(Phase::Building, true)?;
+        out::heading(&question.question);
+        for (i, option) in question.options.iter().enumerate() {
+            let mark = if question.recommended.as_ref() == Some(option) {
+                " (recommended)"
+            } else {
+                ""
+            };
+            out::step(&format!("{}. {option}{mark}", i + 1));
+        }
+        let Some(answer) = out::ask("Your answer, by number or in your own words:") else {
+            return self.later("the lead's question waits for you");
+        };
+        let answer = match answer
+            .parse::<usize>()
+            .ok()
+            .and_then(|n| question.options.get(n.wrapping_sub(1)))
+        {
+            Some(option) => option.clone(),
+            None if answer.is_empty() => question
+                .recommended
+                .clone()
+                .or_else(|| question.options.first().cloned())
+                .unwrap_or_default(),
+            None => answer,
+        };
+        self.ctx.log.append(
+            self.number,
+            Event::Answered {
+                question: question.question.clone(),
+                answer,
+            },
+        )?;
+        self.label(Phase::Building, false)?;
+        Ok(true)
+    }
+
+    fn message(&self) -> Result<bool> {
+        let kind = kind(self.ctx, self.number)?.unwrap_or(Kind::Chore);
+        let brief = self.brief(SCRIBE, Role::Scribe, &[("type", commit_type(kind).into())])?;
+        let tier = bot::tier(self.ctx, Role::Scribe);
+        let Some(message) =
+            self.run::<reports::Message>(Role::Scribe, Stage::Message, tier, brief)?
+        else {
+            return self.fail("the scribe got stuck");
+        };
+        self.ctx.log.append(
+            self.number,
+            Event::Messaged {
+                message: message.message.trim().to_string(),
+            },
+        )?;
+        Ok(true)
+    }
+
+    fn merge(&self) -> Result<bool> {
+        self.label(Phase::ReadyToMerge, true)?;
+        let spent = spent(self.ctx, self.number)?;
+        out::done(&format!("#{} is ready to merge · ${spent:.2}", self.number));
+        if let Some(message) = &self.change.message {
+            out::detail(message.lines().next().unwrap_or_default());
+        }
+        match out::choose("Merge?", &["yes", "later"]) {
+            Some('y') => crate::merge::merge(self.ctx, self.number).map(|()| false),
+            _ => self.later("it is ready to merge; `fx merge` lands it"),
+        }
+    }
+}
+
+fn verb(stage: Stage) -> &'static str {
+    match stage {
+        Stage::Triage => "triaging",
+        Stage::Shape => "shaping",
+        Stage::Build => "building",
+        Stage::Fix => "fixing",
+        Stage::Verify => "verifying",
+        Stage::Review => "reviewing",
+        Stage::Lead => "leading",
+        Stage::Message => "writing the message for",
+        Stage::Init => "setting up",
+    }
+}
+
+fn commit_type(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Bug => "fix",
+        Kind::Feature => "feat",
+        Kind::Performance => "perf",
+        Kind::Docs => "docs",
+        Kind::Chore | Kind::Question => "chore",
+    }
+}
+
+fn kind(ctx: &Ctx, number: u64) -> Result<Option<Kind>> {
+    Ok(ctx.log.events(number)?.iter().rev().find_map(|e| match e {
+        Event::Triaged { verdict, .. } => Some(verdict.kind),
+        _ => None,
+    }))
+}
+
+fn triage_notes(ctx: &Ctx, number: u64) -> Result<String> {
+    Ok(ctx
+        .log
+        .events(number)?
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            Event::Triaged { verdict, .. } => Some(verdict.notes.clone()),
+            _ => None,
+        })
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "none".into()))
+}
+
+fn history(events: &[Event]) -> String {
+    let mut stages = HashMap::new();
+    let mut lines = String::new();
+    for event in events {
+        let line = match event {
+            Event::AttemptStarted { attempt, stage, .. } => {
+                stages.insert(*attempt, *stage);
+                continue;
+            }
+            Event::AttemptEnded {
+                attempt,
+                outcome,
+                summary,
+                ..
+            } => {
+                format!(
+                    "{:?} {:?}: {summary}",
+                    stages.get(attempt).copied().unwrap_or(Stage::Build),
+                    outcome
+                )
+            }
+            Event::Checked { failed: None, .. } => "checks passed".into(),
+            Event::Checked {
+                failed: Some(check),
+                ..
+            } => format!("check `{check}` failed"),
+            Event::Led { call } => format!("lead: {}", describe(call)),
+            Event::Answered { question, answer } => {
+                format!("you were asked {question} and answered {answer}")
+            }
+            Event::Revised { notes } => format!("you asked for a revision: {notes}"),
+            _ => continue,
+        };
+        lines.push_str(&format!("- {line}\n"));
+    }
+    lines
+}
+
+// What the issue's attempts have cost so far.
+fn spent(ctx: &Ctx, number: u64) -> Result<f64> {
+    Ok(ctx
+        .log
+        .costs()?
+        .iter()
+        .filter(|c| c.issue == number)
+        .map(|c| c.usd)
+        .sum())
+}
+
+// Half to one and a half times the median cost of the project's last ten merged changes, once five
+// have merged.
+fn estimate(ctx: &Ctx) -> Result<Option<(f64, f64)>> {
+    let merged: Vec<u64> = ctx
+        .log
+        .records()?
+        .iter()
+        .filter(|r| matches!(r.event, Event::Merged { .. }))
+        .map(|r| r.issue)
+        .collect();
+    if merged.len() < 5 {
+        return Ok(None);
+    }
+    let costs = ctx.log.costs()?;
+    let mut totals: Vec<f64> = merged
+        .iter()
+        .rev()
+        .take(10)
+        .map(|issue| {
+            costs
+                .iter()
+                .filter(|c| c.issue == *issue)
+                .map(|c| c.usd)
+                .sum()
+        })
+        .collect();
+    totals.sort_by(f64::total_cmp);
+    let median = totals[totals.len() / 2];
+    Ok(Some((median * 0.5, median * 1.5)))
+}
+
+// The other live changes that touch any of `files`, with the files they share.
+fn overlaps(ctx: &Ctx, number: u64, files: &[String]) -> Result<Vec<(u64, Vec<String>)>> {
+    let mut by_issue: HashMap<u64, Vec<Event>> = HashMap::new();
+    for record in ctx.log.records()? {
+        by_issue.entry(record.issue).or_default().push(record.event);
+    }
+    let mut found = Vec::new();
+    for (issue, events) in by_issue {
+        if issue == number || !log::live(&events) {
+            continue;
+        }
+        let Some(Event::Started { branch, base, .. }) = log::current(&events).first() else {
+            continue;
+        };
+        let changed = git(
+            &ctx.project.root,
+            &["diff", "--name-only", &format!("{base}...{branch}")],
+        )
+        .unwrap_or_default();
+        let shared: Vec<String> = changed
+            .lines()
+            .filter(|f| files.iter().any(|mine| mine == f))
+            .map(String::from)
+            .collect();
+        if !shared.is_empty() {
+            found.push((issue, shared));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+// Commits whatever the worktree holds, if anything.
+pub fn commit(dir: &std::path::Path, message: &str) -> Result<()> {
+    git(dir, &["add", "-A"])?;
+    if git(dir, &["diff", "--cached", "--quiet"]).is_err() {
+        git(dir, &["commit", "-q", "--no-verify", "-m", message])?;
+    }
+    Ok(())
+}
+
+pub fn shell(dir: &std::path::Path, command: &str) -> Result<(bool, String)> {
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(command)
+        .current_dir(dir)
+        .output()
+        .with_context(|| format!("running `{command}`"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Ok((out.status.success(), text))
+}
+
+pub fn tail(text: &str, most: usize) -> String {
+    let start = text.len().saturating_sub(most);
+    let start = (start..text.len())
+        .find(|i| text.is_char_boundary(*i))
+        .unwrap_or(text.len());
+    text[start..].to_string()
+}
+
+fn slug(title: &str) -> String {
+    let words: Vec<String> = title
+        .to_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .take(5)
+        .map(String::from)
+        .collect();
+    words.join("-")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks_conventional_commit_headers() {
+        assert!(conventional("fix(delivery): send each reminder once\n\nWhy.").is_ok());
+        assert!(conventional("feat!: drop the old API").is_ok());
+        assert!(conventional("Fix the bug").is_err());
+        assert!(conventional("fixes: the bug").is_err());
+        assert!(conventional("fix(): x").is_err());
+        assert!(conventional(&format!("fix: {}", "x".repeat(80))).is_err());
+    }
+
+    #[test]
+    fn slugs_titles_and_cuts_output_on_a_character() {
+        assert_eq!(
+            slug("Reminders send TWICE after a retry!"),
+            "reminders-send-twice-after-a"
+        );
+        assert_eq!(tail("ab€cd", 3), "cd");
+    }
+}

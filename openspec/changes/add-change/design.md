@@ -1,5 +1,7 @@
 ## Decisions
 
+- **Builder work is committed for it.** After every builder step, factory commits anything the bot left uncommitted, so checks and review always see the whole worktree.
+- **Findings are numbered by the fold,** in the order they were raised, so the ids the builder and the lead see match the log whatever a bot wrote.
 - **The next stage is a fold.** `next(change)` reads the change's events and returns the one thing to do now: shape, approve, build, checks, fix, verify, checkpoint, review, fix findings, message, or ask to merge. `fx shape` and `fx build` both loop on it. Resuming is running the loop again; an interrupted attempt has no `AttemptEnded` and runs again.
 - **One builder, one session.** The builder works through `tasks.md` in the worktree and commits as it goes. factory gives it the proposal path, the triage notes and its skills.
 - **Checks run in the worktree** in order, stopping at the first failure. Their output's last 4,000 characters go to the fix step.

@@ -123,7 +123,7 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     Ok(verdict)
 }
 
-fn issue_text(issue: &Issue) -> String {
+pub fn issue_text(issue: &Issue) -> String {
     let comments: String = issue
         .comments
         .iter()

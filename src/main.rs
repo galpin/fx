@@ -4,10 +4,13 @@
 
 mod acp;
 mod bot;
+mod change;
+mod drive;
 mod gh;
 mod git;
 mod issues;
 mod log;
+mod merge;
 mod out;
 mod project;
 mod report;
@@ -101,11 +104,18 @@ fn run(command: Command) -> Result<()> {
     match command {
         Command::Issues => issues::list(&ctx),
         Command::Triage { issue } => {
-            if triage::triage(&ctx, issue)?.state == report::Triage::Ready {
-                out::detail(&format!("next: fx shape {issue}"));
+            let ready = triage::triage(&ctx, issue)?.state == report::Triage::Ready;
+            if ready && out::choose("Shape it now?", &["yes", "no"]) == Some('y') {
+                return drive::shape(&ctx, issue, false);
             }
             Ok(())
         }
+        Command::Shape {
+            issue,
+            skip_approval,
+        } => drive::shape(&ctx, issue, skip_approval),
+        Command::Build { issue, yolo } => drive::build(&ctx, issue, yolo),
+        Command::Drop { issue } => drive::drop(&ctx, issue),
         Command::Settings => {
             settings::show(&ctx.settings);
             Ok(())
