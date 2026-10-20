@@ -1,0 +1,57 @@
+## ADDED Requirements
+
+### Requirement: Commands run in a GitHub repository
+
+Every command SHALL run inside a git repository whose `origin` names a GitHub repository, with `gh` available. Anywhere else it SHALL say what is missing and exit `1`.
+
+#### Scenario: Outside a repository
+- **WHEN** a person runs `fx issues` in a directory that is not a git repository
+- **THEN** fx prints that it must run inside a git repository and exits `1`
+
+### Requirement: Changes are named by issue number
+
+Every command that acts on a change SHALL take the change's issue number and nothing else. One issue SHALL have at most one live change.
+
+#### Scenario: A command takes an issue number
+- **WHEN** a person runs `fx build 12`
+- **THEN** fx acts on the live change of issue #12
+
+### Requirement: Prompts at every stop
+
+A command SHALL ask the person in the terminal whenever the change needs them, and every prompt SHALL offer **later**. Without a terminal on stdin, a command SHALL NOT prompt; it SHALL stop where the change needs the person and exit `0`.
+
+#### Scenario: No terminal
+- **WHEN** a command reaches a prompt and stdin is not a terminal
+- **THEN** it prints what the change waits for and exits `0`
+
+### Requirement: Exit codes
+
+A command SHALL exit `0` when it finished or the change waits on the person, `1` when the change failed or the command refused, and `130` when interrupted.
+
+#### Scenario: Interrupted
+- **WHEN** a person presses Ctrl-C twice during a command
+- **THEN** fx exits `130`
+
+### Requirement: Interrupting stops, never undoes
+
+The first Ctrl-C SHALL ask the running bot to cancel, record the attempt as interrupted with its cost so far, and exit `130`. A second Ctrl-C SHALL exit at once. Nothing already done SHALL be removed.
+
+#### Scenario: Ctrl-C during a bot
+- **WHEN** a person presses Ctrl-C once while a bot works
+- **THEN** fx cancels the bot's session, records the attempt as interrupted, and exits `130`, leaving the worktree as it was
+
+### Requirement: One driver per change
+
+A command that drives a change SHALL hold an OS file lock on the change's lock file for as long as it runs. A second command that would drive the same change SHALL refuse with the holder's process id and exit `1`.
+
+#### Scenario: Two drivers
+- **WHEN** `fx build 12` runs and a person runs `fx build 12` in another terminal
+- **THEN** the second refuses, naming the first's process id
+
+### Requirement: Output
+
+Output SHALL be plain lines, with colour only for status: green for done, yellow for waiting on the person, red for failure, and dim for detail. It SHALL carry no colour when stdout is not a terminal or `NO_COLOR` is set.
+
+#### Scenario: Piped output
+- **WHEN** a person runs `fx issues | cat`
+- **THEN** the output holds no escape codes

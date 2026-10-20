@@ -1,0 +1,34 @@
+default:
+    @just --list
+
+# Debug build of fx and the test fakes
+build:
+    cargo build --all-targets
+
+# Optimised build of fx
+release:
+    cargo build --release
+
+# Install fx onto your PATH
+install:
+    cargo install --path . --locked
+
+test:
+    cargo test
+
+lint:
+    cargo clippy --all-targets -- -D warnings
+
+fmt:
+    cargo fmt
+
+# Everything CI would run: format, lint, tests, and the OpenSpec changes
+check:
+    cargo fmt --check
+    cargo clippy --all-targets -- -D warnings
+    cargo test
+    openspec validate --all --strict
+
+# Run fx from source, such as `just fx issues`
+fx *args:
+    cargo run --quiet -- {{args}}
