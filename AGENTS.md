@@ -15,6 +15,7 @@ cargo build                 # debug build
 cargo test                  # all tests
 cargo clippy -- -D warnings # lint; must be clean
 cargo fmt                   # format
+just eval [case...]         # real agents on evals/<case>, appends to evals/results.tsv; on demand, costs money
 ```
 
 ## How we work

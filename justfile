@@ -29,6 +29,11 @@ check:
     cargo test
     openspec validate --all --strict
 
+# Run real agents end to end on the cases under evals/ and log the results; costs real money
+eval *cases:
+    cargo build --quiet --examples --bin fx
+    cargo run --quiet --example eval -- {{cases}}
+
 # Run fx from source, such as `just fx issues`
 fx *args:
     cargo run --quiet -- {{args}}

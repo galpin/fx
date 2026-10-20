@@ -1,0 +1,6 @@
+{
+  "title": "Reminder is sent twice when saving the record fails",
+  "body": "`sendReminder(user, send, record)` in `reminder.js` retries when something throws. If `send` works but `record` throws (the database is briefly down), the retry calls `send` again and the user gets the same reminder twice.\n\nExpected: once `send` has succeeded the reminder is never sent again, whatever happens afterwards. A `send` that fails must still be retried, as now.",
+  "expect": "ready",
+  "check": "node --test"
+}
