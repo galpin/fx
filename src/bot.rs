@@ -80,6 +80,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
     let transcript = ctx
         .project
         .transcript(job.issue, &format!("{attempt}-{stage}"))?;
+    out::detail(&transcript.display().to_string());
     let mut unavailable = Vec::new();
     for model in settings.tiers.models(job.tier) {
         if out::interrupted() {
