@@ -22,6 +22,9 @@ serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = { version = "=1.0.154", features = ["preserve_order"] }
 tokio = { version = "=1.54.0", features = ["rt", "macros", "time"] }
 
+[dev-dependencies]
+libc = "=0.2.191"
+
 [profile.release]
 lto = true
 codegen-units = 1

@@ -1,13 +1,13 @@
 use crate::acp;
 use crate::bot::{self, Ended, Job, Report};
-use crate::drive::{commit, shell, tail};
+use crate::drive::{commit_paths, shell, tail};
 use crate::gh::{NEEDS_YOU, Phase};
 use crate::git::git;
 use crate::merge::land_commit;
-use crate::report::{self as reports, Kind, Outcome, Role, Stage};
+use crate::report::{self as reports, Found, Kind, Outcome, Role, Stage};
 use crate::settings::JSONC;
 use crate::{Ctx, out};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use jsonc_parser::cst::{CstInputValue, CstObject, CstRootNode};
 use serde_json::Value;
 use std::fs;
@@ -17,6 +17,7 @@ const FINDER: &str = include_str!("../briefs/verifier-init.md");
 const SKILLER: &str = include_str!("../briefs/verifier-skill.md");
 const BRANCH: &str = "fx/setup";
 const SKILL: &str = "verify";
+const SKILL_DIR: &str = ".claude/skills/verify";
 const MESSAGE: &str = "chore: set up factory";
 const SETTINGS: &str = ".factory/settings.jsonc";
 const FAILURE_OUTPUT: usize = 2000;
@@ -40,12 +41,6 @@ impl Report for reports::Checks {
     fn ended(&self) -> Ended {
         Ended::plain(Outcome::Done, format!("found {} checks", self.checks.len()))
     }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-struct Check {
-    name: String,
-    command: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -76,9 +71,9 @@ impl Missing {
             openspec: !root.join("openspec").is_dir(),
             labels: wanted_labels()
                 .into_iter()
-                .filter(|(name, _)| !existing.contains(name))
+                .filter(|(name, _)| !existing.iter().any(|e| e.eq_ignore_ascii_case(name)))
                 .collect(),
-            verify: !has("verify").is_some_and(Value::is_string),
+            verify: has("verify").is_none(),
         }
     }
 
@@ -97,18 +92,32 @@ fn wanted_labels() -> Vec<(String, &'static str)> {
         .collect()
 }
 
-// What the person confirmed, to be laid over the settings file.
 #[derive(Default)]
 struct Accepted {
-    setup_and_checks: Option<(String, Vec<Check>)>,
-    verify: bool,
+    setup: Option<String>,
+    checks: Option<Vec<Found>>,
+    openspec: bool,
+    // Some(false) when the person declined the verify skill, None when it wasn't written.
+    verify: Option<bool>,
 }
 
-// A worktree of the current branch, made when something first needs it.
+impl Accepted {
+    fn anything(&self) -> bool {
+        self.checks.is_some() || self.openspec || self.verify.is_some()
+    }
+}
+
+enum Setup {
+    Landed,
+    Kept,
+    Discarded,
+}
+
 struct Worktree {
     path: PathBuf,
     base: String,
     made: bool,
+    committed: bool,
 }
 
 impl Worktree {
@@ -121,6 +130,7 @@ impl Worktree {
             path: ctx.project.dir().join("worktrees").join("setup"),
             base,
             made: false,
+            committed: false,
         })
     }
 
@@ -141,11 +151,49 @@ impl Worktree {
         Ok(())
     }
 
-    // Makes the worktree on first use and runs `setup` in it.
+    // Takes up a setup an earlier run committed and left to land. A branch with no commit is from
+    // a run that was killed before it got that far.
+    fn resume(&mut self, root: &Path) -> Result<bool> {
+        let branch = format!("refs/heads/{BRANCH}");
+        if git(root, &["rev-parse", "--verify", "-q", &branch]).is_err() {
+            return Ok(false);
+        }
+        let ahead = git(
+            root,
+            &["rev-list", "--count", &format!("{}..{branch}", self.base)],
+        )?;
+        if ahead == "0" {
+            self.remove(root)?;
+            return Ok(false);
+        }
+        if !self.path.exists() {
+            git(root, &["worktree", "prune"])?;
+            git(
+                root,
+                &[
+                    "worktree",
+                    "add",
+                    "-q",
+                    &self.path.to_string_lossy(),
+                    BRANCH,
+                ],
+            )?;
+        }
+        self.made = true;
+        self.committed = true;
+        Ok(true)
+    }
+
     fn get(&mut self, ctx: &Ctx, setup: &str) -> Result<&Path> {
         if !self.made {
-            let root = &ctx.project.root;
-            self.remove(root)?;
+            self.add(&ctx.project.root)?;
+            run_setup(&self.path, setup)?;
+        }
+        Ok(&self.path)
+    }
+
+    fn add(&mut self, root: &Path) -> Result<()> {
+        if !self.made {
             git(
                 root,
                 &[
@@ -159,37 +207,64 @@ impl Worktree {
                 ],
             )?;
             self.made = true;
-            if !setup.trim().is_empty() {
-                out::step(&format!("setting up the worktree: {setup}"));
-                let (ok, output) = shell(&self.path, setup)?;
-                if !ok {
-                    bail!(
-                        "setup `{setup}` failed in a clean worktree:\n{}\nFix the command, then run `fx init` again.",
-                        tail(&output, FAILURE_OUTPUT)
-                    );
-                }
-            }
         }
-        Ok(&self.path)
+        Ok(())
     }
 }
 
-pub fn init(ctx: &Ctx) -> Result<()> {
-    environment(ctx)?;
-    let missing = Missing::find(ctx, &ctx.gh.labels()?);
-    if missing.none() {
-        out::done("everything is set up; nothing to do");
+fn run_setup(dir: &Path, setup: &str) -> Result<()> {
+    if setup.trim().is_empty() {
         return Ok(());
     }
+    out::step(&format!("setting up the worktree: {setup}"));
+    let (ok, output) = shell(dir, setup)?;
+    if !ok {
+        bail!(
+            "setup `{setup}` failed in a clean worktree:\n{}\nFix the command, then run `fx init` again.",
+            tail(&output, FAILURE_OUTPUT)
+        );
+    }
+    Ok(())
+}
+
+pub fn init(ctx: &Ctx) -> Result<()> {
+    let root = &ctx.project.root;
+    if git(root, &["rev-parse", "--verify", "-q", "HEAD"]).is_err() {
+        bail!("this repository has no commit yet; make a first commit, then run `fx init`");
+    }
+    if !git(root, &["status", "--porcelain", "--", ".factory"])?.is_empty() {
+        bail!(
+            "`.factory` has changes that aren't committed; commit `.factory` first, then run `fx init`"
+        );
+    }
+    environment(ctx)?;
+    let mut worktree = Worktree::new(ctx)?;
+    let missing = if worktree.resume(root)? {
+        None
+    } else {
+        let missing = Missing::find(ctx, &ctx.gh.labels()?);
+        if missing.none() {
+            out::done("factory is set up; nothing to do");
+            return Ok(());
+        }
+        Some(missing)
+    };
     if !out::can_ask() {
         bail!("`fx init` asks you what to set up, so run it at a terminal");
     }
-    let mut worktree = Worktree::new(ctx)?;
-    let kept = setup(ctx, &missing, &mut worktree);
-    if !matches!(kept, Ok(true)) {
-        let _ = worktree.remove(&ctx.project.root);
+    let ended = match &missing {
+        Some(missing) => setup(ctx, missing, &mut worktree),
+        None => land(ctx, &worktree),
+    };
+    let keep = match ended {
+        Ok(Setup::Kept) => true,
+        Err(_) => worktree.committed,
+        Ok(Setup::Landed | Setup::Discarded) => false,
+    };
+    if !keep {
+        let _ = worktree.remove(root);
     }
-    kept.map(|_| ())
+    ended.map(|_| ())
 }
 
 fn environment(ctx: &Ctx) -> Result<()> {
@@ -208,52 +283,40 @@ fn environment(ctx: &Ctx) -> Result<()> {
 }
 
 fn agent_starts(ctx: &Ctx) -> Result<()> {
-    let settings = &ctx.settings.settings;
-    let tier = bot::tier(ctx, Role::Verifier);
     let transcript = ctx.project.transcript(0, "init-agent")?;
-    let mut failures = Vec::new();
-    for model in settings.tiers.models(tier) {
-        let (agent_name, model_name) = model
-            .split_once('/')
-            .ok_or_else(|| anyhow::anyhow!("model `{model}` must be `agent/model`"))?;
-        match acp::converse(
-            &settings.agents[agent_name],
-            model_name,
+    let (model, reply) = bot::first_model(ctx, bot::tier(ctx, Role::Verifier), |agent, model| {
+        acp::converse(
+            agent,
+            model,
             &ctx.project.root,
             &transcript,
             "Reply with the word ok.".into(),
             true,
             |_| None,
-        ) {
-            Ok(_) => return Ok(()),
-            Err(e) => failures.push(format!("{model}: {e:#}")),
-        }
-    }
-    bail!(
-        "the coding agent does not start for any model in the `{}` tier:\n{}\nInstall the agent and sign in to it, or fix the tier's `models` with `fx settings`.",
-        tier.name(),
-        failures.join("\n")
-    )
+        )
+    })?;
+    reply.with_context(|| {
+        format!("`{model}` started but did not answer; check the agent works on its own, or fix the tier's `models` with `fx settings`")
+    })?;
+    Ok(())
 }
 
-// Returns whether the worktree stays for a later `fx init`.
-fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<bool> {
+fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<Setup> {
     let mut accepted = Accepted::default();
-    let existing = &ctx.settings.settings;
     if missing.checks {
         let (setup, checks) = find_checks(ctx, worktree)?;
-        accepted.setup_and_checks = Some((setup, checks));
+        accepted.setup = Some(setup);
+        accepted.checks = Some(checks);
     }
     let setup_command = accepted
-        .setup_and_checks
-        .as_ref()
-        .map_or(existing.setup.as_str(), |(setup, _)| setup.as_str())
-        .to_string();
+        .setup
+        .clone()
+        .unwrap_or_else(|| ctx.settings.settings.setup.clone());
 
     if missing.openspec {
         if out::choose("Set up OpenSpec with `openspec init`?", &["yes", "no"]) != Some('y') {
             bail!(
-                "factory needs OpenSpec to write and approve designs; run `fx init` again and say yes, or run `openspec init` yourself"
+                "factory needs OpenSpec to write and approve designs, so init stopped and wrote nothing; run `openspec init`, then `fx init`"
             );
         }
         let dir = worktree.get(ctx, &setup_command)?;
@@ -264,6 +327,7 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<bool> 
                 tail(&output, FAILURE_OUTPUT)
             );
         }
+        accepted.openspec = true;
         out::done("set up OpenSpec");
     }
     if !missing.labels.is_empty() {
@@ -272,8 +336,19 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<bool> 
             missing.labels.len()
         );
         if out::choose(&question, &["yes", "no"]) != Some('y') {
+            let commands: Vec<String> = missing
+                .labels
+                .iter()
+                .map(|(name, colour)| {
+                    format!(
+                        "gh label create '{name}' --repo {} --color {colour}",
+                        ctx.project.repo
+                    )
+                })
+                .collect();
             bail!(
-                "factory marks each issue's stage with labels on GitHub; run `fx init` again and say yes"
+                "factory marks each issue's stage with labels on GitHub, so init stopped without creating them and wrote nothing. Create them, then run `fx init`:\n{}",
+                commands.join("\n")
             );
         }
         for (name, colour) in &missing.labels {
@@ -285,30 +360,36 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<bool> 
         out::detail(
             "Without a verify skill your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app.",
         );
-        if out::choose("Have the verifier write a verify skill?", &["yes", "no"]) == Some('y') {
+        accepted.verify = if out::choose("Have the verifier write a verify skill?", &["yes", "no"])
+            == Some('y')
+        {
             let dir = worktree.get(ctx, &setup_command)?.to_path_buf();
-            accepted.verify = write_skill(ctx, &dir)?;
-        }
+            write_skill(ctx, &dir)?.then_some(true)
+        } else {
+            Some(false)
+        };
     }
 
-    if !worktree.made {
-        return Ok(false);
+    if !accepted.anything() {
+        out::done("factory is set up");
+        return Ok(Setup::Discarded);
     }
+    worktree.add(&ctx.project.root)?;
     let dir = worktree.path.clone();
     write_settings(&dir.join(SETTINGS), &accepted)?;
-    commit(&dir, MESSAGE)?;
-    if git(
-        &dir,
-        &["rev-list", "--count", &format!("{}..HEAD", worktree.base)],
-    )? == "0"
-    {
-        out::done("nothing to change");
-        return Ok(false);
+    let mut paths = vec![SETTINGS];
+    if accepted.openspec {
+        paths.push("openspec");
     }
+    if accepted.verify == Some(true) {
+        paths.push(SKILL_DIR);
+    }
+    commit_paths(&dir, MESSAGE, &paths)?;
+    worktree.committed = true;
     land(ctx, worktree)
 }
 
-fn find_checks(ctx: &Ctx, worktree: &mut Worktree) -> Result<(String, Vec<Check>)> {
+fn find_checks(ctx: &Ctx, worktree: &mut Worktree) -> Result<(String, Vec<Found>)> {
     out::step("reading the project to find its checks");
     let skills = bot::skill_list(ctx, Role::Verifier)?;
     let job = Job {
@@ -331,17 +412,8 @@ fn find_checks(ctx: &Ctx, worktree: &mut Worktree) -> Result<(String, Vec<Check>
         out::step(&format!("{}: {}", check.name, check.command));
         out::detail(&format!("found in {}", check.found));
     }
-    let dir = worktree.get(ctx, &found.setup)?;
-    let checks = found
-        .checks
-        .into_iter()
-        .map(|c| Check {
-            name: c.name,
-            command: c.command,
-        })
-        .collect();
-    let mut setup = found.setup;
-    let mut checks = run_checks(dir, checks, &mut |check, output| {
+    let dir = worktree.get(ctx, &found.setup)?.to_path_buf();
+    let mut on_failure = |check: &Found, output: &str| {
         out::failed(&format!("`{}` fails in a clean worktree:", check.name));
         out::step(&tail(output, FAILURE_OUTPUT));
         match out::choose("Fix it or drop it?", &["fix", "drop"]) {
@@ -352,12 +424,26 @@ fn find_checks(ctx: &Ctx, worktree: &mut Worktree) -> Result<(String, Vec<Check>
             Some('d') => Failure::Drop,
             _ => Failure::Stop,
         }
-    })?;
-    out::heading("The setup and checks");
-    show(&setup, &checks);
-    if out::choose("Use these?", &["yes", "edit"]) == Some('e') {
-        edit(&mut setup, &mut checks, &mut |prompt| out::ask(prompt));
+    };
+    let mut setup = found.setup;
+    let mut checks = run_checks(&dir, found.checks, &mut on_failure)?;
+    loop {
+        out::heading("The setup and checks");
         show(&setup, &checks);
+        match out::choose("Use these?", &["yes", "edit"]) {
+            Some('y') => break,
+            Some('e') => {
+                let before = setup.clone();
+                edit(&mut setup, &mut checks, &mut |prompt| out::ask(prompt));
+                if setup != before {
+                    run_setup(&dir, &setup)?;
+                }
+                checks = run_checks(&dir, checks, &mut on_failure)?;
+            }
+            _ => bail!(
+                "the setup and checks weren't confirmed, so nothing was written; run `fx init` again"
+            ),
+        }
     }
     if checks.is_empty() {
         bail!("no checks are left, and factory needs at least one; run `fx init` again");
@@ -371,12 +457,11 @@ enum Failure {
     Stop,
 }
 
-// Runs each check, asking `on_failure` what to do with one that fails.
 fn run_checks(
     dir: &Path,
-    checks: Vec<Check>,
-    on_failure: &mut dyn FnMut(&Check, &str) -> Failure,
-) -> Result<Vec<Check>> {
+    checks: Vec<Found>,
+    on_failure: &mut dyn FnMut(&Found, &str) -> Failure,
+) -> Result<Vec<Found>> {
     let mut kept = Vec::new();
     'checks: for mut check in checks {
         loop {
@@ -399,7 +484,7 @@ fn run_checks(
     Ok(kept)
 }
 
-fn show(setup: &str, checks: &[Check]) {
+fn show(setup: &str, checks: &[Found]) {
     if !setup.is_empty() {
         out::step(&format!("setup: {setup}"));
     }
@@ -408,7 +493,6 @@ fn show(setup: &str, checks: &[Check]) {
     }
 }
 
-// A blank answer keeps `current`, and `-` drops it.
 fn edited(current: &str, answer: &str) -> Option<String> {
     match answer.trim() {
         "" => Some(current.to_string()),
@@ -417,7 +501,7 @@ fn edited(current: &str, answer: &str) -> Option<String> {
     }
 }
 
-fn edit(setup: &mut String, checks: &mut Vec<Check>, ask: &mut dyn FnMut(&str) -> Option<String>) {
+fn edit(setup: &mut String, checks: &mut Vec<Found>, ask: &mut dyn FnMut(&str) -> Option<String>) {
     let mut line = |label: &str, current: &str| -> Option<String> {
         let answer = ask(&format!("{label} [{current}] (blank keeps, - drops):"));
         edited(current, &answer.unwrap_or_default())
@@ -426,9 +510,9 @@ fn edit(setup: &mut String, checks: &mut Vec<Check>, ask: &mut dyn FnMut(&str) -
     *checks = checks
         .iter()
         .filter_map(|check| {
-            Some(Check {
-                name: check.name.clone(),
+            Some(Found {
                 command: line(&check.name, &check.command)?,
+                ..check.clone()
             })
         })
         .collect();
@@ -451,12 +535,7 @@ fn write_skill(ctx: &Ctx, dir: &Path) -> Result<bool> {
     };
     match bot::run::<reports::Step>(ctx, job)? {
         Ok(step)
-            if step.outcome == Outcome::Done
-                && dir
-                    .join(".claude/skills")
-                    .join(SKILL)
-                    .join("SKILL.md")
-                    .is_file() =>
+            if step.outcome == Outcome::Done && dir.join(SKILL_DIR).join("SKILL.md").is_file() =>
         {
             out::done("wrote the verify skill");
             Ok(true)
@@ -481,18 +560,26 @@ fn write_settings(path: &Path, accepted: &Accepted) -> Result<()> {
         .object_value()
         .or_else(|| text.trim().is_empty().then(|| root.object_value_or_set()))
         .ok_or_else(|| anyhow::anyhow!("reading {}: not an object", path.display()))?;
-    if let Some((setup, checks)) = &accepted.setup_and_checks {
-        if !setup.is_empty() {
-            set(&file, "setup", setup.as_str().into());
+    match accepted.setup.as_deref() {
+        Some("") => {
+            if let Some(prop) = file.get("setup") {
+                prop.remove();
+            }
         }
+        Some(setup) => set(&file, "setup", setup.into()),
+        None => {}
+    }
+    if let Some(checks) = &accepted.checks {
         let checks = checks
             .iter()
             .map(|c| (c.name.clone(), c.command.as_str().into()))
             .collect();
         set(&file, "checks", CstInputValue::Object(checks));
     }
-    if accepted.verify {
-        set(&file, "verify", SKILL.into());
+    match accepted.verify {
+        Some(true) => set(&file, "verify", SKILL.into()),
+        Some(false) => set(&file, "verify", CstInputValue::Null),
+        None => {}
     }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -514,25 +601,28 @@ fn set(file: &CstObject, name: &str, value: CstInputValue) {
     }
 }
 
-fn land(ctx: &Ctx, worktree: &Worktree) -> Result<bool> {
+fn land(ctx: &Ctx, worktree: &Worktree) -> Result<Setup> {
     out::step(MESSAGE);
     if out::choose("Merge?", &["yes", "later"]) != Some('y') {
         out::waiting("the setup waits on branch fx/setup; `fx init` asks again");
-        return Ok(true);
+        return Ok(Setup::Kept);
     }
     let root = &ctx.project.root;
     let (dir, base) = (&worktree.path, &worktree.base);
     let old = git(root, &["rev-parse", &format!("refs/heads/{base}")])?;
     if git(dir, &["rebase", "-q", &old]).is_err() {
         let _ = git(dir, &["rebase", "--abort"]);
-        bail!("{base} moved and the setup no longer applies to it; run `fx init` again");
+        bail!(
+            "{base} moved and the setup on {BRANCH} no longer applies to it; rebase it onto {base} in {}, then run `fx init` again",
+            dir.display()
+        );
     }
     let landed = land_commit(root, dir, base, &old, MESSAGE, "fx init")?;
     out::done(&format!(
         "set factory up as {} on {base}; push when you're ready",
         &landed[..landed.len().min(9)]
     ));
-    Ok(false)
+    Ok(Setup::Landed)
 }
 
 #[cfg(test)]
@@ -541,24 +631,17 @@ mod tests {
     use crate::settings;
     use serde_json::json;
 
-    fn found(name: &str, command: &str) -> reports::Found {
-        reports::Found {
+    fn found(name: &str, command: &str) -> Found {
+        Found {
             name: name.into(),
             command: command.into(),
             found: "README.md".into(),
         }
     }
 
-    fn check(name: &str, command: &str) -> Check {
-        Check {
-            name: name.into(),
-            command: command.into(),
-        }
-    }
-
     #[test]
     fn refuses_an_empty_blank_or_repeated_proposal() {
-        let rejected = |checks: Vec<reports::Found>| {
+        let rejected = |checks: Vec<Found>| {
             reports::Checks {
                 setup: String::new(),
                 checks,
@@ -583,9 +666,9 @@ mod tests {
 
         let mut setup = "npm ci".to_string();
         let mut checks = vec![
-            check("types", "tsc"),
-            check("lint", "eslint"),
-            check("test", "jest"),
+            found("types", "tsc"),
+            found("lint", "eslint"),
+            found("test", "jest"),
         ];
         let mut answers = ["", "tsc --noEmit", "-"].into_iter();
         edit(&mut setup, &mut checks, &mut |_| {
@@ -594,7 +677,7 @@ mod tests {
         assert_eq!(setup, "npm ci");
         assert_eq!(
             checks,
-            [check("types", "tsc --noEmit"), check("test", "jest")]
+            [found("types", "tsc --noEmit"), found("test", "jest")]
         );
         edit(&mut setup, &mut checks, &mut |_| None);
         assert_eq!(checks.len(), 2);
@@ -605,9 +688,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("fx-init-checks-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let checks = vec![
-            check("broken", "exit 3"),
-            check("fine", "true"),
-            check("flaky", "false"),
+            found("broken", "exit 3"),
+            found("fine", "true"),
+            found("flaky", "false"),
         ];
         let mut asked = Vec::new();
         let kept = run_checks(&dir, checks, &mut |c, _| {
@@ -619,9 +702,9 @@ mod tests {
         })
         .unwrap();
         assert_eq!(asked, ["broken", "flaky"]);
-        assert_eq!(kept, [check("broken", "true"), check("fine", "true")]);
+        assert_eq!(kept, [found("broken", "true"), found("fine", "true")]);
 
-        let stopped = run_checks(&dir, vec![check("bad", "false")], &mut |_, _| Failure::Stop);
+        let stopped = run_checks(&dir, vec![found("bad", "false")], &mut |_, _| Failure::Stop);
         assert!(stopped.unwrap_err().to_string().contains("`bad` fails"));
         fs::remove_dir_all(dir).unwrap();
     }
@@ -637,6 +720,10 @@ mod tests {
 
         let configured = json!({ "checks": { "test": "make" }, "verify": "verify" });
         assert!(Missing::of(&root, Some(&configured), &all).none());
+        let declined = json!({ "checks": { "test": "make" }, "verify": null });
+        assert!(Missing::of(&root, Some(&declined), &all).none());
+        let shouted: Vec<String> = all.iter().map(|l| l.to_uppercase()).collect();
+        assert!(Missing::of(&root, Some(&configured), &shouted).none());
 
         let few = &all[1..];
         let missing = Missing::of(&root, Some(&json!({ "checks": {} })), few);
@@ -657,11 +744,10 @@ mod tests {
         )
         .unwrap();
         let accepted = Accepted {
-            setup_and_checks: Some((
-                "npm ci".into(),
-                vec![check("types", "tsc"), check("lint", "eslint")],
-            )),
-            verify: true,
+            setup: Some("npm ci".into()),
+            checks: Some(vec![found("types", "tsc"), found("lint", "eslint")]),
+            verify: Some(true),
+            ..Accepted::default()
         };
         write_settings(&path, &accepted).unwrap();
         let text = fs::read_to_string(&path).unwrap();
@@ -675,6 +761,19 @@ mod tests {
         let before = text.clone();
         write_settings(&path, &Accepted::default()).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
+
+        let dropped = Accepted {
+            setup: Some(String::new()),
+            verify: Some(false),
+            ..Accepted::default()
+        };
+        write_settings(&path, &dropped).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        let value: Value = jsonc_parser::parse_to_serde_value(&text, &JSONC).unwrap();
+        assert_eq!(
+            value.to_string(),
+            r#"{"checkpoints":"after build","checks":{"types":"tsc","lint":"eslint"},"verify":null}"#
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -690,8 +789,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("fx-init-write-{}", std::process::id()));
         let path = dir.join(SETTINGS);
         let accepted = Accepted {
-            setup_and_checks: Some(("".into(), vec![check("test", "make test")])),
-            verify: false,
+            setup: Some(String::new()),
+            checks: Some(vec![found("test", "make test")]),
+            ..Accepted::default()
         };
         write_settings(&path, &accepted).unwrap();
         let project = crate::project::Project {

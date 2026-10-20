@@ -2,7 +2,9 @@
 #![allow(dead_code)]
 
 use serde_json::{Value, json};
-use std::fs;
+use std::fs::{self, File};
+use std::io::Write;
+use std::os::fd::{FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -123,18 +125,35 @@ impl Sandbox {
     }
 
     pub fn fx_with(&self, args: &[&str], env: &[(&str, &str)]) -> Output {
+        self.command(args, env)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    }
+
+    // Runs fx at a terminal with `typed` waiting, where `\x04` ends input as Ctrl-D does. Every
+    // read after `typed` ends input too, so fx never waits on an answer that isn't coming.
+    pub fn fx_typing(&self, args: &[&str], typed: &str) -> Output {
+        let (mut terminal, input) = pty();
+        terminal.write_all(typed.as_bytes()).unwrap();
+        terminal.write_all(&[4; 16]).unwrap();
+        let out = self.command(args, &[]).stdin(input).output().unwrap();
+        drop(terminal);
+        out
+    }
+
+    fn command(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
         let path = format!("{}:{}", self.bin.display(), std::env::var("PATH").unwrap());
-        Command::new(env!("CARGO_BIN_EXE_fx"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_fx"));
+        command
             .args(args)
             .current_dir(&self.repo)
             .env("PATH", path)
             .env("FACTORY_HOME", &self.home)
             .env("FAKE_GH_STORE", &self.store)
             .env_remove("FACTORY_YES")
-            .envs(env.iter().copied())
-            .stdin(Stdio::null())
-            .output()
-            .unwrap()
+            .envs(env.iter().copied());
+        command
     }
 
     pub fn issue(&self, number: u64) -> Value {
@@ -174,6 +193,24 @@ impl Drop for Sandbox {
             let _ = fs::remove_dir_all(&self.dir);
         }
     }
+}
+
+fn pty() -> (File, OwnedFd) {
+    let (mut master, mut slave) = (0, 0);
+    let opened = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(opened, 0, "openpty: {}", std::io::Error::last_os_error());
+    for fd in [master, slave] {
+        unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+    }
+    unsafe { (File::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) }
 }
 
 pub fn text(out: &Output) -> String {

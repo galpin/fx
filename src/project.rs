@@ -135,6 +135,24 @@ mod tests {
 
     #[test]
     fn checking_the_lock_leaves_it_free() {
+        // Alone in a process of its own, since a process another test forks holds the lock until
+        // it execs.
+        if env::var_os("FX_LOCK_ALONE").is_none() {
+            let out = std::process::Command::new(env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "project::tests::checking_the_lock_leaves_it_free",
+                ])
+                .env("FX_LOCK_ALONE", "1")
+                .output()
+                .unwrap();
+            let shown = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success() && shown.contains("1 passed"),
+                "{shown}"
+            );
+            return;
+        }
         let project = Project {
             root: PathBuf::new(),
             repo: "o/lock".into(),
@@ -151,15 +169,7 @@ mod tests {
                 .contains("already driving #1")
         );
         drop(held);
-        // A process forked by a test running alongside holds the lock until it execs.
-        let free = (0..50).any(|_| {
-            let free = !project.driven(1);
-            if !free {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            free
-        });
-        assert!(free);
+        assert!(!project.driven(1));
         fs::remove_dir_all(&project.home).unwrap();
     }
 }

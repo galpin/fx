@@ -194,7 +194,7 @@ impl Gh {
     pub fn create_label(&self, name: &str, colour: &str) -> Result<()> {
         gh(
             &[
-                "label", "create", name, "--repo", &self.repo, "--color", colour, "--force",
+                "label", "create", name, "--repo", &self.repo, "--color", colour,
             ],
             None,
         )?;

@@ -590,6 +590,7 @@ dependencies = [
  "clap",
  "ctrlc",
  "jsonc-parser",
+ "libc",
  "rust-embed",
  "serde",
  "serde_json",

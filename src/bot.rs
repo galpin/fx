@@ -1,7 +1,7 @@
 use crate::acp::{self, Unavailable};
 use crate::log::{Cost, Event, now};
 use crate::report::{Finding, Outcome, Resolution, Role, Stage};
-use crate::settings::Tier;
+use crate::settings::{Agent, Tier};
 use crate::{Ctx, out, skills};
 use anyhow::{Result, anyhow, bail};
 use serde::de::DeserializeOwned;
@@ -74,27 +74,18 @@ pub fn skill_list(ctx: &Ctx, role: Role) -> Result<String> {
 // the bot got stuck, with its transcript named in the reason. Interrupting records the attempt,
 // then returns an error.
 pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
-    let settings = &ctx.settings.settings;
     let attempt = next_attempt(ctx, job.issue)?;
     let stage = format!("{:?}", job.stage).to_lowercase();
     let transcript = ctx
         .project
         .transcript(job.issue, &format!("{attempt}-{stage}"))?;
     out::detail(&transcript.display().to_string());
-    let mut unavailable = Vec::new();
-    for model in settings.tiers.models(job.tier) {
-        if out::interrupted() {
-            bail!("interrupted");
-        }
-        let (agent_name, model_name) = model
-            .split_once('/')
-            .ok_or_else(|| anyhow!("model `{model}` must be `agent/model`"))?;
-        let agent = &settings.agents[agent_name];
-        let started = Instant::now();
+    let started = Instant::now();
+    let (model, reply) = first_model(ctx, job.tier, |agent, model| {
         let mut retried = false;
-        let reply = acp::converse(
+        acp::converse(
             agent,
-            model_name,
+            model,
             job.cwd,
             &transcript,
             job.brief.clone(),
@@ -109,95 +100,115 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                     "Your report was not accepted: {error}\nReply again, ending with the corrected fenced json block."
                 ))
             },
-        );
-        if let Err(e) = &reply
-            && e.downcast_ref::<Unavailable>().is_some()
-        {
-            unavailable.push(format!("{model}: {e:#}"));
-            continue;
-        }
-        let end = |ended: Ended, usd: f64| {
-            let secs = started.elapsed().as_secs();
-            let outcome = ended.outcome;
-            ctx.log.append(
-                job.issue,
-                Event::AttemptStarted {
-                    attempt,
-                    stage: job.stage,
-                    role: job.role,
-                    model: model.clone(),
-                },
-            )?;
-            ctx.log.end_attempt(
-                Event::AttemptEnded {
-                    attempt,
-                    outcome,
-                    summary: ended.summary,
-                    usd,
-                    secs,
-                    findings: ended.findings,
-                    resolutions: ended.resolutions,
-                },
-                Cost {
-                    at: now(),
-                    project: ctx.log.project().to_string(),
-                    issue: job.issue,
-                    attempt,
-                    stage: job.stage,
-                    role: job.role,
-                    agent: agent_name.to_string(),
-                    model: model_name.to_string(),
-                    tier: job.tier,
-                    usd,
-                    secs,
-                    outcome,
-                },
-            )
-        };
-        let stuck = |reason: String| {
-            Err(format!(
-                "the {stage} bot got stuck on #{}: {reason}\ntranscript: {}",
-                job.issue,
-                transcript.display()
-            ))
-        };
-        let reply = match reply {
-            Ok(reply) => reply,
-            Err(e) => {
-                end(
-                    Ended::plain(Outcome::Stuck, format!("the agent failed: {e:#}")),
-                    0.0,
-                )?;
-                return Ok(stuck(format!("the agent failed: {e:#}")));
-            }
-        };
-        if out::interrupted() {
+        )
+    })?;
+    let (agent_name, model_name) = model.split_once('/').unwrap_or_default();
+    let end = |ended: Ended, usd: f64| {
+        let secs = started.elapsed().as_secs();
+        let outcome = ended.outcome;
+        ctx.log.append(
+            job.issue,
+            Event::AttemptStarted {
+                attempt,
+                stage: job.stage,
+                role: job.role,
+                model: model.to_string(),
+            },
+        )?;
+        ctx.log.end_attempt(
+            Event::AttemptEnded {
+                attempt,
+                outcome,
+                summary: ended.summary,
+                usd,
+                secs,
+                findings: ended.findings,
+                resolutions: ended.resolutions,
+            },
+            Cost {
+                at: now(),
+                project: ctx.log.project().to_string(),
+                issue: job.issue,
+                attempt,
+                stage: job.stage,
+                role: job.role,
+                agent: agent_name.to_string(),
+                model: model_name.to_string(),
+                tier: job.tier,
+                usd,
+                secs,
+                outcome,
+            },
+        )
+    };
+    let stuck = |reason: String| {
+        Err(format!(
+            "the {stage} bot got stuck on #{}: {reason}\ntranscript: {}",
+            job.issue,
+            transcript.display()
+        ))
+    };
+    let reply = match reply {
+        Ok(reply) => reply,
+        Err(e) => {
             end(
-                Ended::plain(Outcome::Interrupted, "interrupted"),
-                reply.cost,
+                Ended::plain(Outcome::Stuck, format!("the agent failed: {e:#}")),
+                0.0,
             )?;
+            return Ok(stuck(format!("the agent failed: {e:#}")));
+        }
+    };
+    if out::interrupted() {
+        end(
+            Ended::plain(Outcome::Interrupted, "interrupted"),
+            reply.cost,
+        )?;
+        bail!("interrupted");
+    }
+    if let Some(reason) = reply.stopped {
+        let reason = format!("the agent stopped: {reason}");
+        end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
+        return Ok(stuck(reason));
+    }
+    match accept::<T>(&reply.text) {
+        Ok(report) => {
+            end(report.ended(), reply.cost)?;
+            Ok(Ok(report))
+        }
+        Err(error) => {
+            let reason = format!("no valid report: {error}");
+            end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
+            Ok(stuck(reason))
+        }
+    }
+}
+
+// Converses with the first model of `tier` whose agent starts, and returns that model with how the
+// conversation went.
+pub fn first_model<T>(
+    ctx: &Ctx,
+    tier: Tier,
+    mut converse: impl FnMut(&Agent, &str) -> Result<T>,
+) -> Result<(&str, Result<T>)> {
+    let settings = &ctx.settings.settings;
+    let mut unavailable = Vec::new();
+    for model in settings.tiers.models(tier) {
+        if out::interrupted() {
             bail!("interrupted");
         }
-        if let Some(reason) = reply.stopped {
-            let reason = format!("the agent stopped: {reason}");
-            end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
-            return Ok(stuck(reason));
+        let (agent, name) = model
+            .split_once('/')
+            .ok_or_else(|| anyhow!("model `{model}` must be `agent/model`"))?;
+        match converse(&settings.agents[agent], name) {
+            Err(e) if e.downcast_ref::<Unavailable>().is_some() => {
+                unavailable.push(format!("{model}: {e:#}"));
+            }
+            reply => return Ok((model, reply)),
         }
-        return match accept::<T>(&reply.text) {
-            Ok(report) => {
-                end(report.ended(), reply.cost)?;
-                Ok(Ok(report))
-            }
-            Err(error) => {
-                let reason = format!("no valid report: {error}");
-                end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
-                Ok(stuck(reason))
-            }
-        };
     }
     bail!(
-        "no model in the `{}` tier could run:\n{}\nCheck the tier's models with `fx settings`.",
-        job.tier.name(),
+        "the coding agent does not start for any model in the `{}` tier:\n{}\nInstall the agent and sign in to it, or fix the tier's `models` with `fx settings`.",
+        tier.name(),
         unavailable.join("\n")
     )
 }

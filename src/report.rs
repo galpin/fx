@@ -193,7 +193,7 @@ pub struct Checks {
     pub checks: Vec<Found>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Found {
     pub name: String,

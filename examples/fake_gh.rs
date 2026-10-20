@@ -183,10 +183,13 @@ fn main() {
                 .get(2)
                 .cloned()
                 .unwrap_or_else(|| fail("no label name"));
+            let force = args.iter().any(|a| a == "--force");
             update(store, |store| {
                 let mut labels = list(store, "labels");
-                if !labels.contains(&name) {
+                if !labels.iter().any(|l| l.eq_ignore_ascii_case(&name)) {
                     labels.push(name);
+                } else if !force {
+                    fail(&format!("label with name \"{name}\" already exists"));
                 }
                 store["labels"] = json!(labels);
             });

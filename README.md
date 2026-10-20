@@ -162,16 +162,16 @@ fx init
 
 Sets factory up in this repository. Run it again at any time; it offers only what is still missing.
 
-1. **Checks** that `gh` is signed in, that your coding agent starts, and that `origin` is on GitHub.
+1. **Checks** that the repository has a commit and no uncommitted changes in `.factory`, that `gh` is signed in, that your coding agent starts, and that `origin` is on GitHub.
 2. **Finds your checks.** The verifier reads `AGENTS.md`, `CLAUDE.md`, the README, the CI workflows in `.github/workflows/`, and the build files, such as `package.json`, `Cargo.toml`, `Makefile` or `justfile`. It proposes a `setup` command and named checks in order, such as `types: npm run typecheck` and `test: npm test`, each with where it found it.
 3. **Runs them once** on a clean worktree of your current branch. A check that fails there would fail every change, so init shows the failure and asks you to fix or drop that check before going on.
-4. **Asks you to confirm or edit** the setup and checks.
+4. **Asks you to confirm or edit** the setup and checks. Edited checks run again before init goes on.
 5. **Sets up what factory needs.** Each asks first, and turning one down stops init with the reason:
    - OpenSpec, if the repository has none;
-   - factory's labels, which it creates on GitHub straight away, because labels live there and not in the repository.
-6. **Offers a verify skill**, written by the verifier, that drives your app to check a change. Without one, your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app.
-7. **Builds the setup** in a worktree on the branch `fx/setup`: `.factory/settings.jsonc` with your checks, and whatever you accepted. It is not a change, so it has no issue and no events in the log.
-8. **Asks** `Merge? [y]es / [l]ater`. **Yes** lands the setup as one commit, `chore: set up factory`, the way `fx merge` lands a change; nothing is pushed. **Later** exits; `fx init` asks again.
+   - factory's labels, which it creates on GitHub straight away, because labels live there and not in the repository. A label you already have, in any case, is left as it is.
+6. **Offers a verify skill**, written by the verifier, that drives your app to check a change. Without one, your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app. Turning it down writes `"verify": null` with the rest of the setup, and init doesn't offer it again once that is committed.
+7. **Builds the setup** in a worktree on the branch `fx/setup`: `.factory/settings.jsonc` with your checks, and whatever you accepted. Nothing else in the worktree is committed. It is not a change, so it has no issue and no events in the log.
+8. **Asks** `Merge? [y]es / [l]ater`. **Yes** lands the setup as one commit, `chore: set up factory`, the way `fx merge` lands a change; nothing is pushed. **Later** exits, and so does a landing that fails; the setup waits on `fx/setup`, and the next `fx init` goes straight to this question.
 
 ### fx issues
 

@@ -959,7 +959,12 @@ fn overlaps(ctx: &Ctx, number: u64, files: &[String]) -> Result<Vec<(u64, Vec<St
 }
 
 pub fn commit(dir: &std::path::Path, message: &str) -> Result<()> {
-    git(dir, &["add", "-A"])?;
+    commit_paths(dir, message, &[])
+}
+
+// Commits what changed under `paths`, or everywhere when there are none.
+pub fn commit_paths(dir: &std::path::Path, message: &str, paths: &[&str]) -> Result<()> {
+    git(dir, &[&["add", "-A", "--"], paths].concat())?;
     if git(dir, &["diff", "--cached", "--quiet"]).is_err() {
         git(dir, &["commit", "-q", "--no-verify", "-m", message])?;
     }
