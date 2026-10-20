@@ -1,0 +1,36 @@
+# factory
+
+factory turns GitHub issues into reviewed, shippable changes. The CLI is `fx`. [README.md](README.md) is the product spec, and [docs/concepts.md](docs/concepts.md) is the model behind it. Where the code and those docs disagree, fix one of them in the same change.
+
+## Stack
+
+- Rust, edition 2024, one binary named `fx`. Performance matters: no async runtime outside the ACP client, no network calls that aren't needed.
+- Dependencies are pinned to exact versions (`=x.y.z`). Add one only when it replaces real code.
+- Coding agents are reached only over ACP (`agent-client-protocol`). GitHub only through the `gh` CLI. Git only through the `git` CLI.
+
+## Commands
+
+```sh
+cargo build                 # debug build
+cargo test                  # all tests
+cargo clippy -- -D warnings # lint; must be clean
+cargo fmt                   # format
+```
+
+## How we work
+
+- **OpenSpec for every change.** Propose under `openspec/changes/<name>/` (proposal, design when needed, tasks, spec deltas), implement, then archive with `openspec archive <name> -y` once merged.
+- **Conventional Commits** for every commit: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, with a scope when one fits.
+- **Before a change is committed,** run these pstack skills over its diff and act on what they find:
+  - `thermo-nuclear-code-quality-review` for structure and complexity;
+  - `ponytail-review` for code that doesn't need to exist;
+  - `no-comments` for comments that restate the code;
+  - `unslop` for any prose: docs, briefs given to bots, messages shown to people.
+
+## Code
+
+- The smallest code that does the whole job. No options, layers or abstractions nobody asked for.
+- Comments only for a why the code can't show.
+- Every non-trivial branch, parser or fold gets a small test. Tests use a scripted agent and a fake `gh`, never the network.
+- Errors carry what the person should do next.
+- Output is plain text with a little colour for status, through `anstream`/`anstyle`. It respects `NO_COLOR` and stays readable when piped.

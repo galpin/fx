@@ -1,0 +1,316 @@
+# factory
+
+**factory turns issues into reviewed, shippable changes.** Bots do the work. You decide what gets built and what gets merged.
+
+Coding agents make writing code fast. factory runs them as **bots**, each with one job, and puts every change through checks it runs itself, a review by other bots, and your approval.
+
+```mermaid
+flowchart TB
+    issue([GitHub issue]) --> triage[Triage<br/><i>is it clear?</i>]
+    triage -. needs info .-> issue
+    triage --> queue{{You queue it}}
+    queue --> shape[Shape<br/><i>design and estimate</i>]
+    shape --> approve{{You approve it}}
+    approve --> build[Build<br/><i>one bot works through the design</i>]
+    build --> verify[Verify<br/><i>factory runs your checks</i>]
+    verify --> review[Review<br/><i>by bots that didn't build it</i>]
+    review -. findings .-> build
+    review --> merge{{You merge it}}
+    merge --> commit([One commit<br/>on your branch])
+
+    classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+    class queue,approve,merge you
+```
+
+<sub>Yellow: your three decisions. Everything else is the same for every change.</sub>
+
+## How it works
+
+1. **Triage.** A bot reads each issue and decides whether it's clear enough to work on. If it isn't, factory asks the reporter on the issue.
+2. **Queue.** You pick the issues to work on.
+3. **Shape.** Bots write a design for each one, as an [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal. factory adds a cost estimate, and the files and specs they expect to touch.
+4. **Approve.** You read the design and its estimate, and decide whether to build it.
+5. **Build.** A bot works through the design's tasks on the change's own branch, away from your checkout. It plans the work itself, as your coding agent already does.
+6. **Verify and review.** factory runs your checks itself; a bot saying "tests pass" counts for nothing. Bots that didn't write the code review it, and anything they find goes back to be fixed.
+7. **Merge.** You decide. factory squashes the change into one [Conventional Commit](https://www.conventionalcommits.org/) on your branch. It never pushes.
+
+Every issue's stage shows on GitHub as a label, such as `fx: proposed` or `fx: ready to merge`, so everyone can see where things stand.
+
+## A fixed process
+
+Every change goes through the same stages in the same order. No bot can skip a stage or approve its own work, so every change that reaches you has passed checks factory ran and a review by bots that didn't write it.
+
+It also makes cost trackable. factory records what each stage of each change spends, and because every change has the same stages, those costs compare across changes. That's where the estimate you approve against comes from, and it shows where your money goes: shaping, building, fixing or review.
+
+Every cost lands in one ledger, `~/.factory/costs.jsonl`, a line per attempt across all your projects, ready for `jq` or a spreadsheet.
+
+**Yolo** is the one exception, and only you can set it. It skips triage, the design and your approval, for a change too small to need them. Verification, review and your merge still apply.
+
+factory doesn't plan the code. Your coding agent already plans well, with the code in front of it. factory adds what an agent can't give itself: checks it can't fake, review by bots that didn't write the code, and your decisions at the points where money is spent.
+
+A **lead** bot steps in when something goes wrong. It adds a fix, waives a finding with a reason, asks you, or gives up. But it can never skip verification or review, because it has no tool to do so.
+
+## Opinionated, for now
+
+factory ships one way of working. You can add to it, but you can't swap parts out:
+- **Spec-driven.** Every change starts as an [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal that you approve. A repository without OpenSpec gets it from `fx init`. Only yolo changes skip the proposal.
+- **Skills are bundled.** Each bot's role comes with its skills, pinned to a version, so factory works the same in every repository with nothing to install. A project can add its own skills to a role, but it can't remove the bundled ones.
+- **Issues follow one format.** People write issues however they like. Triage rewrites each one into factory's format for its kind, such as Steps to reproduce, Expected and Actual for a bug, and keeps the original text in a collapsed section. The format ships in the bundled triage skill, so everything after triage can rely on it.
+
+These rules may relax once real projects have used them.
+
+## Agents, over ACP
+
+factory talks to coding agents through the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), the open protocol editors such as Zed use to drive an agent. It never scrapes a terminal or calls a model's API itself. Every bot is one ACP session on an agent you already use and are signed in to, so its cost and limits are your agent's own.
+
+Any agent with an ACP adapter works:
+
+| Agent | ACP command |
+| --- | --- |
+| Claude Code | `npx -y @agentclientprotocol/claude-agent-acp` |
+
+You set which agents factory may start, and which models each **tier** runs on, in your own `~/.factory/settings.jsonc`:
+
+```jsonc
+{
+  "agents": {
+    "claude": { "command": "npx -y @agentclientprotocol/claude-agent-acp@0.89.1" },
+    "codex":  { "command": "npx -y @zed-industries/codex-acp@0.7.0" }
+  },
+  "tiers": {                      // agent/model, first choice first
+    "cheap":    ["claude/haiku", "codex/gpt-5-mini"],
+    "standard": ["claude/sonnet", "codex/gpt-5"],
+    "strong":   ["claude/opus"]
+  }
+}
+```
+
+- **Roles pick a tier, not a model.** The triager runs on `cheap`, the builder on whatever tier the shaper chose, and a second fix on a stronger one. factory takes the first model in the tier whose agent starts.
+- **Agents and tiers are yours, not the team's.** They live in your user settings, so each person runs factory on the agents they have. A repository can still ask for a stronger tier for a role.
+- **Without a settings file,** factory runs Claude Code, with `claude/haiku`, `claude/sonnet` and `claude/opus` as the three tiers.
+- **Pin the adapter's version** in `command`, so an adapter update doesn't change how bots behave mid-change.
+
+## Why
+
+Coding agents can write most of a change now. Getting from an issue to a change you trust is still a person's job, and most of that job is supervision:
+- working out what the issue asks;
+- settling the design;
+- keeping the work on its own branch;
+- rerunning the tests;
+- getting a second pair of eyes;
+- watching the cost.
+
+That's fine for one issue. With five at once, you spend the day watching terminals.
+
+factory does the supervision. You make three decisions per change: **what to work on, whether the design is worth building, and what merges**. Everything that waits on you carries one label, `fx: needs you`.
+
+## Getting started
+
+You need [`gh`](https://cli.github.com/) and a coding agent with an [ACP](#agents-over-acp) adapter, such as Claude Code or Codex, both signed in.
+
+```sh
+brew install factory   # or: cargo install factory; either installs `fx`
+cd ~/code/your-project
+fx init
+```
+
+`fx init` checks that `gh` and your agent work. A bot reads your `AGENTS.md`, README and CI to find how the project is checked, such as `npm test`, runs those checks once, and asks you to confirm them. Then it sets up what factory needs and the repository is missing:
+- OpenSpec;
+- factory's labels;
+- optionally, a skill that lets bots drive your app to verify changes.
+
+That setup arrives as an ordinary change, so the first thing you merge with factory is factory's own setup.
+
+Then work through an issue:
+
+```sh
+fx issues        # your issues and where each stands
+fx triage 12     # is #12 clear enough to work on?
+fx shape 12      # design and estimate, then build, review and merge
+```
+
+`fx shape` runs in your terminal and asks you at each stop: approve the design, answer a question, merge the result. Answer **later** and it exits, leaving the change waiting for you; `fx build 12` carries it on. Ctrl-C stops the change without losing anything. Every command names the change by its issue number.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| [`fx init`](#fx-init) | sets factory up in this repository |
+| [`fx issues`](#fx-issues) | your issues and where each stands |
+| [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? |
+| [`fx shape 12`](#fx-shape) | design #12, then build, review and merge it |
+| [`fx build 12`](#fx-build) | carry #12's change on from where it stands |
+| [`fx merge 12`](#fx-merge) | land #12's change as one commit |
+| [`fx drop 12`](#fx-drop) | throw #12's change away |
+| [`fx settings`](#fx-settings) | each setting and where it comes from |
+
+### What every command shares
+
+- **Where it runs.** Every command needs a git repository whose `origin` is on GitHub, with `gh` signed in. Anywhere else, it says so and exits `1`.
+- **Issue numbers only.** A change is named by its issue number. One issue has at most one live change, so `12` is enough. You never type a change id or a branch name.
+- **Interactive.** A command drives its change in the foreground and asks you whenever the change needs you. Each prompt offers **later**, which exits and leaves the change waiting for you, labelled `fx: needs you`. Without a terminal, a command never prompts. It stops wherever the change needs you.
+- **Exiting stops; it never undoes.** Ctrl-C asks the bot to cancel, records what it spent, and exits; a second Ctrl-C kills it at once. Closing the terminal does the same. The change keeps everything done so far, and `fx build 12` carries it on. Only `fx drop` throws work away.
+- **One driver per change.** A command that drives a change holds its lock. A second one refuses and names the process that holds it.
+- **Output.** A command prints one line per step as the step finishes, with its cost. At the end it prints where the change stands and the cost so far.
+- **Exit codes.** A command exits `0` when it finished or the change waits on you, `1` when the change failed or the command refused, and `130` when you interrupted it.
+
+### fx init
+
+```
+fx init
+```
+
+Sets factory up in this repository. Run it again at any time; it offers only what is still missing.
+
+1. **Checks** that `gh` is signed in, that your coding agent starts, and that `origin` is on GitHub.
+2. **Finds your checks.** The verifier reads `AGENTS.md`, `CLAUDE.md`, the README, the CI workflows in `.github/workflows/`, and the build files, such as `package.json`, `Cargo.toml`, `Makefile` or `justfile`. It proposes a `setup` command and named checks in order, such as `types: npm run typecheck` and `test: npm test`, each with where it found it.
+3. **Runs them once** on a clean worktree of your current branch. A check that fails there would fail every change, so init shows the failure and asks you to fix or drop that check before going on.
+4. **Asks you to confirm or edit** the setup and checks.
+5. **Sets up what factory needs.** Each asks first, and turning one down stops init with the reason:
+   - OpenSpec, if the repository has none;
+   - factory's labels, which it creates on GitHub straight away, because labels live there and not in the repository.
+6. **Offers a verify skill**, written by the verifier, that drives your app to check a change. Without one, your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app.
+7. **Builds the setup as a change.** The change holds `.factory/settings.jsonc` and whatever you accepted, and factory verifies and reviews it like any other.
+8. **Asks** `Merge? [y]es / [l]ater`. **Later** exits; `fx init` asks again.
+
+### fx issues
+
+```
+fx issues
+```
+
+Lists the repository's open issues and where each stands. It writes nothing.
+
+```
+ #   KIND         STAGE            TITLE                              COST
+ 12  bug          ready to merge   Reminders send twice               $1.64   needs you
+ 15  enhancement  building         Team defaults for reminder time    $0.90   stopped · fx build 15
+ 18  bug          proposed         Rate-limit headers missing         $0.40   needs you
+ 21  enhancement  queued           Snooze from the notification
+ 22  bug          needs info       Crash on login
+ 23                                Dark mode                                   not triaged
+```
+
+It lists what needs you first, then changes in flight, then the queue, then the rest. It reads GitHub on every run and keeps no cache. It flags a stale verdict when an issue's body or comments changed after triage.
+
+### fx triage
+
+```
+fx triage 12
+```
+
+The triager reads #12, with its comments and attachments, and gives a verdict.
+
+| Verdict | What factory writes to the issue | Then |
+| --- | --- | --- |
+| **ready** | `fx: ready`, the kind label, the body in the issue format, and a verdict comment with notes for the shaper | asks `Shape it now? [y]es / [n]o`; yes carries on as `fx shape 12` |
+| **needs info** | `fx: needs info`, the body in the issue format with its gaps marked, and a comment with its questions for the reporter | exits |
+| **split** | `fx: split`, and a comment proposing one sub-issue per ask | exits. A person files the sub-issues |
+| **not planned** | `duplicate` or `wontfix`, and a comment linking the original | exits. A person closes the issue |
+
+- The rewrite keeps every fact from the body and comments, invents none, and puts the reporter's original text in a collapsed **Original issue** section at the end.
+- Nothing reaches GitHub until the verdict is complete, so stopping triage leaves the issue as it was.
+- An issue with a live change can't be triaged again.
+
+### fx shape
+
+```
+fx shape 12
+```
+
+Takes #12 from the queue to the merge, asking you at each stop.
+
+1. **Triages first** when #12 has no fresh `ready` verdict. Any other verdict ends the command there.
+2. **Queues** #12 by labelling it `fx: queued`, and makes its change, a branch and a worktree from your current branch. factory never touches your own checkout.
+3. **Shapes** it, labelled `fx: shaping`. The shaper reproduces a bug first, then writes the OpenSpec proposal. factory works out the estimate from past costs, and predicts the files and requirements the change will touch. It warns you about any other change in flight that touches the same ones.
+4. **Asks** `Approve? [y]es / [r]evise / [d]rop / [l]ater`, after printing the proposal's summary, its estimate and its overlaps. The issue is labelled `fx: proposed` and `fx: needs you` while it waits.
+   - **revise** asks for your notes, shapes again, and asks again;
+   - **drop** does what `fx drop 12` does;
+   - **yes** assigns the issue to you and carries on as `fx build 12`.
+
+When the shaper finds one ask too big for one change, it proposes a split instead. factory labels the issue `fx: split`, comments with the sub-issues in the order to build them, and drops the change.
+
+When the issue already has a change, `fx shape` refuses and prints the command that carries it on.
+
+### fx build
+
+```
+fx build 12
+fx build 12 --yolo
+```
+
+Carries #12's change on from where it stands, whether it stopped or was left waiting on you, and asks again at any stop it reaches.
+
+The rest of the process, in order:
+1. **Build**, labelled `fx: building`. One builder works through the proposal's tasks in the change's worktree.
+2. **Checks.** factory runs your checks itself. A failure gets up to two fix steps, the second on a stronger tier, before the lead decides.
+3. **Verify.** When the change alters behaviour, the verifier drives your app with the verify skill.
+4. **Checkpoint**, when `checkpoints` is `after build`: `Go on? [y]es / [r]evise / [l]ater`. Revise asks for notes and adds a step that makes them.
+5. **Review.** Reviewers that didn't write the change read it. A builder fixes their findings, or the lead waives them with a reason.
+6. **Checks and verify again**, after the fixes.
+7. **Message.** The scribe writes the Conventional Commit message.
+8. **Asks** `Merge? [y]es / [l]ater`, with the issue labelled `fx: ready to merge` and `fx: needs you`. Yes carries on as `fx merge 12`.
+
+Along the way:
+- **Questions.** When the lead needs you, it asks with numbered options and its recommendation marked, or you answer in your own words.
+- **A stale proposal.** When the specs a proposal touches change on the base branch, factory shapes it again and asks for your approval again.
+- **Failure.** When the lead gives up, factory labels the issue `fx: failed`, prints the reason, and exits `1`. It keeps the worktree for you to look at until you drop it.
+
+**`--yolo`** starts a change for an issue that has none, and builds it straight away. It skips triage, the proposal and your approval, and works without OpenSpec. Checks, verify, review and your merge still apply.
+
+### fx merge
+
+```
+fx merge 12
+```
+
+Lands #12's change, once it's ready.
+
+1. **Rebases** the change onto its base branch. A conflict gets a fix step that resolves it.
+2. **Runs the checks and verify again**, on the rebased change.
+3. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit.
+4. **Commits.** The change and its archived proposal become one commit on the base branch, ending `Fixes #12`. When your checkout is on that branch, factory fast-forwards it. It refuses if that would overwrite your own edits. It never pushes.
+5. **Cleans up.** factory removes the worktree and the branch, and labels the issue `fx: merged`. GitHub closes the issue when you push.
+
+### fx drop
+
+```
+fx drop 12
+```
+
+Throws #12's change away: its worktree, its branch and its partial work.
+
+- Asks `Drop #12's change? [y]es / [n]o` first. Without a terminal, it refuses.
+- Removes factory's stage labels and `fx: queued`, and leaves the issue open, with its triage.
+- The costs stay in the log and the ledger.
+- A merged change can't be dropped.
+
+### fx settings
+
+```
+fx settings
+```
+
+Prints every setting, its value, and the file it comes from: factory's default, the repository's `.factory/settings.jsonc`, your `~/.factory/settings.jsonc`, or your project file. It flags any repository setting you've overridden, and any unknown key as an error. It writes nothing; edit the files to change a setting.
+
+## Why a CLI
+
+- **One binary.** There is no account, service or database to set up.
+- **It runs where you work.** `cd` into a repository and run `fx`.
+- **It uses what you have.** It needs only `git`, `gh`, your checks and your coding agent, which it reaches over ACP.
+- **Nothing to configure.** It comes with one way of working and the skills to go with it.
+- **It's safe by default.** It never touches your checkout and never pushes.
+
+## Who it is for
+
+factory is for a developer or a small team with a GitHub backlog of issues that each fit in one commit. It suits someone who already uses a coding agent and wants to run several changes at once.
+
+It is not a hosted service, a CI system or a chat assistant. For an issue too big for one commit, factory proposes smaller issues for you to file.
+
+## Learn more
+
+- [Concepts](docs/concepts.md): every part of factory, the rules between them, and the settings.
+
+---
+
+<sub>A draft for the rebuild. "factory" is a codename for an internal tool. Still open: how factory is installed.</sub>
