@@ -1,0 +1,30 @@
+# github Specification
+
+## Purpose
+TBD - created by archiving change add-foundation. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: GitHub through gh, with no cache
+
+factory SHALL read and write GitHub only by running `gh`, and SHALL keep no cache: every read SHALL call `gh`.
+
+#### Scenario: A label changed on GitHub
+- **WHEN** a person removes `fx: ready` from an issue on GitHub
+- **THEN** the next `fx issues` shows the issue without that stage
+
+### Requirement: One stage label
+
+An issue SHALL carry at most one `fx:` stage label. Setting a stage SHALL remove every other stage label in the same `gh` call. `fx: needs you` SHALL be separate from the stage and SHALL be added or removed on its own.
+
+#### Scenario: Moving from shaping to proposed
+- **WHEN** factory sets #12's stage to `proposed`
+- **THEN** #12 carries `fx: proposed` and no other `fx:` stage label
+
+### Requirement: fx issues
+
+`fx issues` SHALL list the repository's open issues with number, kind, stage, title and cost so far, and mark those that need the person and those whose change is stopped. It SHALL list what needs the person first, then changes in flight, then the queue, then the rest. It SHALL write nothing.
+
+#### Scenario: Ordering
+- **WHEN** #18 is `proposed` with `fx: needs you`, #15 is `building`, and #21 is `queued`
+- **THEN** `fx issues` lists #18, then #15, then #21
