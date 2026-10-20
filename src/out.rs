@@ -1,0 +1,132 @@
+use anstream::{eprintln, print, println};
+use anstyle::{AnsiColor, Style};
+use serde_json::Value;
+use std::env;
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const DIM: Style = Style::new().dimmed();
+const BOLD: Style = Style::new().bold();
+const DONE: Style = AnsiColor::Green.on_default();
+const WAITING: Style = AnsiColor::Yellow.on_default();
+const FAILED: Style = AnsiColor::Red.on_default();
+
+static INTERRUPTS: AtomicUsize = AtomicUsize::new(0);
+
+// The first Ctrl-C asks whatever runs to stop; the second leaves at once.
+pub fn catch_interrupts() {
+    let _ = ctrlc::set_handler(|| {
+        if INTERRUPTS.fetch_add(1, Ordering::SeqCst) > 0 {
+            std::process::exit(130);
+        }
+        eprintln!("\n{DIM}stopping; Ctrl-C again to leave at once{DIM:#}");
+    });
+}
+
+pub fn interrupted() -> bool {
+    INTERRUPTS.load(Ordering::SeqCst) > 0
+}
+
+pub fn step(text: &str) {
+    println!("  {text}");
+}
+
+pub fn detail(text: &str) {
+    println!("  {DIM}{text}{DIM:#}");
+}
+
+pub fn done(text: &str) {
+    println!("{DONE}✓{DONE:#} {text}");
+}
+
+pub fn waiting(text: &str) {
+    println!("{WAITING}●{WAITING:#} {text}");
+}
+
+pub fn failed(text: &str) {
+    eprintln!("{FAILED}✗{FAILED:#} {text}");
+}
+
+pub fn heading(text: &str) {
+    println!("{BOLD}{text}{BOLD:#}");
+}
+
+pub fn setting(key: &str, value: &Value, from: &str, overrides: bool) {
+    let note = if overrides {
+        format!(" {WAITING}overrides the repository{WAITING:#}")
+    } else {
+        String::new()
+    };
+    println!("{BOLD}{key}{BOLD:#} {value}");
+    println!("  {DIM}{from}{DIM:#}{note}");
+}
+
+pub fn row(cells: &[(&str, usize)], status: &str, waiting: bool) {
+    let mut line = String::new();
+    for (text, width) in cells {
+        let shown: String = text.chars().take(*width).collect();
+        line.push_str(&format!("{shown:<width$}  "));
+    }
+    if waiting {
+        println!("{line}{WAITING}{status}{WAITING:#}");
+    } else {
+        println!("{line}{DIM}{status}{DIM:#}");
+    }
+}
+
+// With FACTORY_YES set, every prompt takes its first choice: yes, or the recommended option.
+fn unattended() -> bool {
+    env::var_os("FACTORY_YES").is_some()
+}
+
+// Whether there is a person to ask.
+pub fn can_ask() -> bool {
+    unattended() || io::stdin().is_terminal()
+}
+
+// Asks until the person picks one of `keys`, the first letters of `choices`. None when nobody can
+// be asked, or the input ends.
+pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
+    if unattended() {
+        return choices.first()?.chars().next();
+    }
+    if !io::stdin().is_terminal() {
+        return None;
+    }
+    let shown: Vec<String> = choices
+        .iter()
+        .map(|c| {
+            let (first, rest) = c.split_at(1);
+            format!("[{first}]{rest}")
+        })
+        .collect();
+    loop {
+        print!("{WAITING}?{WAITING:#} {question} {} ", shown.join(" / "));
+        let answer = read_line()?;
+        let key = answer.trim().chars().next().map(|c| c.to_ascii_lowercase());
+        if let Some(key) = key.filter(|k| choices.iter().any(|c| c.starts_with(*k))) {
+            return Some(key);
+        }
+    }
+}
+
+// One line of free text; None when nobody can be asked.
+pub fn ask(question: &str) -> Option<String> {
+    if unattended() {
+        return Some(String::new());
+    }
+    if !io::stdin().is_terminal() {
+        return None;
+    }
+    print!("{WAITING}?{WAITING:#} {question} ");
+    read_line()
+}
+
+fn read_line() -> Option<String> {
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    match io::stdin().lock().read_line(&mut line) {
+        Ok(0) | Err(_) => None,
+        Ok(_) => Some(line.trim().to_string()),
+    }
+}

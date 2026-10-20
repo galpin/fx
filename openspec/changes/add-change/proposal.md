@@ -4,7 +4,7 @@ Shaping and building are the core of factory: an issue becomes an approved desig
 
 ## What Changes
 
-- `fx shape <n>`: queue, make the change's branch and worktree, the shaper's OpenSpec proposal, the estimate, overlaps, and the approval prompt.
+- `fx shape <n>`: queue, make the change's branch and worktree, the shaper's OpenSpec proposal, the estimate, overlaps, and the approval prompt, which `--skip-approval` skips so the person's first stop is the merge.
 - `fx build <n>`: carry a change on from where it stands: build, checks with fix steps, verify, checkpoint, review, fixes, checks again, message, and the merge prompt.
 - `fx build <n> --yolo`: a change with no triage, proposal or approval.
 - The lead, called only when something goes wrong, choosing one tool from those the change's state allows, within a trouble budget of six.

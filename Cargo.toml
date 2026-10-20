@@ -2,5 +2,27 @@
 name = "factory"
 version = "0.1.0"
 edition = "2024"
+description = "Turns GitHub issues into reviewed, shippable changes"
+license = "MIT"
+
+[[bin]]
+name = "fx"
+path = "src/main.rs"
 
 [dependencies]
+agent-client-protocol = { version = "=3.4.0", features = ["process"] }
+anstream = "=1.0.0"
+anstyle = "=1.0.14"
+anyhow = "=1.0.104"
+clap = { version = "=4.6.7", features = ["derive"] }
+ctrlc = "=3.5.2"
+jsonc-parser = { version = "=0.34.0", features = ["serde"] }
+rust-embed = "=8.13.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+tokio = { version = "=1.54.0", features = ["rt"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

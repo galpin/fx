@@ -16,6 +16,14 @@ After shaping, factory SHALL print the proposal's summary, its estimate and its 
 - **WHEN** the person answers `r` with notes
 - **THEN** the shaper revises the proposal with those notes and factory asks again
 
+### Requirement: Skipping approval
+
+`fx shape <n> --skip-approval` SHALL shape #n and build it without stopping for approval, so the person's first stop is the merge. factory SHALL record the approval as automatic and still print the proposal's summary and estimate. A proposal the shaper marks as a split SHALL still stop.
+
+#### Scenario: Involved only at the end
+- **WHEN** a person runs `fx shape 12 --skip-approval`
+- **THEN** factory shapes, builds, checks and reviews #12, and the first prompt is `Merge? [y]es / [l]ater`
+
 ### Requirement: The estimate
 
 The estimate SHALL be worked out from the ledger, never by a bot. With fewer than five merged changes in the project, there SHALL be no estimate.

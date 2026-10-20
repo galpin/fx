@@ -10,6 +10,7 @@
 - [ ] 2.2 Estimate from the ledger; overlaps
 - [ ] 2.3 Approval prompt: yes, revise with notes, drop, later; assign the issue on yes
 - [ ] 2.4 Split from the shaper
+- [ ] 2.5 `--skip-approval`
 
 ## 3. Build
 
