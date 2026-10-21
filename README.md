@@ -140,6 +140,7 @@ fx shape 12      # design and estimate, then build, review and merge
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? |
 | [`fx shape 12`](#fx-shape) | design #12, then build, review and merge it |
 | [`fx build 12`](#fx-build) | carry #12's change on from where it stands |
+| [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
@@ -257,6 +258,19 @@ Along the way:
 - **Failure.** When the lead gives up, factory labels the issue `fx: failed`, prints the reason, and exits `1`. It keeps the worktree for you to look at until you drop it. A stuck shaper or lead doesn't fail the change; it waits, and `fx build` tries again.
 
 **`--yolo`** starts a change for an issue that has none, and builds it straight away. It skips triage, the proposal and your approval, and works without OpenSpec. Checks, verify, review and your merge still apply.
+
+### fx diff
+
+```
+fx diff 12
+```
+
+Prints #12's change so far as a git diff, read from its worktree, so you can review it without opening the worktree.
+
+- **Against the base.** The diff runs from the point where the change branched off its base branch, so it shows the change's commits and its uncommitted edits to tracked files, and leaves out what the base branch gained since.
+- **Untracked files** are not shown, as with `git diff`.
+- **Terminal.** On a terminal, git colours the diff and pages it, as a native `git diff` does. Piped, it is plain text.
+- **No change.** A merged, dropped or never-started issue fails with `#12 has no change to diff` and exits `1`.
 
 ### fx merge
 

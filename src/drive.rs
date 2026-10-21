@@ -1,7 +1,7 @@
 use crate::bot::{self, Ended, Job, Report};
 use crate::change::{self, BUDGET, Change, Next};
 use crate::gh::{Issue, Phase};
-use crate::git::git;
+use crate::git::{self, git};
 use crate::log::{self, Event};
 use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
 use crate::settings::{Checkpoints, Tier};
@@ -168,6 +168,20 @@ pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
         (true, false) => {}
     }
     drive(ctx, number, false, lock)
+}
+
+pub fn diff(ctx: &Ctx, number: u64) -> Result<()> {
+    let events = ctx.log.events(number)?;
+    let started = log::current(&events).first().filter(|_| log::live(&events));
+    let Some(Event::Started { base, .. }) = started else {
+        bail!("#{number} has no change to diff");
+    };
+    let worktree = ctx.project.worktree(number);
+    if !worktree.is_dir() {
+        bail!("#{number}'s worktree is missing; run `fx build {number}` to continue the change");
+    }
+    let fork = git(&worktree, &["merge-base", base, "HEAD"])?;
+    git::show(&worktree, &["diff", &fork])
 }
 
 pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {

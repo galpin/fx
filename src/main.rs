@@ -52,6 +52,8 @@ enum Command {
         #[arg(long)]
         yolo: bool,
     },
+    /// Show the git diff of the issue's change so far
+    Diff { issue: u64 },
     /// Land the issue's change as one commit
     Merge { issue: u64 },
     /// Throw the issue's change away
@@ -113,6 +115,7 @@ fn run(command: Command) -> Result<()> {
             skip_approval,
         } => drive::shape(&ctx, issue, skip_approval),
         Command::Build { issue, yolo } => drive::build(&ctx, issue, yolo),
+        Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
         Command::Settings => {

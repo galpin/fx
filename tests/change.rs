@@ -652,3 +652,40 @@ fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_th
     assert!(types(&sandbox).contains(&"pull_opened".to_string()));
     assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
 }
+
+#[test]
+fn diff_shows_the_commits_and_edits_of_a_change_piped_plain() {
+    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let out = sandbox.fx(&["shape", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let worktree = sandbox.home.join("test__app/worktrees/12");
+    std::fs::write(worktree.join("NOTES.md"), "committed\n").unwrap();
+    git(&worktree, &["add", "NOTES.md"]);
+    git(&worktree, &["commit", "-q", "-m", "docs: notes"]);
+    std::fs::write(
+        worktree.join("openspec/changes/send-once/tasks.md"),
+        "## 1. Send once\n\n- [x] 1.1 Claim before sending\n",
+    )
+    .unwrap();
+    let out = sandbox.fx(&["diff", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let shown = text(&out);
+    assert!(shown.contains("+++ b/NOTES.md"), "{shown}");
+    assert!(
+        shown.contains("+++ b/openspec/changes/send-once/tasks.md"),
+        "{shown}"
+    );
+    assert!(!shown.contains('\u{1b}'), "{shown:?}");
+}
+
+#[test]
+fn diff_needs_a_live_change() {
+    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let out = sandbox.fx(&["diff", "12"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        text(&out).contains("#12 has no change to diff"),
+        "{}",
+        text(&out)
+    );
+}

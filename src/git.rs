@@ -13,3 +13,12 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
+
+// Runs git with the terminal's stdio, so git itself picks colour and the pager.
+pub fn show(dir: &Path, args: &[&str]) -> Result<()> {
+    let status = Command::new("git").arg("-C").arg(dir).args(args).status()?;
+    if !status.success() {
+        bail!("git {}: exited with {status}", args.join(" "));
+    }
+    Ok(())
+}
