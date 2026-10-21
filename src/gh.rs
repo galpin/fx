@@ -287,9 +287,13 @@ impl Gh {
         })
     }
 
-    pub fn ready_pull(&self, pull: &Pull) -> Result<()> {
+    pub fn ready_pull(&self, pull: &Pull, ready: bool) -> Result<()> {
         let n = pull.number.to_string();
-        gh(&["pr", "ready", &n, "--repo", &self.repo], None)?;
+        let mut args = vec!["pr", "ready", &n, "--repo", &self.repo];
+        if !ready {
+            args.push("--undo");
+        }
+        gh(&args, None)?;
         Ok(())
     }
 

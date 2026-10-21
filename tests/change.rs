@@ -492,13 +492,74 @@ fn the_draft_follows_each_step_and_the_merge_prompt_links_to_it() {
         git(&sandbox.origin(), &["rev-parse", branch]),
         git(&worktree, &["rev-parse", "HEAD"])
     );
-    assert_eq!(pulls(&sandbox)[0]["isDraft"], true);
+    assert_eq!(pulls(&sandbox)[0]["isDraft"], false);
     let out = merge(&sandbox, &[]);
     assert!(
         text(&out).contains("pull request: https://github.com/test/app/pull/1"),
         "{}",
         text(&out)
     );
+}
+
+#[test]
+fn the_pull_request_stays_a_draft_until_the_change_reaches_merge() {
+    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let out = sandbox.fx_typing(&["shape", "12"], "l\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(pulls(&sandbox)[0]["isDraft"], true);
+    assert_eq!(calls(&sandbox, "pr ready"), 0);
+}
+
+#[test]
+fn the_pull_request_is_ready_when_merge_is_asked_and_yes_only_merges_it() {
+    let sandbox = shaped_change();
+    assert_eq!(pulls(&sandbox)[0]["isDraft"], false);
+    assert_eq!(calls(&sandbox, "pr ready"), 1);
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr ready"), 1);
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+}
+
+#[test]
+fn a_draft_at_merge_is_marked_ready_before_it_is_merged() {
+    let sandbox = shaped_change();
+    let store: Value =
+        serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    let mut store = store;
+    store["pulls"][0]["isDraft"] = json!(true);
+    std::fs::write(&sandbox.store, store.to_string()).unwrap();
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr ready"), 2);
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+}
+
+#[test]
+fn revising_at_merge_makes_the_pull_request_a_draft_until_it_reaches_merge_again() {
+    let again = json!({
+        "when": "You are factory's builder",
+        "writes": [{ "path": "src/blue.js", "content": "export const blue = 1;\n" }],
+        "commit": "fix: make it blue",
+        "reply": report(json!({ "outcome": "done", "summary": "Blue." }))
+    });
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe(),
+        again
+    ]));
+    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = sandbox.fx_typing(&["merge", "12"], "r\nmake it blue\nl\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr ready"), 3, "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr ready 1 --repo test/app --undo"), 1);
+    assert_eq!(pulls(&sandbox)[0]["isDraft"], false);
+    assert_eq!(calls(&sandbox, "pr merge"), 0);
 }
 
 #[test]

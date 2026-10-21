@@ -338,7 +338,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 - **Merge:**
   1. Rebase the change onto its base on `origin`.
   2. Run full verification again.
-  3. Push the change's branch to its pull request, which factory opened as a draft when the change was shaped, mark it ready, and squash-merge it on GitHub with the scribe's message and factory's trailers.
+  3. Push the change's branch to its pull request, which factory opened as a draft when the change was shaped, make sure it is ready for review (it has been since the change reached `Merge?`; a revise there turns it back into a draft), and squash-merge it on GitHub with the scribe's message and factory's trailers.
 - **Drop:** discard the change, its branch and its worktree.
 
 ## Commands

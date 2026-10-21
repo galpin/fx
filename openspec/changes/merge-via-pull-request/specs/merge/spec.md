@@ -2,7 +2,7 @@
 
 ### Requirement: fx merge
 
-`fx merge <n>` SHALL refuse a change that is not ready. It SHALL rebase the change onto the base branch as it stands on `origin`, run the checks and verify again, show the commit message, and ask `Merge? [y]es / [e]dit message / [l]ater`.
+`fx merge <n>` SHALL refuse a change that is not ready. It SHALL rebase the change onto the base branch as it stands on `origin`, run the checks and verify again, show the commit message, and ask `Merge? [y]es / [e]dit message / [r]evise / [l]ater`.
 
 #### Scenario: Not ready
 - **WHEN** a person runs `fx merge 12` while #12 is building
@@ -38,19 +38,39 @@ On yes, factory SHALL archive the change's proposal, push the change's branch to
 
 ### Requirement: A draft pull request follows the change
 
-Once a change is shaped, factory SHALL push the change's branch and open a draft pull request against the base branch, and SHALL record its address in the event log. It SHALL push the branch again after each step, so the draft stays current, and print the pull request's address after shaping and when it shows the proposal, the checkpoint and `Merge?`. On yes, factory SHALL mark the pull request ready before merging it. When GitHub cannot be reached, factory SHALL say so and carry on; the next step or the merge tries again.
+Once a change is shaped, factory SHALL push the change's branch and open a draft pull request against the base branch, and SHALL record its address in the event log. It SHALL push the branch again after each step, so the draft stays current, and print the pull request's address after shaping and when it shows the proposal, the checkpoint and `Merge?`. When GitHub cannot be reached, factory SHALL say so and carry on; the next step or the merge tries again.
 
 #### Scenario: Shaped
 - **WHEN** a change is shaped
 - **THEN** its branch is on `origin`, a draft pull request is open, and fx prints its address
 
-#### Scenario: Ready on yes
+#### Scenario: Merged
 - **WHEN** the person answers `y` at `Merge?`
-- **THEN** the draft is marked ready and squash-merged
+- **THEN** the pull request, already ready, is squash-merged
+
+#### Scenario: Somehow still a draft
+- **WHEN** the person answers `y` at `Merge?` and the pull request is a draft
+- **THEN** it is marked ready, then squash-merged
 
 #### Scenario: GitHub out of reach while shaping
 - **WHEN** the draft cannot be opened
 - **THEN** the change carries on, and the merge opens the pull request
+
+### Requirement: Draft means the bots are still working
+
+The pull request SHALL stay a draft from shaping through build, checks and review. When the change reaches `Merge?`, the moment the issue is labelled `fx: ready to merge` and `fx: needs you`, factory SHALL mark the pull request ready for review with `gh`, then print its address and ask. Answering `revise` at `Merge?` SHALL turn the pull request back into a draft until the change reaches `Merge?` again. When GitHub cannot be reached, factory SHALL say so and carry on.
+
+#### Scenario: Draft while the bots work
+- **WHEN** a change is shaped, built, checked or reviewed
+- **THEN** its pull request is a draft
+
+#### Scenario: Ready at Merge?
+- **WHEN** the change reaches `Merge?`
+- **THEN** the pull request is marked ready before fx prints its address and asks
+
+#### Scenario: Revise at Merge?
+- **WHEN** the person answers `revise` at `Merge?` and gives notes
+- **THEN** the pull request becomes a draft, and is marked ready again when the change reaches `Merge?` again
 
 ### Requirement: Every stop shows the pull request
 

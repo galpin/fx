@@ -28,7 +28,7 @@ flowchart TB
 
 1. **Triage.** A bot reads each issue and decides whether it's clear enough to work on. If it isn't, factory asks the reporter on the issue.
 2. **Queue.** You pick the issues to work on.
-3. **Shape.** Bots write a design for each one, as an [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal. factory adds a cost estimate, and the files and specs they expect to touch. It then pushes the change's branch and opens a draft pull request, so you can follow the proposal and the work on GitHub.
+3. **Shape.** Bots write a design for each one, as an [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal. factory adds a cost estimate, and the files and specs they expect to touch. It then pushes the change's branch and opens a draft pull request, so you can follow the proposal and the work on GitHub. It stays a draft through build, checks and review: on GitHub, draft means the bots are still working.
 4. **Approve.** You read the design and its estimate, and decide whether to build it.
 5. **Build.** A bot works through the design's tasks on the change's own branch, away from your checkout. It plans the work itself, as your coding agent already does.
 6. **Verify and review.** factory runs your checks itself; a bot saying "tests pass" counts for nothing. Bots that didn't write the code review it, and anything they find goes back to be fixed.
@@ -249,7 +249,7 @@ The rest of the process, in order:
 5. **Review.** Reviewers that didn't write the change read it. A builder fixes their findings, or the lead waives them with a reason.
 6. **Checks and verify again**, after the fixes.
 7. **Message.** The scribe writes the Conventional Commit message.
-8. **Asks** `Merge? [y]es / [l]ater`, after printing the pull request's link, with the issue labelled `fx: ready to merge` and `fx: needs you`. Yes carries on as `fx merge 12`.
+8. **Asks** `Merge? [y]es / [r]evise / [l]ater`. At that moment factory marks the pull request ready for review, prints its link, and labels the issue `fx: ready to merge` and `fx: needs you`. **Revise** asks for your notes, turns the pull request back into a draft and adds a step that makes them; it is marked ready again when the change reaches `Merge?` again. Yes carries on as `fx merge 12`.
 
 Along the way:
 - **Questions.** When the lead needs you, it prints the pull request's link, then asks with numbered options and its recommendation marked, or you answer in your own words.
@@ -266,10 +266,10 @@ fx merge 12
 
 Lands #12's change, once it's ready.
 
-1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit, and is kept.
+1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [r]evise / [l]ater`. An edited message must still be a Conventional Commit, and is kept.
 2. **Rebases** the change onto the base branch's current tip on `origin`. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
 3. **Runs the checks again** on the rebased change.
-4. **Updates the pull request.** The change and its archived proposal are pushed on the change's own branch, to the draft pull request opened when the change was shaped (or to a new one, if there is none), and factory marks it ready. `fx` prints the pull request's address when it shows you the proposal, the checkpoint and `Merge?`; it keeps the address in the event log.
+4. **Updates the pull request.** The change and its archived proposal are pushed on the change's own branch, to the draft pull request opened when the change was shaped (or to a new one, if there is none), which is already ready for review from the moment `Merge?` was asked (factory marks it ready first if it is somehow a draft). `fx` prints the pull request's address when it shows you the proposal, the checkpoint and `Merge?`; it keeps the address in the event log.
 5. **Merges it.** factory squash-merges the pull request on GitHub with the commit message, ending `Fixes #12`, so the base gets one commit for the change and GitHub closes the issue. If GitHub won't merge it yet (branch protection, a required review or check), factory gives you its address and leaves the change ready to merge; run `fx merge 12` again once it can.
 6. **Cleans up.** Only once the pull request has merged does factory record the merge, remove the worktree and the branch, delete the pushed branch, and label the issue `fx: merged`. It then brings your local base branch up to date with `origin`, without overwriting your edits.
 

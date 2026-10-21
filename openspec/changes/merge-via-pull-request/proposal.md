@@ -5,7 +5,7 @@
 ## What Changes
 
 - On yes, `fx merge` pushes the change's branch, opens a pull request against the base branch with `gh`, and squash-merges it there, so history stays one commit per change ending `Fixes #<n>`.
-- Once a change is shaped, factory pushes its branch and opens a draft pull request, pushes again after each step, and prints the address whenever it shows the change; the address is in the event log. On yes the draft is marked ready and merged.
+- Once a change is shaped, factory pushes its branch and opens a draft pull request, pushes again after each step, and prints the address whenever it shows the change; the address is in the event log. The draft stays a draft through build, checks and review; it is marked ready when the change reaches `Merge?`, turned back into a draft by a revise there, and merged on yes.
 - The change is recorded as merged, with the commit GitHub made, only after the pull request has merged. The issue then gets `fx: merged`.
 - The base is now the base on `origin`: the rebase, and the check that nothing was undone, run against the fetched remote tip. Local commits on the base that were never pushed are not part of the change.
 - The local base branch no longer moves as the way a change lands. After the merge it is brought up to date with `origin` on a best-effort basis.

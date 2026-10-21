@@ -20,10 +20,11 @@ impl Steps<'_> {
             .message
             .clone()
             .expect("a change ready to merge has its message");
+        self.mark_pull(true);
         loop {
             out::step(message.lines().next().unwrap_or_default());
             self.show_pull();
-            match out::choose("Merge?", &["yes", "edit message", "later"]) {
+            match out::choose("Merge?", &["yes", "edit message", "revise", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match edit(&message)? {
                     Some(edited) => match conventional(&edited) {
@@ -40,6 +41,13 @@ impl Steps<'_> {
                     },
                     None => out::detail("the message is unchanged"),
                 },
+                Some('r') => {
+                    let carry_on = self.revise()?;
+                    if carry_on {
+                        self.mark_pull(false);
+                    }
+                    return Ok(carry_on);
+                }
                 _ => return self.later("is ready to merge; `fx merge` lands it"),
             }
         }
@@ -141,7 +149,7 @@ impl Steps<'_> {
         if pull.is_draft {
             self.ctx
                 .gh
-                .ready_pull(&pull)
+                .ready_pull(&pull, true)
                 .with_context(|| gh_hint.clone())?;
         }
         let merged = self.ctx.gh.merge_pull(&pull, &message).with_context(|| {
@@ -238,6 +246,30 @@ pub(crate) fn publish(ctx: &Ctx, number: u64, title: &str) -> Result<()> {
 }
 
 impl Steps<'_> {
+    // A draft means the bots are still working, so the pull request is ready only while the change
+    // waits at `Merge?`. GitHub being out of reach never stops the change.
+    fn mark_pull(&self, ready: bool) {
+        if self.change.pull.is_none() {
+            return;
+        }
+        let marked = self
+            .ctx
+            .gh
+            .pull(&self.change.branch)
+            .and_then(|found| match found {
+                Some(pull) if pull.state == "OPEN" && pull.is_draft == ready => {
+                    self.ctx.gh.ready_pull(&pull, ready)
+                }
+                _ => Ok(()),
+            });
+        if let Err(e) = marked {
+            out::failed(&format!(
+                "could not mark the pull request {} on GitHub; check `gh auth login`: {e:#}",
+                if ready { "ready" } else { "a draft" }
+            ));
+        }
+    }
+
     pub(crate) fn show_pull(&self) {
         if let Some(url) = &self.change.pull {
             out::detail(&format!("pull request: {url}"));

@@ -294,7 +294,7 @@ fn main() {
                     .iter_mut()
                     .find(|p| p["number"] == n)
                     .unwrap_or_else(|| fail(&format!("no pull request {n}")));
-                found["isDraft"] = json!(false);
+                found["isDraft"] = json!(args.iter().any(|a| a == "--undo"));
             });
         }
         (Some("pr"), Some("merge")) => {
