@@ -16,7 +16,7 @@ mod skills;
 mod triage;
 
 use anyhow::{Result, bail};
-use clap::{Parser, Subcommand};
+use clap::{ArgGroup, Parser, Subcommand};
 use std::collections::HashSet;
 use std::process::ExitCode;
 
@@ -38,9 +38,12 @@ enum Command {
     /// List open issues and where each stands
     Issues,
     /// Check each issue is clear enough to work on, e.g. `fx triage 1 2 3`
+    #[command(group(ArgGroup::new("target").required(true).args(["issues", "all"])))]
     Triage {
-        #[arg(required = true)]
         issues: Vec<u64>,
+        /// Triage every open issue that `fx issues` shows as not triaged
+        #[arg(long)]
+        all: bool,
     },
     /// Design the issue, then build, review and merge it
     Shape {
@@ -109,7 +112,16 @@ fn run(command: Command) -> Result<()> {
     match command {
         Command::Init => init::init(&ctx),
         Command::Issues => issues::list(&ctx),
-        Command::Triage { issues } => triage_all(&ctx, issues),
+        Command::Triage { issues, all: false } => triage_all(&ctx, issues, true),
+        Command::Triage { all: true, .. } => {
+            let issues = issues::untriaged(&ctx)?;
+            if issues.is_empty() {
+                out::step("Nothing to triage");
+                return Ok(());
+            }
+            out::step(&format!("Triaging {} issues", issues.len()));
+            triage_all(&ctx, issues, false)
+        }
         Command::Shape {
             issue,
             skip_approval,
@@ -126,16 +138,17 @@ fn run(command: Command) -> Result<()> {
     }
 }
 
-fn triage_all(ctx: &Ctx, mut issues: Vec<u64>) -> Result<()> {
+fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_shape: bool) -> Result<()> {
     let mut seen = HashSet::new();
     issues.retain(|issue| seen.insert(*issue));
     let single = issues.len() == 1;
+    let offer_shape = may_offer_shape && single;
     let mut failed = 0;
     for &issue in &issues {
         if out::interrupted() {
             break;
         }
-        match triage_one(ctx, issue, single) {
+        match triage_one(ctx, issue, offer_shape) {
             Ok(()) => {}
             Err(e) if single || out::interrupted() => return Err(e),
             Err(e) => {

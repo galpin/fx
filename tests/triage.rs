@@ -207,3 +207,98 @@ fn a_model_the_agent_lacks_falls_through_to_the_next() {
     assert_eq!(started.len(), 1);
     assert_eq!(started[0]["model"], "claude/sonnet");
 }
+
+fn ready(kind: &str) -> String {
+    report(json!({
+        "state": "ready", "kind": kind, "summary": "Clear.",
+        "body": format!("<!-- fx:issue v1 {kind} -->\n## Summary\nClear.")
+    }))
+}
+
+fn triaged_event(issue: u64, basis: &str) -> String {
+    format!(
+        r#"{{"at":1,"project":"test/app","issue":{issue},"type":"triaged","verdict":{{"state":"ready","kind":"bug","summary":"s"}},"basis":"{basis}"}}
+"#
+    )
+}
+
+#[test]
+fn all_triages_only_the_untriaged_issues() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 1, "title": "One", "body": "a" },
+        { "number": 2, "title": "Done", "body": "b" },
+        { "number": 3, "title": "Three", "body": "c" },
+        { "number": 4, "title": "Stale", "body": "d" },
+        { "number": 5, "title": "Live", "body": "e" },
+        { "number": 6, "title": "Queued", "body": "f", "labels": ["fx: queued"] }
+    ]));
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        [
+            triaged_event(2, "current"),
+            triaged_event(4, "old"),
+            r#"{"at":1,"project":"test/app","issue":5,"type":"started","branch":"fx/5-live","base":"main","yolo":false}
+"#
+            .into(),
+        ]
+        .concat(),
+    )
+    .unwrap();
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #1", "reply": ready("bug") },
+        { "when": "Triage GitHub issue #3", "reply": ready("docs") }
+    ]));
+    let out = sandbox.fx(&["triage", "--all"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let shown = text(&out);
+    assert!(shown.contains("Triaging 2 issues"), "{shown}");
+    assert!(
+        shown.contains("https://github.com/test/app/issues/1"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("https://github.com/test/app/issues/3"),
+        "{shown}"
+    );
+    for number in [1, 3] {
+        assert!(sandbox.labels(number).contains(&"fx: ready".into()));
+    }
+    for number in [2, 4, 5] {
+        assert!(sandbox.issue(number)["comments"].is_null(), "#{number}");
+    }
+    assert!(!sandbox.labels(6).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn all_with_nothing_to_triage_says_so() {
+    let sandbox = Sandbox::new(json!([{ "number": 2, "title": "Done", "body": "b" }]));
+    std::fs::write(sandbox.home.join("events.jsonl"), triaged_event(2, "x")).unwrap();
+    let out = sandbox.fx(&["triage", "--all"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("Nothing to triage"), "{}", text(&out));
+}
+
+#[test]
+fn all_cannot_be_combined_with_numbers() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "One", "body": "a" }]));
+    let out = sandbox.fx(&["triage", "--all", "1"]);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(sandbox.events().is_empty());
+}
+
+#[test]
+fn triage_needs_numbers_or_all() {
+    let sandbox = Sandbox::new(json!([]));
+    let out = sandbox.fx(&["triage"]);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("--all"), "{}", text(&out));
+}
+
+#[test]
+fn all_with_one_ready_issue_does_not_offer_to_shape() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "One", "body": "a" }]));
+    sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("bug") }]));
+    let out = sandbox.fx_typing(&["triage", "--all"], "y\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("Shape it now?"), "{}", text(&out));
+}
