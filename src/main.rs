@@ -15,8 +15,9 @@ mod settings;
 mod skills;
 mod triage;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
+use std::collections::HashSet;
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -36,8 +37,11 @@ enum Command {
     Init,
     /// List open issues and where each stands
     Issues,
-    /// Check the issue is clear enough to work on
-    Triage { issue: u64 },
+    /// Check each issue is clear enough to work on, e.g. `fx triage 1 2 3`
+    Triage {
+        #[arg(required = true)]
+        issues: Vec<u64>,
+    },
     /// Design the issue, then build, review and merge it
     Shape {
         issue: u64,
@@ -105,13 +109,7 @@ fn run(command: Command) -> Result<()> {
     match command {
         Command::Init => init::init(&ctx),
         Command::Issues => issues::list(&ctx),
-        Command::Triage { issue } => {
-            let ready = triage::triage(&ctx, issue)?.state == report::Triage::Ready;
-            if ready && out::choose("Shape it now?", &["yes", "no"]) == Some('y') {
-                return drive::shape(&ctx, issue, false);
-            }
-            Ok(())
-        }
+        Command::Triage { issues } => triage_all(&ctx, issues),
         Command::Shape {
             issue,
             skip_approval,
@@ -126,4 +124,36 @@ fn run(command: Command) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn triage_all(ctx: &Ctx, mut issues: Vec<u64>) -> Result<()> {
+    let mut seen = HashSet::new();
+    issues.retain(|issue| seen.insert(*issue));
+    let single = issues.len() == 1;
+    let mut failed = 0;
+    for &issue in &issues {
+        if out::interrupted() {
+            break;
+        }
+        match triage_one(ctx, issue, single) {
+            Ok(()) => {}
+            Err(e) if single || out::interrupted() => return Err(e),
+            Err(e) => {
+                out::failed(&format!("#{issue}: {e:#}"));
+                failed += 1;
+            }
+        }
+    }
+    if failed > 0 {
+        bail!("{failed} of {} issues could not be triaged", issues.len());
+    }
+    Ok(())
+}
+
+fn triage_one(ctx: &Ctx, issue: u64, offer_shape: bool) -> Result<()> {
+    let ready = triage::triage(ctx, issue)?.state == report::Triage::Ready;
+    if offer_shape && ready && out::choose("Shape it now?", &["yes", "no"]) == Some('y') {
+        return drive::shape(ctx, issue, false);
+    }
+    Ok(())
 }
