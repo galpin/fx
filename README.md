@@ -32,7 +32,7 @@ flowchart TB
 4. **Approve.** You read the design and its estimate, and decide whether to build it.
 5. **Build.** A bot works through the design's tasks on the change's own branch, away from your checkout. It plans the work itself, as your coding agent already does.
 6. **Verify and review.** factory runs your checks itself; a bot saying "tests pass" counts for nothing. Bots that didn't write the code review it, and anything they find goes back to be fixed.
-7. **Merge.** You decide. factory squashes the change into one [Conventional Commit](https://www.conventionalcommits.org/) on your branch. It never pushes.
+7. **Merge.** You decide. factory squashes the change into one [Conventional Commit](https://www.conventionalcommits.org/) through a pull request on GitHub, so everyone can see how it merged.
 
 Every issue's stage shows on GitHub as a label, such as `fx: proposed` or `fx: ready to merge`, so everyone can see where things stand.
 
@@ -171,7 +171,7 @@ Sets factory up in this repository. Run it again at any time; it offers only wha
    - factory's labels, which it creates on GitHub straight away, because labels live there and not in the repository. A label you already have, in any case, is left as it is.
 6. **Offers a verify skill**, written by the verifier, that drives your app to check a change. Without one, your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app. Turning it down writes `"verify": null` with the rest of the setup, and init doesn't offer it again once that is committed.
 7. **Builds the setup** in a worktree on the branch `fx/setup`: `.factory/settings.jsonc` with your checks, and whatever you accepted. Nothing else in the worktree is committed. It is not a change, so it has no issue and no events in the log.
-8. **Asks** `Merge? [y]es / [l]ater`. **Yes** lands the setup as one commit, `chore: set up factory`, the way `fx merge` lands a change; nothing is pushed. **Later** exits, and so does a landing that fails; the setup waits on `fx/setup`, and the next `fx init` goes straight to this question.
+8. **Asks** `Merge? [y]es / [l]ater`. **Yes** lands the setup as one commit, `chore: set up factory`, directly on your branch, with no pull request; nothing is pushed. **Later** exits, and so does a landing that fails; the setup waits on `fx/setup`, and the next `fx init` goes straight to this question.
 
 ### fx issues
 
@@ -269,8 +269,9 @@ Lands #12's change, once it's ready.
 1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit, and is kept.
 2. **Rebases** the change onto the base branch's current tip. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
 3. **Runs the checks again** on the rebased change.
-4. **Commits.** The change and its archived proposal become one commit on top of that same tip, ending `Fixes #12`. When your checkout is on that branch, factory fast-forwards it. It refuses if that would overwrite your own edits, or if the branch moved meanwhile, so nothing on it is ever undone. It never pushes.
-5. **Cleans up.** factory removes the worktree and the branch, and labels the issue `fx: merged`. GitHub closes the issue when you push.
+4. **Opens a pull request.** The change and its archived proposal are pushed on the change's own branch, and factory opens a pull request against the base with the commit message, ending `Fixes #12`. If one is already open for the branch, it uses that.
+5. **Merges it.** factory squash-merges the pull request on GitHub, so the base gets one commit for the change and GitHub closes the issue. If GitHub won't merge it yet (branch protection, a required review or check), factory gives you its address and leaves the change ready to merge; run `fx merge 12` again once it can.
+6. **Cleans up.** Only once the pull request has merged does factory record the merge, remove the worktree and the branch, delete the pushed branch, and label the issue `fx: merged`. It then brings your local base branch up to date with `origin`, without overwriting your edits.
 
 ### fx drop
 
@@ -299,7 +300,7 @@ Prints every setting, its value, and the file it comes from: factory's default, 
 - **It runs where you work.** `cd` into a repository and run `fx`.
 - **It uses what you have.** It needs only `git`, `gh`, your checks and your coding agent, which it reaches over ACP.
 - **Nothing to configure.** It comes with one way of working and the skills to go with it.
-- **It's safe by default.** It never touches your checkout and never pushes.
+- **It's safe by default.** It pushes only a change's own branch, when you confirm the merge, and never overwrites your edits.
 
 ## Who it is for
 

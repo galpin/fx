@@ -109,6 +109,30 @@ impl Issue {
     }
 }
 
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Pull {
+    pub number: u64,
+    pub state: String,
+    pub url: String,
+    pub merge_commit: Option<Commit>,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Commit {
+    pub oid: String,
+}
+
+impl Pull {
+    pub fn merged(&self) -> Option<&str> {
+        self.merge_commit
+            .as_ref()
+            .filter(|_| self.state == "MERGED")
+            .map(|c| c.oid.as_str())
+    }
+}
+
+const PULL_FIELDS: &str = "number,state,url,mergeCommit";
 const FIELDS: &str = "number,title,body,comments,labels";
 const MOST: usize = 200;
 
@@ -215,6 +239,79 @@ impl Gh {
 
     pub fn signed_in(&self) -> bool {
         gh(&["auth", "status"], None).is_ok()
+    }
+
+    // The pull request from `branch`, if one was ever opened.
+    pub fn pull(&self, branch: &str) -> Result<Option<Pull>> {
+        let args = [
+            "pr",
+            "list",
+            "--repo",
+            &self.repo,
+            "--head",
+            branch,
+            "--state",
+            "all",
+            "--json",
+            PULL_FIELDS,
+        ];
+        let mut pulls: Vec<Pull> = parse(&gh(&args, None)?, &args)?;
+        Ok(pulls.pop())
+    }
+
+    pub fn open_pull(&self, branch: &str, base: &str, message: &str) -> Result<Pull> {
+        let (title, body) = message.split_once('\n').unwrap_or((message, ""));
+        gh(
+            &[
+                "pr",
+                "create",
+                "--repo",
+                &self.repo,
+                "--head",
+                branch,
+                "--base",
+                base,
+                "--title",
+                title.trim(),
+                "--body-file",
+                "-",
+            ],
+            Some(body.trim()),
+        )?;
+        self.pull(branch)?.with_context(|| {
+            format!("opened a pull request for {branch}, but GitHub does not list it")
+        })
+    }
+
+    // Squash-merges the pull request, then reads it back: GitHub may queue or hold the merge.
+    pub fn merge_pull(&self, pull: &Pull, message: &str) -> Result<Pull> {
+        let n = pull.number.to_string();
+        let (subject, body) = message.split_once('\n').unwrap_or((message, ""));
+        gh(
+            &[
+                "pr",
+                "merge",
+                &n,
+                "--repo",
+                &self.repo,
+                "--squash",
+                "--subject",
+                subject.trim(),
+                "--body",
+                body.trim(),
+            ],
+            None,
+        )?;
+        let args = [
+            "pr",
+            "view",
+            &n,
+            "--repo",
+            &self.repo,
+            "--json",
+            PULL_FIELDS,
+        ];
+        parse(&gh(&args, None)?, &args)
     }
 
     fn issue(&self, verb: &str, number: u64, extra: &[&str], input: Option<&str>) -> Result<()> {

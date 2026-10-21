@@ -3,7 +3,6 @@ use crate::bot::{self, Ended, Job, Report};
 use crate::drive::{commit_paths, shell, tail};
 use crate::gh::{NEEDS_YOU, Phase};
 use crate::git::git;
-use crate::merge::land_commit;
 use crate::report::{self as reports, Found, Kind, Outcome, Role, Stage};
 use crate::settings::JSONC;
 use crate::{Ctx, out};
@@ -599,6 +598,38 @@ fn set(file: &CstObject, name: &str, value: CstInputValue) {
             file.append(name, value);
         }
     }
+}
+
+// Commits the worktree's tree as one commit on `base`, whose tip must still be `old`, and moves
+// `base` to it. `retry` is the command to run again when something is in the way.
+fn land_commit(
+    root: &Path,
+    worktree: &Path,
+    base: &str,
+    old: &str,
+    message: &str,
+    retry: &str,
+) -> Result<String> {
+    if git(worktree, &["merge-base", "--is-ancestor", old, "HEAD"]).is_err() {
+        bail!("the branch no longer starts from {base}; run `{retry}` again");
+    }
+    let tree = git(worktree, &["rev-parse", "HEAD^{tree}"])?;
+    let squashed = git(worktree, &["commit-tree", &tree, "-p", old, "-m", message])?;
+    let checked_out = git(root, &["symbolic-ref", "--short", "-q", "HEAD"]).ok();
+    if checked_out.as_deref() == Some(base) {
+        git(root, &["merge", "-q", "--ff-only", &squashed]).with_context(|| {
+            format!(
+                "your checkout of {base} has edits in the way, or {base} moved; commit or stash them, then run `{retry}`"
+            )
+        })?;
+    } else {
+        git(
+            root,
+            &["update-ref", &format!("refs/heads/{base}"), &squashed, old],
+        )
+        .with_context(|| format!("{base} moved during the merge; run `{retry}` again"))?;
+    }
+    Ok(squashed)
 }
 
 fn land(ctx: &Ctx, worktree: &Worktree) -> Result<Setup> {

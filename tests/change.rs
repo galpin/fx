@@ -213,39 +213,7 @@ fn yolo_builds_without_triage_or_a_proposal() {
     assert_eq!(types(&sandbox), ["started", "checked", "messaged"]);
 }
 
-#[test]
-fn merging_lands_one_commit_and_fast_forwards_the_checkout() {
-    let sandbox = sandbox(json!([
-        ready_bug(),
-        shaper(),
-        builder(),
-        reviewer(json!([])),
-        scribe()
-    ]));
-    let out = sandbox.fx_with(&["shape", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
-    assert!(out.status.success(), "{}", text(&out));
-    assert_eq!(
-        git(&sandbox.repo, &["log", "--format=%s", "-2"]),
-        "fix(delivery): send each reminder once\nchore: start"
-    );
-    let body = git(&sandbox.repo, &["log", "-1", "--format=%b"]);
-    assert!(body.ends_with("Fixes #12"), "{body}");
-    assert!(
-        sandbox.repo.join("src/send.js").exists(),
-        "the checkout was fast-forwarded"
-    );
-    let archived = git(&sandbox.repo, &["ls-files", "openspec"]);
-    assert!(
-        archived.contains("archive/") && archived.contains("send-once"),
-        "{archived}"
-    );
-    assert!(!sandbox.home.join("test__app/worktrees/12").exists());
-    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
-    assert!(text(&sandbox.fx(&["merge", "12"])).contains("no change to merge"));
-}
-
-#[test]
-fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
+fn shaped_change() -> Sandbox {
     let sandbox = sandbox(json!([
         ready_bug(),
         shaper(),
@@ -255,14 +223,159 @@ fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
     ]));
     let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
+    sandbox
+}
+
+fn merge(sandbox: &Sandbox, env: &[(&str, &str)]) -> std::process::Output {
+    let mut env = env.to_vec();
+    env.push(("FACTORY_YES", "1"));
+    sandbox.fx_with(&["merge", "12"], &env)
+}
+
+fn calls(sandbox: &Sandbox, verb: &str) -> usize {
+    std::fs::read_to_string(sandbox.store.with_extension("calls"))
+        .unwrap()
+        .lines()
+        .filter(|l| l.starts_with(verb))
+        .count()
+}
+
+#[test]
+fn merging_opens_and_merges_a_pull_request_and_catches_the_checkout_up() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx_with(&["shape", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    let origin = sandbox.origin();
+    assert_eq!(
+        git(&origin, &["log", "--format=%s", "-2", "main"]),
+        "fix(delivery): send each reminder once\nchore: start"
+    );
+    let body = git(&origin, &["log", "-1", "--format=%b", "main"]);
+    assert!(body.ends_with("Fixes #12"), "{body}");
+    assert_eq!(calls(&sandbox, "pr create"), 1);
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+    assert!(
+        sandbox.repo.join("src/send.js").exists(),
+        "the checkout was fast-forwarded"
+    );
+    assert_eq!(
+        git(&sandbox.repo, &["rev-parse", "main"]),
+        git(&origin, &["rev-parse", "main"])
+    );
+    let archived = git(&sandbox.repo, &["ls-files", "openspec"]);
+    assert!(
+        archived.contains("archive/") && archived.contains("send-once"),
+        "{archived}"
+    );
+    assert!(!sandbox.home.join("test__app/worktrees/12").exists());
+    assert!(
+        git(&origin, &["branch", "--format=%(refname:short)"]) == "main",
+        "the pushed branch is deleted"
+    );
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
+    assert!(text(&sandbox.fx(&["merge", "12"])).contains("no change to merge"));
+}
+
+#[test]
+fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
+    let sandbox = shaped_change();
     git(&sandbox.repo, &["checkout", "-q", "-b", "elsewhere"]);
-    let out = sandbox.fx_with(&["merge", "12"], &[("FACTORY_YES", "1")]);
+    let out = merge(&sandbox, &[]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(!sandbox.repo.join("src/send.js").exists());
     assert_eq!(
         git(&sandbox.repo, &["log", "-1", "--format=%s", "main"]),
         "fix(delivery): send each reminder once"
     );
+}
+
+#[test]
+fn a_refused_merge_leaves_the_change_ready_and_a_rerun_merges_it() {
+    let sandbox = shaped_change();
+    let out = merge(&sandbox, &[("FAKE_GH_REFUSE_MERGE", "1")]);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(
+        said.contains("pull/1") && said.contains("run `fx merge 12`"),
+        "{said}"
+    );
+    assert!(!types(&sandbox).contains(&"merged".to_string()));
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        calls(&sandbox, "pr create"),
+        1,
+        "the open pull request is reused"
+    );
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
+}
+
+#[test]
+fn a_pull_request_that_stays_open_is_not_recorded_as_merged() {
+    let sandbox = shaped_change();
+    let out = merge(&sandbox, &[("FAKE_GH_LEAVE_OPEN", "1")]);
+    let said = text(&out);
+    assert!(out.status.success(), "{said}");
+    assert!(
+        said.contains("pull/1") && said.contains("not merged"),
+        "{said}"
+    );
+    assert!(!types(&sandbox).contains(&"merged".to_string()));
+    assert!(!sandbox.labels(12).contains(&"fx: merged".into()));
+}
+
+#[test]
+fn a_pull_request_merged_meanwhile_is_recorded_without_opening_another() {
+    let sandbox = shaped_change();
+    merge(&sandbox, &[("FAKE_GH_LEAVE_OPEN", "1")]);
+    let store: Value =
+        serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    let branch = store["pulls"][0]["head"].as_str().unwrap().to_string();
+    let tree = git(&sandbox.repo, &["rev-parse", &format!("{branch}^{{tree}}")]);
+    let tip = git(&sandbox.origin(), &["rev-parse", "main"]);
+    let commit = git(
+        &sandbox.origin(),
+        &["commit-tree", &tree, "-p", &tip, "-m", "merged on GitHub"],
+    );
+    git(
+        &sandbox.origin(),
+        &["update-ref", "refs/heads/main", &commit],
+    );
+    let mut store = store;
+    store["pulls"][0]["state"] = json!("MERGED");
+    store["pulls"][0]["mergeCommit"] = json!({ "oid": commit });
+    std::fs::write(&sandbox.store, store.to_string()).unwrap();
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr create"), 1);
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+    let merged: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "merged")
+        .collect();
+    assert_eq!(merged[0]["commit"], commit);
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
+}
+
+#[test]
+fn a_gh_that_is_signed_out_says_how_to_sign_in_and_to_run_again() {
+    let sandbox = shaped_change();
+    let out = merge(&sandbox, &[("FAKE_GH_PR_FAILS", "1")]);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(
+        said.contains("gh auth login") && said.contains("fx merge 12"),
+        "{said}"
+    );
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
 }
 
 #[test]
@@ -293,10 +406,11 @@ fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
     std::fs::write(sandbox.repo.join("NOTES.md"), "mine\n").unwrap();
     git(&sandbox.repo, &["add", "NOTES.md"]);
     git(&sandbox.repo, &["commit", "-q", "-m", "docs: my notes"]);
-    let out = sandbox.fx_with(&["merge", "12"], &[("FACTORY_YES", "1")]);
+    git(&sandbox.repo, &["push", "-q", "origin", "main"]);
+    let out = merge(&sandbox, &[]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
-        git(&sandbox.repo, &["log", "--format=%s", "-3"]),
+        git(&sandbox.origin(), &["log", "--format=%s", "-3", "main"]),
         "fix(delivery): send each reminder once\ndocs: my notes\nchore: start"
     );
     assert!(sandbox.repo.join("NOTES.md").exists() && sandbox.repo.join("src/send.js").exists());
