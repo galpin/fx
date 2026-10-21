@@ -84,11 +84,10 @@ impl Sandbox {
         git(&repo, &["init", "-q", "-b", "main"]);
         git(&repo, &["config", "user.email", "test@example.com"]);
         git(&repo, &["config", "user.name", "Test"]);
-        let (url, bare) = ("https://github.com/test/app.git", dir.join("origin.git"));
-        git(&dir, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
-        git(&repo, &["remote", "add", "origin", url]);
-        let rewrite = format!("url.{}.insteadOf", bare.display());
-        git(&repo, &["config", &rewrite, url]);
+        let bare = dir.join("test/app.git");
+        fs::create_dir_all(&bare).unwrap();
+        git(&bare, &["init", "-q", "--bare", "-b", "main"]);
+        git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
         fs::write(repo.join("README.md"), "# app\n").unwrap();
         git(&repo, &["add", "-A"]);
         git(&repo, &["commit", "-q", "-m", "chore: start"]);
@@ -153,7 +152,7 @@ impl Sandbox {
             .env("PATH", path)
             .env("FACTORY_HOME", &self.home)
             .env("FAKE_GH_STORE", &self.store)
-            .env("FAKE_GH_ORIGIN", self.dir.join("origin.git"))
+            .env("FAKE_GH_ORIGIN", self.dir.join("test/app.git"))
             .env_remove("FACTORY_YES")
             .envs(env.iter().copied());
         command
@@ -182,7 +181,7 @@ impl Sandbox {
     }
 
     pub fn origin(&self) -> PathBuf {
-        self.dir.join("origin.git")
+        self.dir.join("test/app.git")
     }
 
     pub fn events(&self) -> Vec<Value> {

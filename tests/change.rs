@@ -345,6 +345,24 @@ fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
 }
 
 #[test]
+fn merging_acts_on_the_open_pull_request_when_an_older_one_was_closed() {
+    let sandbox = shaped_change();
+    let mut store: Value =
+        serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    let mut open = store["pulls"][0].clone();
+    store["pulls"][0]["state"] = json!("CLOSED");
+    open["number"] = json!(2);
+    open["url"] = json!("https://github.com/test/app/pull/2");
+    store["pulls"].as_array_mut().unwrap().push(open);
+    std::fs::write(&sandbox.store, store.to_string()).unwrap();
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    let pulls = pulls(&sandbox);
+    assert_eq!(pulls[0]["state"], "CLOSED");
+    assert_eq!(pulls[1]["state"], "MERGED");
+}
+
+#[test]
 fn a_refused_merge_leaves_the_change_ready_and_a_rerun_merges_it() {
     let sandbox = shaped_change();
     let out = merge(&sandbox, &[("FAKE_GH_REFUSE_MERGE", "1")]);

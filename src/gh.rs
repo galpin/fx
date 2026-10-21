@@ -256,8 +256,10 @@ impl Gh {
             "--json",
             PULL_FIELDS,
         ];
-        let mut pulls: Vec<Pull> = parse(&gh(&args, None)?, &args)?;
-        Ok(pulls.pop())
+        let pulls: Vec<Pull> = parse(&gh(&args, None)?, &args)?;
+        let by_state = |state: &str| pulls.iter().position(|p| p.state == state);
+        let chosen = by_state("OPEN").or_else(|| by_state("MERGED")).or(Some(0));
+        Ok(chosen.and_then(|i| pulls.into_iter().nth(i)))
     }
 
     pub fn open_pull(&self, branch: &str, base: &str, message: &str, draft: bool) -> Result<Pull> {

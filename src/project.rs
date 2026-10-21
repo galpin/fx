@@ -16,7 +16,7 @@ impl Project {
     pub fn find() -> Result<Self> {
         let root = git(Path::new("."), &["rev-parse", "--show-toplevel"])
             .context("fx must run inside a git repository")?;
-        let origin = git(Path::new(&root), &["config", "--get", "remote.origin.url"])
+        let origin = git(Path::new(&root), &["remote", "get-url", "origin"])
             .context("this repository has no `origin`; fx needs one on GitHub. Run `git remote add origin <url>`")?;
         Ok(Project {
             root: PathBuf::from(root),

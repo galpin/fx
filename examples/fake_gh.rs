@@ -253,6 +253,7 @@ fn main() {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|p| p["head"] == head)
+                .rev()
                 .map(|p| pull(&p))
                 .collect();
             println!("{}", json!(pulls));
