@@ -175,6 +175,10 @@ impl Gh {
         self.issue("edit", number, &["--add-assignee", "@me"], None)
     }
 
+    pub fn browse(&self, number: u64) -> Result<()> {
+        self.issue("view", number, &["--web"], None)
+    }
+
     // Moves the issue to `phase` (or to none), sets `fx: needs you`, adds `add` and takes off
     // `remove`, in one call. It reads the issue's labels afresh, since they change as a change runs.
     pub fn label(

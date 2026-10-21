@@ -58,6 +58,8 @@ enum Command {
     Merge { issue: u64 },
     /// Throw the issue's change away
     Drop { issue: u64 },
+    /// Open the issue on GitHub in your browser
+    Open { issue: u64 },
     /// Show each setting and the file it comes from
     Settings,
 }
@@ -118,6 +120,7 @@ fn run(command: Command) -> Result<()> {
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
+        Command::Open { issue } => ctx.gh.browse(issue),
         Command::Settings => {
             settings::show(&ctx.settings);
             Ok(())

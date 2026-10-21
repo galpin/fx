@@ -144,6 +144,7 @@ fx shape 12      # design and estimate, then build, review and merge
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
+| [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
 
 ### What every command shares
@@ -301,6 +302,14 @@ Throws #12's change away: its worktree, its branch and its partial work.
 - Removes factory's stage labels and `fx: queued`, and leaves the issue open, with its triage.
 - The costs stay in the log and the ledger.
 - A merged change can't be dropped.
+
+### fx open
+
+```
+fx open 12
+```
+
+Opens #12 on GitHub in your default browser. It runs `gh issue view 12 --web`, so it needs no change; `gh` prints the URL when it can't open a browser.
 
 ### fx settings
 
