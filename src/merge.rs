@@ -20,7 +20,7 @@ impl Steps<'_> {
             .expect("a change ready to merge has its message");
         loop {
             out::step(message.lines().next().unwrap_or_default());
-            match out::choose("Merge?", &["yes", "edit message", "later"]) {
+            match out::choose("Merge?", &["yes", "edit message", "revise", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match edit(&message)? {
                     Some(edited) => match conventional(&edited) {
@@ -37,6 +37,7 @@ impl Steps<'_> {
                     },
                     None => out::detail("the message is unchanged"),
                 },
+                Some('r') => return self.revise(),
                 _ => return self.later("is ready to merge; `fx merge` lands it"),
             }
         }

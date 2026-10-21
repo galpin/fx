@@ -301,3 +301,28 @@ fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
     );
     assert!(sandbox.repo.join("NOTES.md").exists() && sandbox.repo.join("src/send.js").exists());
 }
+
+#[test]
+fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = sandbox.fx_typing(&["merge", "12"], "r\nrename it\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        types(&sandbox),
+        [
+            "triaged", "started", "shaped", "approved", "checked", "messaged", "revised",
+            "checked", "messaged"
+        ]
+    );
+}

@@ -137,6 +137,8 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                 change.notes.push(notes.clone());
                 checkpointed = false;
                 verified = false;
+                reviewed = false;
+                change.message = None;
                 change.next = Next::Step {
                     goal: format!("Make the changes the person asked for: {notes}"),
                     tier: change.tier,

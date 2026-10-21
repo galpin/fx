@@ -249,7 +249,7 @@ The rest of the process, in order:
 5. **Review.** Reviewers that didn't write the change read it. A builder fixes their findings, or the lead waives them with a reason.
 6. **Checks and verify again**, after the fixes.
 7. **Message.** The scribe writes the Conventional Commit message.
-8. **Asks** `Merge? [y]es / [l]ater`, with the issue labelled `fx: ready to merge` and `fx: needs you`. Yes carries on as `fx merge 12`.
+8. **Asks** `Merge? [y]es / [e]dit message / [r]evise / [l]ater`, with the issue labelled `fx: ready to merge` and `fx: needs you`. Yes carries on as `fx merge 12`.
 
 Along the way:
 - **Questions.** When the lead needs you, it asks with numbered options and its recommendation marked, or you answer in your own words.
@@ -266,7 +266,7 @@ fx merge 12
 
 Lands #12's change, once it's ready.
 
-1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit, and is kept.
+1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [r]evise / [l]ater`. An edited message must still be a Conventional Commit, and is kept. **Revise** asks for your notes and makes them as a builder step, then runs verify, review and the message again before it asks you once more. A revision here is never merged under the old message.
 2. **Rebases** the change onto the base branch's current tip. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
 3. **Runs the checks again** on the rebased change.
 4. **Commits.** The change and its archived proposal become one commit on top of that same tip, ending `Fixes #12`. When your checkout is on that branch, factory fast-forwards it. It refuses if that would overwrite your own edits, or if the branch moved meanwhile, so nothing on it is ever undone. It never pushes.

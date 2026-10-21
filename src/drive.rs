@@ -564,7 +564,7 @@ impl Steps<'_> {
         }
     }
 
-    fn revise(&self) -> Result<bool> {
+    pub(crate) fn revise(&self) -> Result<bool> {
         let Some(notes) = out::ask("What should change?").filter(|n| !n.is_empty()) else {
             return self.later("it waits for you");
         };
