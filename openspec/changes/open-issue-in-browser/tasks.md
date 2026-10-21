@@ -1,7 +1,7 @@
 ## 1. Open the issue
 
-- [ ] 1.1 In `src/gh.rs`, add `Gh::browse(&self, number: u64) -> Result<()>` calling `self.issue("view", number, &["--web"], None)`, next to `assign_me`. Verify: `cargo build` passes.
-- [ ] 1.2 In `src/main.rs`, add `/// Open the issue on GitHub in your browser` `Open { issue: u64 }` to `Command`, and a match arm in `run` that calls `ctx.gh.browse(issue)`. Verify: `cargo run -- --help` lists `open` with that description.
+- [x] 1.1 In `src/gh.rs`, add `Gh::browse(&self, number: u64) -> Result<()>` calling `self.issue("view", number, &["--web"], None)`, next to `assign_me`. Verify: `cargo build` passes.
+- [x] 1.2 In `src/main.rs`, add `/// Open the issue on GitHub in your browser` `Open { issue: u64 }` to `Command`, and a match arm in `run` that calls `ctx.gh.browse(issue)`. Verify: `cargo run -- --help` lists `open` with that description.
 
 ## 2. Document it
 
