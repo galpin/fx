@@ -114,7 +114,7 @@ fn list(value: &mut Value, key: &str) -> Vec<String> {
 fn pull(pull: &Value) -> Value {
     json!({
         "number": pull["number"], "state": pull["state"], "url": pull["url"],
-        "mergeCommit": pull["mergeCommit"]
+        "isDraft": pull["isDraft"], "mergeCommit": pull["mergeCommit"]
     })
 }
 
@@ -263,6 +263,7 @@ fn main() {
                 .zip(base)
                 .unwrap_or_else(|| fail("no --head or --base"));
             let (title, body) = (flag(&args, "--title").unwrap_or_default(), stdin());
+            let draft = args.iter().any(|a| a == "--draft");
             let mut url = String::new();
             update(store, |store| {
                 let mut pulls = store["pulls"].as_array().cloned().unwrap_or_default();
@@ -270,7 +271,7 @@ fn main() {
                 url = format!("https://github.com/test/app/pull/{n}");
                 pulls.push(json!({
                     "number": n, "state": "OPEN", "url": url, "head": head, "base": base,
-                    "title": title, "body": body
+                    "isDraft": draft, "title": title, "body": body
                 }));
                 store["pulls"] = json!(pulls);
             });
@@ -283,6 +284,17 @@ fn main() {
                 .and_then(|p| p.iter().find(|p| p["number"] == n).cloned())
                 .unwrap_or_else(|| fail(&format!("no pull request {n}")));
             println!("{}", pull(&found));
+        }
+        (Some("pr"), Some("ready")) => {
+            let n = number(2);
+            update(store, |store| {
+                let pulls = store["pulls"].as_array_mut().unwrap();
+                let found = pulls
+                    .iter_mut()
+                    .find(|p| p["number"] == n)
+                    .unwrap_or_else(|| fail(&format!("no pull request {n}")));
+                found["isDraft"] = json!(false);
+            });
         }
         (Some("pr"), Some("merge")) => {
             let n = number(2);
@@ -302,6 +314,9 @@ fn main() {
                     .iter_mut()
                     .find(|p| p["number"] == n)
                     .unwrap_or_else(|| fail(&format!("no pull request {n}")));
+                if found["isDraft"] == true {
+                    fail("Pull request is still a draft");
+                }
                 let commit = squash(found, subject, body);
                 found["state"] = json!("MERGED");
                 found["mergeCommit"] = json!({ "oid": commit });

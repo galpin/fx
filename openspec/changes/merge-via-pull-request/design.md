@@ -10,6 +10,8 @@
 
 **Order inside `land`:** fetch, rebase (builder resolves conflicts, as today), checks, archive commit, push, open the pull request, merge it. Review, checks and conflict resolution are untouched and still run before anything leaves the machine.
 
+**A draft pull request from shaping on.** After each step of a shaped change, `publish` pushes the branch with `--force-with-lease` and, the first time, opens a draft pull request (`gh pr create --draft`) titled with the issue and described by the shaper's summary. Its address is logged as `Event::PullOpened`, which `fold` carries as `Change::pull`, so the proposal, checkpoint and `Merge?` prompts can print it. On yes, `land` marks it ready (`gh pr ready`) and merges as before; with no pull request (a `--yolo` change, or GitHub was out of reach) it opens one then. Publishing never fails a step: errors are printed and the next step tries again. Not closed on drop: a dropped change leaves its draft open on GitHub, and a new change for the same issue reuses it.
+
 **Push** is `git push --force-with-lease origin <branch>`; the branch is factory's own `fx/<n>-...`, and a rerun after a rebase must replace the earlier push.
 
 **Rerun is idempotent, keyed on the branch.** `gh pr list --head <branch> --state all --json number,state,url,mergeCommit` decides the step: no pull request, open one; an open one, reuse it (fixing the push first if the branch moved); a merged one, skip to recording it. This replaces today's "base already holds my tree" resume check. If the pull request is closed unmerged, stop and say so rather than opening a second.

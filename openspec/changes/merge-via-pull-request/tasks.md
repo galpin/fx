@@ -23,3 +23,11 @@
 
 - [x] 5.1 `README.md` (steps at lines 35, 272-273, 302) and `docs/concepts.md` (lines 88, 331, 341, 356, rule 2 at 545): describe the pull-request flow and that only a change's branch is pushed
 - [x] 5.2 `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`
+
+## 6. Draft pull request from shaping on
+
+- [x] 6.1 `examples/fake_gh.rs`: `pr create --draft`, `pr ready`, and a merge that refuses a draft
+- [x] 6.2 `src/gh.rs`, `src/log.rs`, `src/change.rs`: `isDraft`, `ready_pull`, `Event::PullOpened`, `Change::pull`
+- [x] 6.3 `src/merge.rs`, `src/drive.rs`: push after each step and open the draft once shaped; print its address after shaping and at approval, the checkpoint and `Merge?`; mark ready on yes
+- [x] 6.4 `tests/change.rs`: draft opened and logged, branch current after each step, ready then merged, a draft that cannot be opened does not stop the change
+- [x] 6.5 `README.md`, `docs/concepts.md`, merge spec and design describe the draft

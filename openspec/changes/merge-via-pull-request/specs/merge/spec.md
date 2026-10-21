@@ -26,7 +26,7 @@
 
 ### Requirement: Lands through a pull request
 
-On yes, factory SHALL archive the change's proposal, push the change's branch to `origin`, open a pull request against the base branch with the scribe's message as title and body ending `Fixes #<n>`, and squash-merge it on GitHub with `gh`, so the base gets one commit for the change. It SHALL push nothing else and SHALL NOT move the local base branch to land the change.
+On yes, factory SHALL archive the change's proposal, push the change's branch to `origin`, use the change's pull request (opening one if there is none), and squash-merge it on GitHub with `gh`, with the scribe's message as the commit and its body ending `Fixes #<n>`, so the base gets one commit for the change. It SHALL push nothing else and SHALL NOT move the local base branch to land the change.
 
 #### Scenario: Merged
 - **WHEN** the person answers `y`
@@ -35,6 +35,22 @@ On yes, factory SHALL archive the change's proposal, push the change's branch to
 #### Scenario: Run again after a stop
 - **WHEN** a pull request for the change's branch is already open, or already merged
 - **THEN** `fx merge` uses it instead of opening another, and records the merge if it has happened
+
+### Requirement: A draft pull request follows the change
+
+Once a change is shaped, factory SHALL push the change's branch and open a draft pull request against the base branch, and SHALL record its address in the event log. It SHALL push the branch again after each step, so the draft stays current, and print the pull request's address after shaping and when it shows the proposal, the checkpoint and `Merge?`. On yes, factory SHALL mark the pull request ready before merging it. When GitHub cannot be reached, factory SHALL say so and carry on; the next step or the merge tries again.
+
+#### Scenario: Shaped
+- **WHEN** a change is shaped
+- **THEN** its branch is on `origin`, a draft pull request is open, and fx prints its address
+
+#### Scenario: Ready on yes
+- **WHEN** the person answers `y` at `Merge?`
+- **THEN** the draft is marked ready and squash-merged
+
+#### Scenario: GitHub out of reach while shaping
+- **WHEN** the draft cannot be opened
+- **THEN** the change carries on, and the merge opens the pull request
 
 ### Requirement: Merged only once the pull request has merged
 

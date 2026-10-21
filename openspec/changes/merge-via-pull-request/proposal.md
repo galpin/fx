@@ -5,6 +5,7 @@
 ## What Changes
 
 - On yes, `fx merge` pushes the change's branch, opens a pull request against the base branch with `gh`, and squash-merges it there, so history stays one commit per change ending `Fixes #<n>`.
+- Once a change is shaped, factory pushes its branch and opens a draft pull request, pushes again after each step, and prints the address whenever it shows the change; the address is in the event log. On yes the draft is marked ready and merged.
 - The change is recorded as merged, with the commit GitHub made, only after the pull request has merged. The issue then gets `fx: merged`.
 - The base is now the base on `origin`: the rebase, and the check that nothing was undone, run against the fetched remote tip. Local commits on the base that were never pushed are not part of the change.
 - The local base branch no longer moves as the way a change lands. After the merge it is brought up to date with `origin` on a best-effort basis.
@@ -28,4 +29,4 @@ None.
 - `src/gh.rs`: find, open and merge a pull request.
 - `examples/fake_gh.rs`, `tests/sandbox/mod.rs`, `tests/change.rs`: a fake `gh pr` that merges into a local bare repository standing in for `origin`.
 - `README.md`, `docs/concepts.md`: the merge steps, the `merged` label's meaning, the "never pushes" rule.
-- The event log keeps `Merged { commit }`; no format change.
+- The event log gains `PullOpened { url }`; `Merged { commit }` is unchanged.

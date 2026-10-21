@@ -41,6 +41,7 @@ pub struct Change {
     // Your notes and answers, for every later step.
     pub notes: Vec<String>,
     pub message: Option<String>,
+    pub pull: Option<String>,
 }
 
 impl Change {
@@ -85,6 +86,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
         resolved: HashSet::new(),
         notes: Vec::new(),
         message: None,
+        pull: None,
     };
     let mut approved = *yolo;
     let (mut verified, mut checkpointed, mut reviewed) = (false, false, false);
@@ -281,6 +283,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                     reason: reason.clone(),
                 }
             }
+            Event::PullOpened { url } => change.pull = Some(url.clone()),
             Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
             Event::Started { .. } | Event::Triaged { .. } => {}
         }

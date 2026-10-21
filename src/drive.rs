@@ -5,7 +5,7 @@ use crate::git::git;
 use crate::log::{self, Event};
 use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
 use crate::settings::{Checkpoints, Tier};
-use crate::{Ctx, out, triage};
+use crate::{Ctx, merge, out, triage};
 use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::process::Command;
@@ -198,7 +198,7 @@ pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
     Ok(())
 }
 
-fn current(ctx: &Ctx, events: &[Event]) -> Option<Change> {
+pub(crate) fn current(ctx: &Ctx, events: &[Event]) -> Option<Change> {
     let settings = &ctx.settings.settings;
     change::fold(
         log::current(events),
@@ -304,7 +304,8 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             change: &change,
             events: log::current(&events),
         };
-        let carry_on = match change.next.clone() {
+        let next = change.next.clone();
+        let carry_on = match next.clone() {
             Next::Shape { notes } => at.shape(&notes, skip_approval)?,
             Next::Approve => at.approve()?,
             Next::Build => at.build(None, change.tier)?,
@@ -327,6 +328,9 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             }
             Next::Gone => false,
         };
+        if !matches!(next, Next::Merge | Next::Failed { .. } | Next::Gone) {
+            merge::publish(ctx, number, &issue.title)?;
+        }
         if !carry_on {
             return Ok(());
         }
@@ -540,6 +544,7 @@ impl Steps<'_> {
                     .display()
             ));
         }
+        self.show_pull();
         self.show_estimate()?;
         for (other, files) in overlaps(self.ctx, self.number, &change.files)? {
             out::waiting(&format!("#{other} is also changing {}", files.join(", ")));
@@ -690,6 +695,7 @@ impl Steps<'_> {
         self.label(Phase::Building, true)?;
         out::heading(&format!("#{} is built and its checks pass", self.number));
         out::detail(&format!("look at it in {}", self.worktree().display()));
+        self.show_pull();
         match out::choose("Go on?", &["yes", "revise", "later"]) {
             Some('y') => {
                 let notes =

@@ -95,7 +95,28 @@ fn shapes_then_waits_for_approval_without_a_terminal() {
         git(&worktree, &["log", "-1", "--format=%s"]),
         "docs(openspec): propose send-once"
     );
-    assert_eq!(types(&sandbox), ["triaged", "started", "shaped"]);
+    assert_eq!(
+        types(&sandbox),
+        ["triaged", "started", "shaped", "pull_opened"]
+    );
+    let pulls = pulls(&sandbox);
+    assert_eq!(pulls[0]["isDraft"], true);
+    assert_eq!(pulls[0]["base"], "main");
+    let url = "https://github.com/test/app/pull/1";
+    let opened: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "pull_opened")
+        .collect();
+    assert_eq!(opened[0]["url"], url);
+    assert_eq!(text(&out).matches(url).count(), 2, "{}", text(&out));
+    assert_eq!(
+        git(
+            &sandbox.origin(),
+            &["rev-parse", "fx/12-reminders-send-twice"]
+        ),
+        git(&worktree, &["rev-parse", "HEAD"])
+    );
 }
 
 #[test]
@@ -112,7 +133,13 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
     assert_eq!(
         types(&sandbox),
         [
-            "triaged", "started", "shaped", "approved", "checked", "messaged"
+            "triaged",
+            "started",
+            "shaped",
+            "approved",
+            "pull_opened",
+            "checked",
+            "messaged"
         ]
     );
     let labels = sandbox.labels(12);
@@ -143,7 +170,14 @@ fn a_finding_is_fixed_and_checked_again() {
     assert_eq!(
         types(&sandbox),
         [
-            "triaged", "started", "shaped", "approved", "checked", "checked", "messaged"
+            "triaged",
+            "started",
+            "shaped",
+            "approved",
+            "pull_opened",
+            "checked",
+            "checked",
+            "messaged"
         ]
     );
 }
@@ -173,7 +207,14 @@ fn a_failing_check_gets_a_fix_before_review() {
     assert_eq!(
         types(&sandbox),
         [
-            "triaged", "started", "shaped", "approved", "checked", "checked", "messaged"
+            "triaged",
+            "started",
+            "shaped",
+            "approved",
+            "pull_opened",
+            "checked",
+            "checked",
+            "messaged"
         ]
     );
     let checked: Vec<Value> = sandbox
@@ -232,6 +273,12 @@ fn merge(sandbox: &Sandbox, env: &[(&str, &str)]) -> std::process::Output {
     sandbox.fx_with(&["merge", "12"], &env)
 }
 
+fn pulls(sandbox: &Sandbox) -> Vec<Value> {
+    let store: Value =
+        serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    store["pulls"].as_array().cloned().unwrap_or_default()
+}
+
 fn calls(sandbox: &Sandbox, verb: &str) -> usize {
     std::fs::read_to_string(sandbox.store.with_extension("calls"))
         .unwrap()
@@ -259,7 +306,9 @@ fn merging_opens_and_merges_a_pull_request_and_catches_the_checkout_up() {
     let body = git(&origin, &["log", "-1", "--format=%b", "main"]);
     assert!(body.ends_with("Fixes #12"), "{body}");
     assert_eq!(calls(&sandbox, "pr create"), 1);
+    assert_eq!(calls(&sandbox, "pr ready"), 1);
     assert_eq!(calls(&sandbox, "pr merge"), 1);
+    assert_eq!(pulls(&sandbox)[0]["isDraft"], false);
     assert!(
         sandbox.repo.join("src/send.js").exists(),
         "the checkout was fast-forwarded"
@@ -414,4 +463,45 @@ fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
         "fix(delivery): send each reminder once\ndocs: my notes\nchore: start"
     );
     assert!(sandbox.repo.join("NOTES.md").exists() && sandbox.repo.join("src/send.js").exists());
+}
+
+#[test]
+fn the_draft_follows_each_step_and_the_merge_prompt_links_to_it() {
+    let sandbox = shaped_change();
+    let branch = "fx/12-reminders-send-twice";
+    let worktree = sandbox.home.join("test__app/worktrees/12");
+    assert_eq!(
+        git(&sandbox.origin(), &["rev-parse", branch]),
+        git(&worktree, &["rev-parse", "HEAD"])
+    );
+    assert_eq!(pulls(&sandbox)[0]["isDraft"], true);
+    let out = merge(&sandbox, &[]);
+    assert!(
+        text(&out).contains("pull request: https://github.com/test/app/pull/1"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_the_pull_request() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx_with(
+        &["shape", "12", "--skip-approval"],
+        &[("FAKE_GH_PR_FAILS", "1")],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("not up to date"), "{}", text(&out));
+    assert!(!types(&sandbox).contains(&"pull_opened".to_string()));
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr ready"), 0);
+    assert!(types(&sandbox).contains(&"pull_opened".to_string()));
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
 }

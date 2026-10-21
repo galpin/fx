@@ -1,4 +1,6 @@
-use crate::drive::{Steps, commit, conventional, remove_worktree, shell, spent, tail};
+use crate::Ctx;
+use crate::change::Next;
+use crate::drive::{Steps, commit, conventional, current, remove_worktree, shell, spent, tail};
 use crate::gh::Phase;
 use crate::git::git;
 use crate::log::Event;
@@ -20,6 +22,7 @@ impl Steps<'_> {
             .expect("a change ready to merge has its message");
         loop {
             out::step(message.lines().next().unwrap_or_default());
+            self.show_pull();
             match out::choose("Merge?", &["yes", "edit message", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match edit(&message)? {
@@ -51,7 +54,7 @@ impl Steps<'_> {
         let gh_hint = format!(
             "check that `gh` is signed in (`gh auth login`) and can reach the repository, then run `fx merge {n}`"
         );
-        let mut pull = self.ctx.gh.pull(branch).with_context(|| gh_hint.clone())?;
+        let pull = self.ctx.gh.pull(branch).with_context(|| gh_hint.clone())?;
         if let Some(commit) = pull.as_ref().and_then(|p| p.merged()) {
             return self.finish(commit);
         }
@@ -118,15 +121,29 @@ impl Steps<'_> {
         .with_context(|| {
             format!("pushing {branch} to origin failed; check that you can push to it, then run `fx merge {n}`")
         })?;
-        if pull.is_none() {
-            pull = Some(
-                self.ctx
+        let pull = match pull {
+            Some(pull) => pull,
+            None => {
+                let opened = self
+                    .ctx
                     .gh
-                    .open_pull(branch, base, &message)
-                    .with_context(|| gh_hint.clone())?,
-            );
+                    .open_pull(branch, base, &message, false)
+                    .with_context(|| gh_hint.clone())?;
+                self.ctx.log.append(
+                    n,
+                    Event::PullOpened {
+                        url: opened.url.clone(),
+                    },
+                )?;
+                opened
+            }
+        };
+        if pull.is_draft {
+            self.ctx
+                .gh
+                .ready_pull(&pull)
+                .with_context(|| gh_hint.clone())?;
         }
-        let pull = pull.expect("a pull request was found or opened");
         let merged = self.ctx.gh.merge_pull(&pull, &message).with_context(|| {
             format!(
                 "GitHub would not merge {}; satisfy what it asks (reviews, checks), or merge it there, then run `fx merge {n}`",
@@ -174,6 +191,57 @@ impl Steps<'_> {
             ));
         }
         Ok(false)
+    }
+}
+
+// Pushes the change's branch so the pull request on GitHub shows the work so far, and opens it as a
+// draft the first time, once the change is shaped. GitHub being out of reach never stops a change.
+pub(crate) fn publish(ctx: &Ctx, number: u64, title: &str) -> Result<()> {
+    let events = ctx.log.events(number)?;
+    let Some(change) =
+        current(ctx, &events).filter(|c| c.proposal.is_some() && !matches!(c.next, Next::Gone))
+    else {
+        return Ok(());
+    };
+    let (branch, base) = (&change.branch, &change.base);
+    let pushed = git(
+        &ctx.project.worktree(number),
+        &["push", "-q", "--force-with-lease", "origin", branch],
+    );
+    let opened = pushed.and_then(|_| {
+        if change.pull.is_some() {
+            return Ok(None);
+        }
+        let message = format!("#{number} {title}\n\n{}\n\nFixes #{number}", change.summary);
+        let found = ctx.gh.pull(branch)?.filter(|p| p.state == "OPEN");
+        match found {
+            Some(pull) => Ok(Some(pull)),
+            None => ctx.gh.open_pull(branch, base, &message, true).map(Some),
+        }
+    });
+    match opened {
+        Ok(Some(pull)) => {
+            ctx.log.append(
+                number,
+                Event::PullOpened {
+                    url: pull.url.clone(),
+                },
+            )?;
+            out::detail(&format!("draft pull request: {}", pull.url));
+        }
+        Ok(None) => {}
+        Err(e) => out::failed(&format!(
+            "the pull request on GitHub is not up to date; check `origin` and `gh auth login`, and the next step tries again: {e:#}"
+        )),
+    }
+    Ok(())
+}
+
+impl Steps<'_> {
+    pub(crate) fn show_pull(&self) {
+        if let Some(url) = &self.change.pull {
+            out::detail(&format!("pull request: {url}"));
+        }
     }
 }
 

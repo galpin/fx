@@ -338,7 +338,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 - **Merge:**
   1. Rebase the change onto its base on `origin`.
   2. Run full verification again.
-  3. Push the change's branch, open a pull request with the scribe's message and factory's trailers, and squash-merge it on GitHub.
+  3. Push the change's branch to its pull request, which factory opened as a draft when the change was shaped, mark it ready, and squash-merge it on GitHub with the scribe's message and factory's trailers.
 - **Drop:** discard the change, its branch and its worktree.
 
 ## Commands
@@ -435,6 +435,7 @@ Everything that happens is an **event**, appended to one log: `~/.factory/events
 - **Ids, not names.** Every event names its project and issue, and every change, attempt, step, call, question and finding has an id. Events refer to each other by these ids, never by name or position.
 - **Labels are written from it.** Labels show a person's decisions on GitHub. When factory reads a label a person changed, it records that as an event, so the log stays complete.
 - **The cost ledger is a view of it.** Every cost is an event too. The ledger repeats them in a flat shape that suits analysis, and can be rebuilt from the log.
+- **The pull request is in it.** The address of a change's draft pull request is an event, so any `fx` process can show it.
 - **Safe to share.** Several `fx` processes append to it at once, so each event is written as one line, under a file lock.
 
 ## Roles and skills
@@ -542,7 +543,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 ## Rules that must hold
 
 1. One issue has at most one live change, and one change has one branch, one worktree and one commit.
-2. factory pushes only a change's own branch, when the person confirms the merge, and never overwrites the person's edits.
+2. factory pushes only a change's own branch, after each step once the change is shaped, and never overwrites the person's edits.
 3. Only a person queues, approves, answers, goes on past a checkpoint, and merges.
 4. Nothing is built before a person approves a proposal that is not stale, unless the change is yolo.
 5. Bots report through structured results. The lead moves the work on, using only the tools the change's state offers it; other bots never chain themselves.

@@ -115,6 +115,7 @@ pub struct Pull {
     pub number: u64,
     pub state: String,
     pub url: String,
+    pub is_draft: bool,
     pub merge_commit: Option<Commit>,
 }
 
@@ -132,7 +133,7 @@ impl Pull {
     }
 }
 
-const PULL_FIELDS: &str = "number,state,url,mergeCommit";
+const PULL_FIELDS: &str = "number,state,url,isDraft,mergeCommit";
 const FIELDS: &str = "number,title,body,comments,labels";
 const MOST: usize = 200;
 
@@ -259,28 +260,35 @@ impl Gh {
         Ok(pulls.pop())
     }
 
-    pub fn open_pull(&self, branch: &str, base: &str, message: &str) -> Result<Pull> {
+    pub fn open_pull(&self, branch: &str, base: &str, message: &str, draft: bool) -> Result<Pull> {
         let (title, body) = message.split_once('\n').unwrap_or((message, ""));
-        gh(
-            &[
-                "pr",
-                "create",
-                "--repo",
-                &self.repo,
-                "--head",
-                branch,
-                "--base",
-                base,
-                "--title",
-                title.trim(),
-                "--body-file",
-                "-",
-            ],
-            Some(body.trim()),
-        )?;
+        let mut args = vec![
+            "pr",
+            "create",
+            "--repo",
+            &self.repo,
+            "--head",
+            branch,
+            "--base",
+            base,
+            "--title",
+            title.trim(),
+            "--body-file",
+            "-",
+        ];
+        if draft {
+            args.push("--draft");
+        }
+        gh(&args, Some(body.trim()))?;
         self.pull(branch)?.with_context(|| {
             format!("opened a pull request for {branch}, but GitHub does not list it")
         })
+    }
+
+    pub fn ready_pull(&self, pull: &Pull) -> Result<()> {
+        let n = pull.number.to_string();
+        gh(&["pr", "ready", &n, "--repo", &self.repo], None)?;
+        Ok(())
     }
 
     // Squash-merges the pull request, then reads it back: GitHub may queue or hold the merge.
