@@ -50,6 +50,8 @@ pub struct Agent {
     pub mode: Option<String>,
     #[serde(default)]
     pub meta: Map<String, Value>,
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -297,6 +299,40 @@ mod tests {
         write("{ \"tiers\": { \"cheap\": [\"codex/mini\"] } }");
         let error = load(&project).err().unwrap();
         assert!(error.to_string().contains("codex/mini"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn agent_env_merges_per_variable_and_refuses_a_number() {
+        let dir = std::env::temp_dir().join(format!("fx-agent-env-{}", std::process::id()));
+        fs::create_dir_all(dir.join(".factory")).unwrap();
+        let project = Project {
+            root: dir.clone(),
+            repo: "o/n".into(),
+            home: dir.clone(),
+        };
+        fs::write(
+            dir.join(".factory/settings.jsonc"),
+            r#"{ "agents": { "opencode": { "command": "opencode acp", "env": { "A": "1", "B": "repo" } } } }"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("settings.jsonc"),
+            r#"{ "agents": { "opencode": { "env": { "B": "user" } } } }"#,
+        )
+        .unwrap();
+        let loaded = load(&project).unwrap();
+        assert_eq!(
+            loaded.settings.agents["opencode"].env,
+            BTreeMap::from([("A".into(), "1".into()), ("B".into(), "user".into())])
+        );
+        fs::write(
+            dir.join("settings.jsonc"),
+            r#"{ "agents": { "opencode": { "env": { "B": 2 } } } }"#,
+        )
+        .unwrap();
+        let error = load(&project).err().unwrap();
+        assert!(format!("{error:#}").contains("settings.jsonc"));
         fs::remove_dir_all(dir).unwrap();
     }
 }

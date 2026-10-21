@@ -59,13 +59,11 @@ pub fn converse(
         File::options().create(true).append(true).open(transcript)?,
     ));
     let stderr_log = log.clone();
-    let process = AcpAgent::from_str(command)
-        .map_err(|e| anyhow!("agent command `{command}`: {e}"))?
-        .with_debug(move |line, direction| {
-            if matches!(direction, LineDirection::Stderr) {
-                let _ = writeln!(stderr_log.lock().unwrap(), "stderr: {line}");
-            }
-        });
+    let process = agent_process(agent)?.with_debug(move |line, direction| {
+        if matches!(direction, LineDirection::Stderr) {
+            let _ = writeln!(stderr_log.lock().unwrap(), "stderr: {line}");
+        }
+    });
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -180,6 +178,16 @@ pub fn converse(
         Err(e) if !prompted.load(Ordering::SeqCst) => Err(Unavailable(format!("{e:#}")).into()),
         reply => reply,
     }
+}
+
+// The agent's command, with its `env` set on top of factory's own environment.
+fn agent_process(agent: &Agent) -> Result<AcpAgent> {
+    let command = &agent.command;
+    let config = AcpAgent::from_str(command)
+        .map_err(|e| anyhow!("agent command `{command}`: {e}"))?
+        .into_config()
+        .envs(&agent.env);
+    Ok(AcpAgent::new(config))
 }
 
 async fn interrupt() {
@@ -355,7 +363,8 @@ fn permit(request: &RequestPermissionRequest, read_only: bool) -> RequestPermiss
 mod tests {
     use super::*;
     use agent_client_protocol::schema::v1::{Content, Diff};
-    use serde_json::json;
+    use serde_json::{Map, json};
+    use std::fs;
 
     #[test]
     fn marks_a_finished_tools_output() {
@@ -372,5 +381,48 @@ mod tests {
             "┊ failed\n┊ boom\n"
         );
         assert!(output(&ToolCallStatus::InProgress, &content, None).is_none());
+    }
+
+    #[test]
+    fn the_env_is_set_on_the_agent_process() {
+        let agent = Agent {
+            command: "NAME=command agent acp".into(),
+            mode: None,
+            meta: Map::new(),
+            env: BTreeMap::from([("NAME".into(), "env".into()), ("OTHER".into(), "1".into())]),
+        };
+        let config = agent_process(&agent).unwrap().into_config();
+        assert_eq!(config.environment()["NAME"], "env");
+        assert_eq!(config.environment()["OTHER"], "1");
+    }
+
+    #[test]
+    fn a_started_agent_sees_its_env() {
+        let dir = std::env::temp_dir().join(format!("fx-acp-env-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let seen = dir.join("env.txt");
+        let agent = Agent {
+            command: format!("sh -c 'env > {}'", seen.display()),
+            mode: None,
+            meta: Map::new(),
+            env: BTreeMap::from([("FX_AGENT_ENV".into(), "box".into())]),
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        // The agent exits without answering, so the request fails once it is gone and its file is written.
+        let _ = runtime.block_on(Client.builder().connect_with(
+            agent_process(&agent).unwrap(),
+            async |cx| {
+                cx.send_request(InitializeRequest::new(ProtocolVersion::V1))
+                    .block_task()
+                    .await
+                    .map(drop)
+            },
+        ));
+        let env = fs::read_to_string(&seen).unwrap();
+        assert!(env.lines().any(|line| line == "FX_AGENT_ENV=box"));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

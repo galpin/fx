@@ -89,6 +89,7 @@ You set which agents factory may start, and which models each **tier** runs on, 
 - **Agents and tiers are yours, not the team's.** They live in your user settings, so each person runs factory on the agents they have. A repository can still ask for a stronger tier for a role.
 - **Without a settings file,** factory runs Claude Code, with `claude/haiku`, `claude/sonnet` and `claude/opus` as the three tiers.
 - **Pin the adapter's version** in `command`, so an adapter update doesn't change how bots behave mid-change.
+- **`env` sets variables on an agent's process,** for settings such as `OLLAMA_HOST` or `CLAUDE_CONFIG_DIR`: `"opencode": { "command": "opencode acp", "env": { "OLLAMA_HOST": "http://box:11434" } }`. Values are literal, with no `$HOME` or `~` expansion. A repository's `.factory/settings.jsonc` is committed, so keep secrets in your user settings.
 
 ## Why
 
