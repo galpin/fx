@@ -71,7 +71,7 @@ The verifier SHALL read `AGENTS.md`, `CLAUDE.md`, the README, `.github/workflows
 
 ### Requirement: The setup lands as one commit
 
-`fx init` SHALL write `.factory/settings.jsonc` with the confirmed checks and whatever was accepted in a worktree on the branch `fx/setup`, and ask `Merge? [y]es / [l]ater`. It SHALL commit only `.factory/settings.jsonc`, `openspec/`, and `.claude/skills/verify` when the skill was accepted, and SHALL land only when something was accepted. Yes SHALL land one commit, `chore: set up factory`, on the current branch the way `fx merge` lands a change, and never push. The setup SHALL NOT be a change in the event log.
+`fx init` SHALL write `.factory/settings.jsonc` with the confirmed checks and whatever was accepted in a worktree on the branch `fx/setup`, and ask `Merge? [y]es / [l]ater`. It SHALL commit only `.factory/settings.jsonc`, `openspec/`, and `.claude/skills/verify` when the skill was accepted, and SHALL land only when something was accepted. Yes SHALL land one commit, `chore: set up factory`, directly on the current branch without a pull request, and never push. The setup SHALL NOT be a change in the event log.
 
 #### Scenario: Merged
 - **WHEN** the person answers `y`

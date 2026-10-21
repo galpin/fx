@@ -77,6 +77,10 @@ pub enum Event {
     Messaged {
         message: String,
     },
+    // The draft pull request opened for the change, where the person follows it on GitHub.
+    PullOpened {
+        url: String,
+    },
     Merged {
         commit: String,
     },

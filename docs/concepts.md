@@ -85,7 +85,7 @@ An issue's **kind** and **stage** live on GitHub as labels, not inside factory. 
 | building | `fx: building` | its change is being built |
 | ready to merge | `fx: ready to merge` | its change is ready |
 | failed | `fx: failed` | its change failed |
-| merged | `fx: merged` | its change merged locally and waits to be pushed |
+| merged | `fx: merged` | its change's pull request has merged on GitHub |
 
 "Not planned" uses GitHub's own `duplicate` or `wontfix`. factory leaves closing the issue to a person.
 
@@ -328,7 +328,7 @@ Fixes #12
 - **Scope:** the capability the proposal's deltas touch, when there is one. A change across several capabilities has no scope.
 - **Subject:** what the change does, in the imperative, under 72 characters.
 - **Body:** why, in a few lines.
-- **Footer:** `Fixes #<issue>`, so the issue closes when the commit is pushed. factory adds this itself, with its other trailers.
+- **Footer:** `Fixes #<issue>`, so the issue closes when the pull request merges. factory adds this itself, with its other trailers.
 
 factory checks the format before the merge and sends a message that breaks it back to the scribe once. A message you give at merge is checked too. The archived proposal goes into the same commit, so a change is still one commit.
 
@@ -336,9 +336,9 @@ factory checks the format before the merge and sends a message that breaks it ba
 
 - **Needs you:** everything whose holder is the person: triage questions, proposals to approve, checkpoints, the lead's questions, and changes ready to merge.
 - **Merge:**
-  1. Rebase the change onto its base.
+  1. Rebase the change onto its base on `origin`.
   2. Run full verification again.
-  3. Squash it into one commit with the scribe's message and factory's trailers. Nothing is pushed.
+  3. Push the change's branch to its pull request, which factory opened as a draft when the change was shaped, make sure it is ready for review (it has been since the change reached `Merge?`; a revise there turns it back into a draft), and squash-merge it on GitHub with the scribe's message and factory's trailers.
 - **Drop:** discard the change, its branch and its worktree.
 
 ## Commands
@@ -353,7 +353,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 | `fx shape 12` | queues and shapes #12, then carries it through the build to the merge |
 | `fx build 12` | carries #12's change on from where it stands: stopped, or waiting on you |
 | `fx build 12 --yolo` | builds #12 now, skipping triage, the proposal and approval |
-| `fx merge 12` | merges #12's ready change as one commit. Nothing is pushed |
+| `fx merge 12` | merges #12's ready change through a pull request, as one commit |
 | `fx drop 12` | drops #12's change. The only command that throws work away |
 | `fx settings` | each setting and the file it comes from |
 
@@ -435,6 +435,7 @@ Everything that happens is an **event**, appended to one log: `~/.factory/events
 - **Ids, not names.** Every event names its project and issue, and every change, attempt, step, call, question and finding has an id. Events refer to each other by these ids, never by name or position.
 - **Labels are written from it.** Labels show a person's decisions on GitHub. When factory reads a label a person changed, it records that as an event, so the log stays complete.
 - **The cost ledger is a view of it.** Every cost is an event too. The ledger repeats them in a flat shape that suits analysis, and can be rebuilt from the log.
+- **The pull request is in it.** The address of a change's draft pull request is an event, so any `fx` process can show it.
 - **Safe to share.** Several `fx` processes append to it at once, so each event is written as one line, under a file lock.
 
 ## Roles and skills
@@ -542,7 +543,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 ## Rules that must hold
 
 1. One issue has at most one live change, and one change has one branch, one worktree and one commit.
-2. factory never touches the person's checkout and never pushes.
+2. factory pushes only a change's own branch, after each step once the change is shaped, and never overwrites the person's edits.
 3. Only a person queues, approves, answers, goes on past a checkpoint, and merges.
 4. Nothing is built before a person approves a proposal that is not stale, unless the change is yolo.
 5. Bots report through structured results. The lead moves the work on, using only the tools the change's state offers it; other bots never chain themselves.

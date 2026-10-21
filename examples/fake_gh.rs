@@ -1,9 +1,12 @@
 // A fake GitHub CLI for factory's tests and evals. It answers the gh commands factory runs from
 // the JSON store FAKE_GH_STORE names ({"issues": [{"number", "title", "body", "comments", "labels",
-// "assignees"}], "labels": []}), and appends each command to <store>.calls.
+// "assignees"}], "labels": [], "pulls": []}), and appends each command to <store>.calls. A pull
+// request merges by squashing its branch onto the base of the bare repository FAKE_GH_ORIGIN names;
+// FAKE_GH_REFUSE_MERGE makes GitHub refuse the merge, FAKE_GH_LEAVE_OPEN leaves it open.
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
+use std::process::Command;
 use std::{env, fs, process};
 
 fn fail(message: &str) -> ! {
@@ -62,12 +65,57 @@ fn pick(issue: &Value, fields: &str) -> Value {
     )
 }
 
+fn git(args: &[&str]) -> String {
+    let origin = env::var("FAKE_GH_ORIGIN").unwrap_or_else(|_| fail("FAKE_GH_ORIGIN is not set"));
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(origin)
+        .args(args)
+        .output()
+        .unwrap();
+    if !out.status.success() {
+        fail(&String::from_utf8_lossy(&out.stderr));
+    }
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn squash(pull: &Value, subject: &str, body: &str) -> String {
+    let (branch, base) = (
+        pull["head"].as_str().unwrap(),
+        pull["base"].as_str().unwrap(),
+    );
+    let tip = git(&["rev-parse", base]);
+    if Command::new("git")
+        .arg("-C")
+        .arg(env::var("FAKE_GH_ORIGIN").unwrap())
+        .args(["merge-base", "--is-ancestor", &tip, branch])
+        .status()
+        .unwrap()
+        .code()
+        != Some(0)
+    {
+        fail("Pull request is not mergeable: the branch is out of date with the base");
+    }
+    let tree = git(&["rev-parse", &format!("{branch}^{{tree}}")]);
+    let message = format!("{subject}\n\n{body}");
+    let commit = git(&["commit-tree", &tree, "-p", &tip, "-m", &message]);
+    git(&["update-ref", &format!("refs/heads/{base}"), &commit, &tip]);
+    commit
+}
+
 fn list(value: &mut Value, key: &str) -> Vec<String> {
     let items = value[key].as_array().cloned().unwrap_or_default();
     items
         .iter()
         .filter_map(|v| v.as_str().map(String::from))
         .collect()
+}
+
+fn pull(pull: &Value) -> Value {
+    json!({
+        "number": pull["number"], "state": pull["state"], "url": pull["url"],
+        "isDraft": pull["isDraft"], "mergeCommit": pull["mergeCommit"]
+    })
 }
 
 fn main() {
@@ -192,6 +240,87 @@ fn main() {
                     fail(&format!("label with name \"{name}\" already exists"));
                 }
                 store["labels"] = json!(labels);
+            });
+        }
+        (Some("pr"), _) if env::var_os("FAKE_GH_PR_FAILS").is_some() => {
+            fail("To get started with GitHub CLI, please run:  gh auth login");
+        }
+        (Some("pr"), Some("list")) => {
+            let head = flag(&args, "--head").unwrap_or_default();
+            let pulls: Vec<Value> = load(store)["pulls"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|p| p["head"] == head)
+                .rev()
+                .map(|p| pull(&p))
+                .collect();
+            println!("{}", json!(pulls));
+        }
+        (Some("pr"), Some("create")) => {
+            let (head, base) = (flag(&args, "--head"), flag(&args, "--base"));
+            let (head, base) = head
+                .zip(base)
+                .unwrap_or_else(|| fail("no --head or --base"));
+            let (title, body) = (flag(&args, "--title").unwrap_or_default(), stdin());
+            let draft = args.iter().any(|a| a == "--draft");
+            let mut url = String::new();
+            update(store, |store| {
+                let mut pulls = store["pulls"].as_array().cloned().unwrap_or_default();
+                let n = pulls.len() + 1;
+                url = format!("https://github.com/test/app/pull/{n}");
+                pulls.push(json!({
+                    "number": n, "state": "OPEN", "url": url, "head": head, "base": base,
+                    "isDraft": draft, "title": title, "body": body
+                }));
+                store["pulls"] = json!(pulls);
+            });
+            println!("{url}");
+        }
+        (Some("pr"), Some("view")) => {
+            let n = number(2);
+            let found = load(store)["pulls"]
+                .as_array()
+                .and_then(|p| p.iter().find(|p| p["number"] == n).cloned())
+                .unwrap_or_else(|| fail(&format!("no pull request {n}")));
+            println!("{}", pull(&found));
+        }
+        (Some("pr"), Some("ready")) => {
+            let n = number(2);
+            update(store, |store| {
+                let pulls = store["pulls"].as_array_mut().unwrap();
+                let found = pulls
+                    .iter_mut()
+                    .find(|p| p["number"] == n)
+                    .unwrap_or_else(|| fail(&format!("no pull request {n}")));
+                found["isDraft"] = json!(args.iter().any(|a| a == "--undo"));
+            });
+        }
+        (Some("pr"), Some("merge")) => {
+            let n = number(2);
+            if env::var_os("FAKE_GH_REFUSE_MERGE").is_some() {
+                fail("Pull request is not mergeable: the base branch policy prohibits the merge.");
+            }
+            if env::var_os("FAKE_GH_LEAVE_OPEN").is_some() {
+                return;
+            }
+            let (subject, body) = (
+                flag(&args, "--subject").unwrap_or_default(),
+                flag(&args, "--body").unwrap_or_default(),
+            );
+            update(store, |store| {
+                let pulls = store["pulls"].as_array_mut().unwrap();
+                let found = pulls
+                    .iter_mut()
+                    .find(|p| p["number"] == n)
+                    .unwrap_or_else(|| fail(&format!("no pull request {n}")));
+                if found["isDraft"] == true {
+                    fail("Pull request is still a draft");
+                }
+                let commit = squash(found, subject, body);
+                found["state"] = json!("MERGED");
+                found["mergeCommit"] = json!({ "oid": commit });
             });
         }
         _ => fail(&format!("fake gh: unknown command {}", args.join(" "))),

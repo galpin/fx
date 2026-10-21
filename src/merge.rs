@@ -1,4 +1,6 @@
-use crate::drive::{Steps, commit, conventional, remove_worktree, shell, spent, tail};
+use crate::Ctx;
+use crate::change::Next;
+use crate::drive::{Steps, commit, conventional, current, remove_worktree, shell, spent, tail};
 use crate::gh::Phase;
 use crate::git::git;
 use crate::log::Event;
@@ -18,8 +20,10 @@ impl Steps<'_> {
             .message
             .clone()
             .expect("a change ready to merge has its message");
+        self.mark_pull(true);
         loop {
             out::step(message.lines().next().unwrap_or_default());
+            self.show_pull();
             match out::choose("Merge?", &["yes", "edit message", "revise", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match edit(&message)? {
@@ -37,7 +41,13 @@ impl Steps<'_> {
                     },
                     None => out::detail("the message is unchanged"),
                 },
-                Some('r') => return self.revise(),
+                Some('r') => {
+                    let carry_on = self.revise()?;
+                    if carry_on {
+                        self.mark_pull(false);
+                    }
+                    return Ok(carry_on);
+                }
                 _ => return self.later("is ready to merge; `fx merge` lands it"),
             }
         }
@@ -47,25 +57,31 @@ impl Steps<'_> {
     fn land(&self, message: &str) -> Result<bool> {
         let worktree = self.worktree();
         let root = &self.ctx.project.root;
-        let base = &self.change.base;
-        if let Some(elsewhere) = checked_out_elsewhere(root, base)? {
+        let (base, branch) = (&self.change.base, &self.change.branch);
+        let n = self.number;
+        let gh_hint = format!(
+            "check that `gh` is signed in (`gh auth login`) and can reach the repository, then run `fx merge {n}`"
+        );
+        let pull = self.ctx.gh.pull(branch).with_context(|| gh_hint.clone())?;
+        if let Some(commit) = pull.as_ref().and_then(|p| p.merged()) {
+            return self.finish(commit);
+        }
+        if let Some(closed) = pull.as_ref().filter(|p| p.state == "CLOSED") {
             bail!(
-                "{base} is checked out in {elsewhere}; check it out here or switch that worktree off it, then run `fx merge {}`",
-                self.number
+                "{} was closed without merging; reopen it on GitHub, or drop the change with `fx drop {n}`",
+                closed.url
             );
         }
+        git(root, &["fetch", "-q", "origin", base]).with_context(|| {
+            format!("fetching {base} from origin failed; check the remote and your access, then run `fx merge {n}`")
+        })?;
         // Everything below is measured against this one commit, so work that lands on the base
         // meanwhile is never undone.
-        let old = git(root, &["rev-parse", &format!("refs/heads/{base}")])?;
-        if git(&worktree, &["diff", "--quiet", &old, "HEAD"]).is_ok() {
-            // A merge that moved the base then stopped before recording it.
-            return self.finish(&old);
-        }
+        let old = git(root, &["rev-parse", "FETCH_HEAD"])?;
         if git(&worktree, &["rebase", "-q", &old]).is_err() {
             if git(&worktree, &["rev-parse", "-q", "--verify", "REBASE_HEAD"]).is_err() {
                 bail!(
-                    "rebasing #{}'s branch onto {base} failed; look in {}",
-                    self.number,
+                    "rebasing #{n}'s branch onto {base} failed; look in {}",
                     worktree.display()
                 );
             }
@@ -105,75 +121,175 @@ impl Steps<'_> {
             }
             commit(&worktree, &format!("chore(openspec): archive {proposal}"))?;
         }
-        let message = format!("{}\n\nFixes #{}", message.trim(), self.number);
-        let retry = format!("fx merge {}", self.number);
-        let squashed = land_commit(root, &worktree, base, &old, &message, &retry)?;
-        self.finish(&squashed)
+        let message = format!("{}\n\nFixes #{n}", message.trim());
+        git(
+            &worktree,
+            &["push", "-q", "--force-with-lease", "origin", branch],
+        )
+        .with_context(|| {
+            format!("pushing {branch} to origin failed; check that you can push to it, then run `fx merge {n}`")
+        })?;
+        let pull = match pull {
+            Some(pull) => pull,
+            None => {
+                let opened = self
+                    .ctx
+                    .gh
+                    .open_pull(branch, base, &message, false)
+                    .with_context(|| gh_hint.clone())?;
+                self.ctx.log.append(
+                    n,
+                    Event::PullOpened {
+                        url: opened.url.clone(),
+                    },
+                )?;
+                opened
+            }
+        };
+        if pull.is_draft {
+            self.ctx
+                .gh
+                .ready_pull(&pull, true)
+                .with_context(|| gh_hint.clone())?;
+        }
+        let merged = self.ctx.gh.merge_pull(&pull, &message).with_context(|| {
+            format!(
+                "GitHub would not merge {}; satisfy what it asks (reviews, checks), or merge it there, then run `fx merge {n}`",
+                pull.url
+            )
+        })?;
+        match merged.merged() {
+            Some(commit) => self.finish(commit),
+            None => {
+                out::waiting(&format!(
+                    "{} is {} on GitHub, not merged; once it has merged, run `fx merge {n}`",
+                    merged.url,
+                    merged.state.to_lowercase()
+                ));
+                Ok(false)
+            }
+        }
     }
 
     fn finish(&self, commit: &str) -> Result<bool> {
+        let (root, base, branch) = (
+            &self.ctx.project.root,
+            &self.change.base,
+            &self.change.branch,
+        );
         self.ctx.log.append(
             self.number,
             Event::Merged {
                 commit: commit.to_string(),
             },
         )?;
-        if let Err(e) = remove_worktree(self.ctx, self.number, &self.change.branch) {
+        if let Err(e) = remove_worktree(self.ctx, self.number, branch) {
             out::failed(&format!("the change merged, but its worktree stays: {e:#}"));
         }
         self.label(Phase::Merged, false)?;
+        let _ = git(root, &["push", "-q", "origin", "--delete", branch]);
         out::done(&format!(
-            "merged #{} as {} on {}; push when you're ready",
+            "merged #{} as {} on {base}",
             self.number,
             &commit[..commit.len().min(9)],
-            self.change.base
         ));
+        if let Err(e) = catch_up(root, base) {
+            out::failed(&format!(
+                "the change merged, but your {base} is not up to date; run `git pull`: {e:#}"
+            ));
+        }
         Ok(false)
     }
 }
 
-// Commits the worktree's tree as one commit on `base`, whose tip must still be `old`, and moves
-// `base` to it. `retry` is the command to run again when something is in the way.
-pub(crate) fn land_commit(
-    root: &Path,
-    worktree: &Path,
-    base: &str,
-    old: &str,
-    message: &str,
-    retry: &str,
-) -> Result<String> {
-    if git(worktree, &["merge-base", "--is-ancestor", old, "HEAD"]).is_err() {
-        bail!("the branch no longer starts from {base}; run `{retry}` again");
+// Pushes the change's branch so the pull request on GitHub shows the work so far, and opens it as a
+// draft the first time, once the change is shaped. GitHub being out of reach never stops a change.
+pub(crate) fn publish(ctx: &Ctx, number: u64, title: &str) -> Result<()> {
+    let events = ctx.log.events(number)?;
+    let Some(change) =
+        current(ctx, &events).filter(|c| c.proposal.is_some() && !matches!(c.next, Next::Gone))
+    else {
+        return Ok(());
+    };
+    let (branch, base) = (&change.branch, &change.base);
+    let pushed = git(
+        &ctx.project.worktree(number),
+        &["push", "-q", "--force-with-lease", "origin", branch],
+    );
+    let opened = pushed.and_then(|_| {
+        if change.pull.is_some() {
+            return Ok(None);
+        }
+        let message = format!("#{number} {title}\n\n{}\n\nFixes #{number}", change.summary);
+        let found = ctx.gh.pull(branch)?.filter(|p| p.state == "OPEN");
+        match found {
+            Some(pull) => Ok(Some(pull)),
+            None => ctx.gh.open_pull(branch, base, &message, true).map(Some),
+        }
+    });
+    match opened {
+        Ok(Some(pull)) => {
+            ctx.log.append(
+                number,
+                Event::PullOpened {
+                    url: pull.url.clone(),
+                },
+            )?;
+            out::detail(&format!("draft pull request: {}", pull.url));
+        }
+        Ok(None) => {}
+        Err(e) => out::failed(&format!(
+            "the pull request on GitHub is not up to date; check `origin` and `gh auth login`, and the next step tries again: {e:#}"
+        )),
     }
-    let tree = git(worktree, &["rev-parse", "HEAD^{tree}"])?;
-    let squashed = git(worktree, &["commit-tree", &tree, "-p", old, "-m", message])?;
-    let checked_out = git(root, &["symbolic-ref", "--short", "-q", "HEAD"]).ok();
-    if checked_out.as_deref() == Some(base) {
-        git(root, &["merge", "-q", "--ff-only", &squashed]).with_context(|| {
-            format!(
-                "your checkout of {base} has edits in the way, or {base} moved; commit or stash them, then run `{retry}`"
-            )
-        })?;
-    } else {
-        git(
-            root,
-            &["update-ref", &format!("refs/heads/{base}"), &squashed, old],
-        )
-        .with_context(|| format!("{base} moved during the merge; run `{retry}` again"))?;
-    }
-    Ok(squashed)
+    Ok(())
 }
 
-// The path of another worktree that has `branch` checked out, if any.
-fn checked_out_elsewhere(root: &Path, branch: &str) -> Result<Option<String>> {
-    let list = git(root, &["worktree", "list", "--porcelain"])?;
-    let wanted = format!("branch refs/heads/{branch}");
-    let root = std::fs::canonicalize(root)?;
-    Ok(list.split("\n\n").find_map(|entry| {
-        let path = entry.lines().next()?.strip_prefix("worktree ")?;
-        let here = std::fs::canonicalize(path).ok()? == root;
-        (!here && entry.lines().any(|l| l == wanted)).then(|| path.to_string())
-    }))
+impl Steps<'_> {
+    // A draft means the bots are still working, so the pull request is ready only while the change
+    // waits at `Merge?`. GitHub being out of reach never stops the change.
+    fn mark_pull(&self, ready: bool) {
+        if self.change.pull.is_none() {
+            return;
+        }
+        let marked = self
+            .ctx
+            .gh
+            .pull(&self.change.branch)
+            .and_then(|found| match found {
+                Some(pull) if pull.state == "OPEN" && pull.is_draft == ready => {
+                    self.ctx.gh.ready_pull(&pull, ready)
+                }
+                _ => Ok(()),
+            });
+        if let Err(e) = marked {
+            out::failed(&format!(
+                "could not mark the pull request {} on GitHub; check `gh auth login`: {e:#}",
+                if ready { "ready" } else { "a draft" }
+            ));
+        }
+    }
+
+    pub(crate) fn show_pull(&self) {
+        if let Some(url) = &self.change.pull {
+            out::detail(&format!("pull request: {url}"));
+        }
+    }
+}
+
+// Brings the local base up to date with origin without overwriting anything of the person's.
+fn catch_up(root: &Path, base: &str) -> Result<()> {
+    if git(root, &["symbolic-ref", "--short", "-q", "HEAD"])
+        .ok()
+        .as_deref()
+        == Some(base)
+    {
+        git(root, &["fetch", "-q", "origin", base])?;
+        git(root, &["merge", "-q", "--ff-only", "FETCH_HEAD"])?;
+    } else {
+        git(root, &["fetch", "-q", "origin", &format!("{base}:{base}")])?;
+    }
+    Ok(())
 }
 
 // Opens the message in $EDITOR; None when nobody can edit it.
