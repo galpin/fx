@@ -56,6 +56,100 @@ fn a_clear_bug_is_rewritten_labelled_and_commented() {
 }
 
 #[test]
+fn several_issues_are_each_triaged_in_one_command() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 1, "title": "Typo", "body": "teh" },
+        { "number": 2, "title": "Crash", "body": "it crashes" }
+    ]));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #1", "reply": report(json!({
+            "state": "ready", "kind": "docs", "summary": "Fix a typo.",
+            "body": "<!-- fx:issue v1 docs -->\n## Summary\nFix a typo."
+        })) },
+        { "when": "Triage GitHub issue #2", "reply": report(json!({
+            "state": "ready", "kind": "bug", "summary": "It crashes.",
+            "body": "<!-- fx:issue v1 bug -->\n## Summary\nIt crashes."
+        })) }
+    ]));
+    let out = sandbox.fx(&["triage", "1", "2"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("https://github.com/test/app/issues/1"));
+    assert!(text(&out).contains("https://github.com/test/app/issues/2"));
+    for (number, label) in [(1, "documentation"), (2, "bug")] {
+        let issue = sandbox.issue(number);
+        assert!(
+            issue["body"]
+                .as_str()
+                .unwrap()
+                .starts_with("<!-- fx:issue v1 "),
+            "{issue}"
+        );
+        let labels = sandbox.labels(number);
+        assert!(
+            labels.contains(&"fx: ready".into()) && labels.contains(&label.into()),
+            "#{number} {labels:?}"
+        );
+        assert!(
+            issue["comments"][0]
+                .as_str()
+                .unwrap()
+                .contains("is ready to shape"),
+            "{issue}"
+        );
+    }
+}
+
+#[test]
+fn a_repeated_number_is_triaged_once() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "Typo", "body": "teh" }]));
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #1",
+        "reply": report(json!({
+            "state": "ready", "kind": "docs", "summary": "Fix a typo.",
+            "body": "<!-- fx:issue v1 docs -->\n## Summary\nFix a typo."
+        }))
+    }]));
+    let out = sandbox.fx(&["triage", "1", "1"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let triaged = sandbox
+        .events()
+        .iter()
+        .filter(|e| e["type"] == "triaged")
+        .count();
+    assert_eq!(triaged, 1);
+}
+
+#[test]
+fn a_failing_issue_does_not_stop_the_rest() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 1, "title": "Typo", "body": "teh" },
+        { "number": 2, "title": "Crash", "body": "it crashes" }
+    ]));
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        r#"{"at":1,"project":"test/app","issue":1,"type":"started","branch":"fx/1-typo","base":"main","yolo":false}
+"#,
+    )
+    .unwrap();
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #2",
+        "reply": report(json!({
+            "state": "ready", "kind": "bug", "summary": "It crashes.",
+            "body": "<!-- fx:issue v1 bug -->\n## Summary\nIt crashes."
+        }))
+    }]));
+    let out = sandbox.fx(&["triage", "1", "2"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(
+        text(&out).contains("#1: #1 has a change in progress"),
+        "{}",
+        text(&out)
+    );
+    assert!(sandbox.labels(2).contains(&"fx: ready".into()));
+    assert_eq!(sandbox.issue(1)["body"], "teh");
+}
+
+#[test]
 fn a_bad_report_is_sent_back_once() {
     let sandbox = Sandbox::new(json!([{ "number": 3, "title": "Crash", "body": "it crashes" }]));
     let questions = json!([{ "question": "Which page?", "options": ["login", "home"], "recommended": "login" }]);
