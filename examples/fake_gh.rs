@@ -55,6 +55,10 @@ fn pick(issue: &Value, fields: &str) -> Value {
         ),
         ("comments" | "labels", _) => json!([]),
         ("body", Value::Null) => json!(""),
+        ("url", _) => json!(format!(
+            "https://github.com/test/app/issues/{}",
+            issue["number"]
+        )),
         (_, value) => value.clone(),
     };
     Value::Object(

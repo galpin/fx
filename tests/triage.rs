@@ -22,6 +22,11 @@ fn a_clear_bug_is_rewritten_labelled_and_commented() {
     }]));
     let out = sandbox.fx(&["triage", "12"]);
     assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("https://github.com/test/app/issues/12"),
+        "{}",
+        text(&out)
+    );
     let issue = sandbox.issue(12);
     let body = issue["body"].as_str().unwrap();
     assert!(body.starts_with("<!-- fx:issue v1 bug -->"), "{body}");
@@ -64,6 +69,7 @@ fn a_bad_report_is_sent_back_once() {
     ]));
     let out = sandbox.fx(&["triage", "3"]);
     assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("https://github.com/test/app/issues/3"));
     assert!(sandbox.labels(3).contains(&"fx: needs info".into()));
     let comment = sandbox.issue(3)["comments"][0]
         .as_str()

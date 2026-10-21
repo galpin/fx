@@ -72,6 +72,7 @@ impl Phase {
 pub struct Issue {
     pub number: u64,
     pub title: String,
+    pub url: String,
     #[serde(default)]
     pub body: String,
     #[serde(default)]
@@ -134,7 +135,7 @@ impl Pull {
 }
 
 const PULL_FIELDS: &str = "number,state,url,isDraft,mergeCommit";
-const FIELDS: &str = "number,title,body,comments,labels";
+const FIELDS: &str = "number,title,url,body,comments,labels";
 const MOST: usize = 200;
 
 // No cache: every read asks GitHub.

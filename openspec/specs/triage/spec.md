@@ -44,3 +44,15 @@ A verdict SHALL record its basis: the body after triage's rewrite and the commen
 #### Scenario: The reporter edits the body
 - **WHEN** the reporter edits #12's body after triage
 - **THEN** `fx issues` marks #12's verdict as stale
+
+### Requirement: Link to the issue
+
+After any verdict, `fx triage <n>` SHALL print the URL of issue #n as GitHub reports it, before it offers `Shape it now?`.
+
+#### Scenario: A verdict
+- **WHEN** `fx triage 9` ends with ready, needs info, split or not planned
+- **THEN** the output includes `https://github.com/galpin/factory/issues/9`
+
+#### Scenario: Ready
+- **WHEN** triage is ready and offers `Shape it now?`
+- **THEN** the link was printed before the prompt

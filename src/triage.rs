@@ -120,7 +120,12 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     } else {
         out::waiting(&said);
     }
+    out::detail(link(&issue));
     Ok(verdict)
+}
+
+fn link(issue: &Issue) -> &str {
+    &issue.url
 }
 
 pub fn issue_text(issue: &Issue) -> String {
@@ -218,6 +223,15 @@ mod tests {
         );
         assert_eq!(again.matches(ORIGINAL).count(), 1);
         assert!(again.contains("it sends twice") && again.contains("on retry"));
+    }
+
+    #[test]
+    fn the_link_is_the_url_github_reports() {
+        let issue: Issue = serde_json::from_str(
+            r#"{"number": 9, "title": "t", "url": "https://ghe.example.com/acme/app/issues/9"}"#,
+        )
+        .unwrap();
+        assert_eq!(link(&issue), "https://ghe.example.com/acme/app/issues/9");
     }
 
     #[test]

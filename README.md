@@ -212,6 +212,7 @@ The triager reads #12, with its comments and attachments, and gives a verdict.
 
 - The rewrite keeps every fact from the body and comments, invents none, and puts the reporter's original text in a collapsed **Original issue** section at the end.
 - Nothing reaches GitHub until the verdict is complete, so stopping triage leaves the issue as it was.
+- Whatever the verdict, triage ends by printing the issue's URL, so you can open it from the terminal.
 - An issue with a live change can't be triaged again.
 
 ### fx shape
