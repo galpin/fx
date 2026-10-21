@@ -1,25 +1,25 @@
 ## 1. Keep init local
 
-- [ ] 1.1 Move `land_commit` from `src/merge.rs` to `src/init.rs` unchanged; `cargo test` (init tests) stays green
+- [x] 1.1 Move `land_commit` from `src/merge.rs` to `src/init.rs` unchanged; `cargo test` (init tests) stays green
 
 ## 2. A fake pull request
 
-- [ ] 2.1 `examples/fake_gh.rs`: `pr list`, `pr create`, `pr view`, `pr merge --squash --subject --body` (squash the branch onto the bare origin's base), plus env switches to refuse the merge and to leave it open
-- [ ] 2.2 `tests/sandbox/mod.rs`: give `origin` a bare repository via `url.<bare>.insteadOf`, with the fake `gh` told where it is
+- [x] 2.1 `examples/fake_gh.rs`: `pr list`, `pr create`, `pr view`, `pr merge --squash --subject --body` (squash the branch onto the bare origin's base), plus env switches to refuse the merge and to leave it open
+- [x] 2.2 `tests/sandbox/mod.rs`: give `origin` a bare repository via `url.<bare>.insteadOf`, with the fake `gh` told where it is
 
 ## 3. Land through a pull request
 
-- [ ] 3.1 `src/gh.rs`: find the pull request for a branch, open one, merge it, with errors that say what to do
-- [ ] 3.2 `src/merge.rs`: fetch and rebase onto `origin/<base>`; after the archive commit push with `--force-with-lease`, reuse or open the pull request, merge it; record `Event::Merged` with GitHub's commit only when merged; drop the checked-out-elsewhere guard and the `land_commit` call
-- [ ] 3.3 Not merged (refused, still open, closed): print the address and next step, leave the change ready to merge
-- [ ] 3.4 After recording: best-effort local base catch-up and remote branch delete; update `finish`'s message (no "push when you're ready")
+- [x] 3.1 `src/gh.rs`: find the pull request for a branch, open one, merge it, with errors that say what to do
+- [x] 3.2 `src/merge.rs`: fetch and rebase onto `origin/<base>`; after the archive commit push with `--force-with-lease`, reuse or open the pull request, merge it; record `Event::Merged` with GitHub's commit only when merged; drop the checked-out-elsewhere guard and the `land_commit` call
+- [x] 3.3 Not merged (refused, still open, closed): print the address and next step, leave the change ready to merge
+- [x] 3.4 After recording: best-effort local base catch-up and remote branch delete; update `finish`'s message (no "push when you're ready")
 
 ## 4. Tests
 
-- [ ] 4.1 Update `tests/change.rs`: merge opens and merges a pull request, one commit ending `Fixes #12` on the bare origin, label `fx: merged`; local base catches up with the checkout on it and elsewhere
-- [ ] 4.2 New cases: refused merge leaves the change ready and a rerun merges; a pull request already open or merged is reused; `gh` signed out; a commit that reached origin's base meanwhile survives
+- [x] 4.1 Update `tests/change.rs`: merge opens and merges a pull request, one commit ending `Fixes #12` on the bare origin, label `fx: merged`; local base catches up with the checkout on it and elsewhere
+- [x] 4.2 New cases: refused merge leaves the change ready and a rerun merges; a pull request already open or merged is reused; `gh` signed out; a commit that reached origin's base meanwhile survives
 
 ## 5. Docs
 
-- [ ] 5.1 `README.md` (steps at lines 35, 272-273, 302) and `docs/concepts.md` (lines 88, 331, 341, 356, rule 2 at 545): describe the pull-request flow and that only a change's branch is pushed
-- [ ] 5.2 `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`
+- [x] 5.1 `README.md` (steps at lines 35, 272-273, 302) and `docs/concepts.md` (lines 88, 331, 341, 356, rule 2 at 545): describe the pull-request flow and that only a change's branch is pushed
+- [x] 5.2 `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`

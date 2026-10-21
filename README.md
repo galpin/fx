@@ -267,7 +267,7 @@ fx merge 12
 Lands #12's change, once it's ready.
 
 1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [l]ater`. An edited message must still be a Conventional Commit, and is kept.
-2. **Rebases** the change onto the base branch's current tip. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
+2. **Rebases** the change onto the base branch's current tip on `origin`. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
 3. **Runs the checks again** on the rebased change.
 4. **Opens a pull request.** The change and its archived proposal are pushed on the change's own branch, and factory opens a pull request against the base with the commit message, ending `Fixes #12`. If one is already open for the branch, it uses that.
 5. **Merges it.** factory squash-merges the pull request on GitHub, so the base gets one commit for the change and GitHub closes the issue. If GitHub won't merge it yet (branch protection, a required review or check), factory gives you its address and leaves the change ready to merge; run `fx merge 12` again once it can.

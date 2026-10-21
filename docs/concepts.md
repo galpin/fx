@@ -336,7 +336,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 
 - **Needs you:** everything whose holder is the person: triage questions, proposals to approve, checkpoints, the lead's questions, and changes ready to merge.
 - **Merge:**
-  1. Rebase the change onto its base.
+  1. Rebase the change onto its base on `origin`.
   2. Run full verification again.
   3. Push the change's branch, open a pull request with the scribe's message and factory's trailers, and squash-merge it on GitHub.
 - **Drop:** discard the change, its branch and its worktree.
