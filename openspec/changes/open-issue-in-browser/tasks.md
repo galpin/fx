@@ -5,7 +5,7 @@
 
 ## 2. Document it
 
-- [ ] 2.1 In `README.md`, add a `| [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |` row to the command table, and a short `### fx open` section after `fx drop` saying it runs `gh issue view 12 --web`, which opens the default browser. Verify: the README command list includes `fx open` and the anchor resolves.
+- [x] 2.1 In `README.md`, add a `| [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |` row to the command table, and a short `### fx open` section after `fx drop` saying it runs `gh issue view 12 --web`, which opens the default browser. Verify: the README command list includes `fx open` and the anchor resolves.
 
 ## 3. Check
 
