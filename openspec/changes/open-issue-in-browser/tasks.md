@@ -9,4 +9,4 @@
 
 ## 3. Check
 
-- [ ] 3.1 Run the project's checks (`cargo test`, `cargo clippy`, `cargo fmt --check`). Verify: all pass and `Cargo.toml` is unchanged.
+- [x] 3.1 Run the project's checks (`cargo test`, `cargo clippy`, `cargo fmt --check`). Verify: all pass and `Cargo.toml` is unchanged.
