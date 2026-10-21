@@ -52,6 +52,18 @@ Once a change is shaped, factory SHALL push the change's branch and open a draft
 - **WHEN** the draft cannot be opened
 - **THEN** the change carries on, and the merge opens the pull request
 
+### Requirement: Every stop shows the pull request
+
+Whenever fx stops for the person to review or decide (`Approve?`, the checkpoint `Go on?`, `Merge?`, a question from the lead, and any stop that labels the issue `fx: needs you`), it SHALL print the change's pull request address on the console just before it asks, as `pull request: <url>`. When the change has no pull request yet, it SHALL print nothing extra.
+
+#### Scenario: A stop with a pull request
+- **WHEN** fx asks `Merge?`, or puts a question from the lead to the person, for a change with a pull request
+- **THEN** the line `pull request: <url>` is the last thing printed before the question
+
+#### Scenario: No pull request yet
+- **WHEN** fx stops for a change that has no pull request
+- **THEN** no `pull request:` line is printed
+
 ### Requirement: Merged only once the pull request has merged
 
 Factory SHALL record the merge, with the commit GitHub made, and label the issue `fx: merged` only after the pull request is merged. When the pull request is not merged, factory SHALL leave the change ready to merge and print the pull request's address and what to do next.

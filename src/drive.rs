@@ -771,6 +771,7 @@ impl Steps<'_> {
 
     fn ask(&self, question: &reports::Question) -> Result<bool> {
         self.label(Phase::Building, true)?;
+        self.show_pull();
         out::heading(&question.question);
         for (i, option) in question.options.iter().enumerate() {
             let mark = if question.recommended.as_ref() == Some(option) {

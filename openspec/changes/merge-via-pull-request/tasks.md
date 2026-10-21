@@ -31,3 +31,4 @@
 - [x] 6.3 `src/merge.rs`, `src/drive.rs`: push after each step and open the draft once shaped; print its address after shaping and at approval, the checkpoint and `Merge?`; mark ready on yes
 - [x] 6.4 `tests/change.rs`: draft opened and logged, branch current after each step, ready then merged, a draft that cannot be opened does not stop the change
 - [x] 6.5 `README.md`, `docs/concepts.md`, merge spec and design describe the draft
+- [x] 6.6 Every stop that waits on the person prints `pull request: <url>` just before it asks: spec requirement, the lead's question in `src/drive.rs`, a test, `README.md`

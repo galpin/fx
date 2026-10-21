@@ -502,6 +502,39 @@ fn the_draft_follows_each_step_and_the_merge_prompt_links_to_it() {
 }
 
 #[test]
+fn the_leads_question_is_preceded_by_the_pull_request_link() {
+    let stuck = json!({
+        "when": "You are factory's builder",
+        "reply": report(json!({ "outcome": "stuck", "summary": "Cannot tell which." }))
+    });
+    let lead = json!({
+        "when": "You are factory's lead",
+        "reply": report(json!({
+            "tool": "ask_you",
+            "question": { "question": "Which page?", "options": ["login", "home"], "recommended": "login" }
+        }))
+    });
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        stuck,
+        lead,
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx_with(&["shape", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
+    let shown = text(&out);
+    let (before, _) = shown.split_once("\nWhich page?\n").expect(&shown);
+    assert!(
+        before
+            .trim_end()
+            .ends_with("pull request: https://github.com/test/app/pull/1"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_the_pull_request() {
     let sandbox = sandbox(json!([
         ready_bug(),
