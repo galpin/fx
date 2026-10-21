@@ -1,0 +1,69 @@
+## MODIFIED Requirements
+
+### Requirement: fx merge
+
+`fx merge <n>` SHALL refuse a change that is not ready. It SHALL rebase the change onto the base branch as it stands on `origin`, run the checks and verify again, show the commit message, and ask `Merge? [y]es / [e]dit message / [l]ater`.
+
+#### Scenario: Not ready
+- **WHEN** a person runs `fx merge 12` while #12 is building
+- **THEN** fx refuses and says how to carry the change on
+
+#### Scenario: Work landed on the base meanwhile
+- **WHEN** a commit reaches the base on `origin` after the change was built
+- **THEN** the change is rebased onto it and that commit survives the merge
+
+## REMOVED Requirements
+
+### Requirement: One commit, never pushed
+**Reason**: A change now lands through a pull request, so factory pushes.
+**Migration**: See "Lands through a pull request".
+
+### Requirement: The person's checkout is safe
+**Reason**: The landing no longer moves the local base branch or the checkout.
+**Migration**: See "The local base catches up".
+
+## ADDED Requirements
+
+### Requirement: Lands through a pull request
+
+On yes, factory SHALL archive the change's proposal, push the change's branch to `origin`, open a pull request against the base branch with the scribe's message as title and body ending `Fixes #<n>`, and squash-merge it on GitHub with `gh`, so the base gets one commit for the change. It SHALL push nothing else and SHALL NOT move the local base branch to land the change.
+
+#### Scenario: Merged
+- **WHEN** the person answers `y`
+- **THEN** a pull request for the change is merged on GitHub, the base on `origin` has one new commit whose message ends `Fixes #12`, and the change's branch is the only thing pushed
+
+#### Scenario: Run again after a stop
+- **WHEN** a pull request for the change's branch is already open, or already merged
+- **THEN** `fx merge` uses it instead of opening another, and records the merge if it has happened
+
+### Requirement: Merged only once the pull request has merged
+
+Factory SHALL record the merge, with the commit GitHub made, and label the issue `fx: merged` only after the pull request is merged. When the pull request is not merged, factory SHALL leave the change ready to merge and print the pull request's address and what to do next.
+
+#### Scenario: The pull request cannot be opened or merged
+- **WHEN** the push is rejected, `gh` is signed out, or branch protection refuses the merge
+- **THEN** the message names the cause and the next step, the change stays ready to merge, and `fx merge 12` can be run again
+
+#### Scenario: Waiting on GitHub
+- **WHEN** the pull request is open but GitHub will not merge it yet
+- **THEN** nothing is recorded and the issue is not labelled `fx: merged`
+
+### Requirement: The local base catches up
+
+After the merge, factory SHALL try to bring the local base branch up to date with `origin`: by fast-forwarding the person's checkout when it is on the base, otherwise by updating the branch alone. It SHALL NOT overwrite the person's edits or diverged commits, and a failure here SHALL NOT fail the merge.
+
+#### Scenario: Checkout elsewhere
+- **WHEN** the checkout is on another branch
+- **THEN** the local base branch moves to the merged commit and the checkout is untouched
+
+#### Scenario: Uncommitted edits in the way
+- **WHEN** the checkout is on the base with an uncommitted edit to a file the change touches
+- **THEN** the edit is untouched, the merge stays recorded, and factory says to pull
+
+### Requirement: Cleanup
+
+After the pull request has merged, factory SHALL remove the change's worktree and local branch, delete the pushed branch on `origin` when it can, label the issue `fx: merged`, remove `fx: needs you`, and record the merge.
+
+#### Scenario: After merge
+- **WHEN** a merge completes
+- **THEN** the worktree is gone and the issue carries `fx: merged`
