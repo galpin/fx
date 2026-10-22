@@ -99,6 +99,7 @@ fn waiting_for_triage(issue: &Issue, events: &[Event]) -> bool {
         && !log::live(events)
         && issue.phase() != Some(Phase::Queued)
         && verdict_basis(events).is_none()
+        && !triaged_on_github(issue)
 }
 
 fn verdict_basis(events: &[Event]) -> Option<&String> {
@@ -106,6 +107,13 @@ fn verdict_basis(events: &[Event]) -> Option<&String> {
         Event::Triaged { basis, .. } => Some(basis),
         _ => None,
     })
+}
+
+fn triaged_on_github(issue: &Issue) -> bool {
+    issue.body.trim_start().starts_with(triage::MARKER)
+        || issue.phase().is_some()
+        || issue.has("duplicate")
+        || issue.has("wontfix")
 }
 
 fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
@@ -132,6 +140,7 @@ fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
         return (Standing::Queued, format!("fx shape {n}"));
     }
     let status = match verdict_basis(events) {
+        None if triaged_on_github(issue) => String::new(),
         None => format!("not triaged · fx triage {n}"),
         Some(basis) if *basis != triage::basis(issue) => format!("stale · fx triage {n}"),
         Some(_) => String::new(),
