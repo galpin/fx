@@ -15,7 +15,6 @@ export type Issue = {
   standing: 'needs_you' | 'in_flight' | 'queued' | 'rest'
   phase: string | null
   live: boolean
-  driven: boolean
 }
 
 export const inQueue = (i: Issue) => i.phase === 'queued' && !i.live
@@ -34,15 +33,7 @@ export function useIssues() {
       })
       .catch((e: Error) => setError(e.message))
   }, [])
-  useEffect(() => {
-    reload()
-    const timer = setInterval(reload, 60_000)
-    window.addEventListener('focus', reload)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', reload)
-    }
-  }, [reload])
+  useEffect(reload, [reload])
   const act = useCallback(
     async (path: string, method: string) => {
       try {

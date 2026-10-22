@@ -17,6 +17,7 @@ pub struct Settings {
     pub checkpoints: Checkpoints,
     pub agents: BTreeMap<String, Agent>,
     pub tiers: Tiers,
+    pub limit: u32,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -112,6 +113,7 @@ fn defaults() -> Value {
         "verify": null,
         "roles": {},
         "checkpoints": "none",
+        "limit": 2,
         "agents": {
             "claude": {
                 "command": "npx -y @agentclientprotocol/claude-agent-acp@0.89.1",
@@ -170,6 +172,9 @@ pub fn load(project: &Project) -> Result<Loaded> {
     })?;
     if let Some((name, _)) = settings.checks.iter().find(|(_, c)| !c.is_string()) {
         bail!("check `{name}` must be a command, as a string");
+    }
+    if settings.limit == 0 {
+        bail!("`limit` must be at least 1");
     }
     for tier in [Tier::Cheap, Tier::Standard, Tier::Strong] {
         let models = settings.tiers.models(tier);
@@ -269,6 +274,7 @@ mod tests {
             settings.checks(),
             [("types", "tsc"), ("lint", "eslint"), ("test", "vitest")]
         );
+        assert_eq!(settings.limit, 2);
     }
 
     #[test]

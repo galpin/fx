@@ -154,7 +154,7 @@ fn run(command: Command) -> Result<()> {
             settings::show(&ctx.settings);
             Ok(())
         }
-        Command::Ui { port, no_open } => ui::serve(&ctx, port, no_open),
+        Command::Ui { port, no_open } => ui::serve(ctx, port, no_open),
     }
 }
 

@@ -13,6 +13,27 @@ fn agent() -> ureq::Agent {
     )
 }
 
+fn call(
+    http: &ureq::Agent,
+    base: &str,
+    token: &str,
+    method: &str,
+    path: &str,
+) -> (u16, serde_json::Value) {
+    let url = format!("{base}{path}");
+    let mut response = match method {
+        "POST" => http.post(&url).header("X-Fx-Token", token).send_empty(),
+        "DELETE" => http.delete(&url).header("X-Fx-Token", token).call(),
+        _ => http.get(&url).header("X-Fx-Token", token).call(),
+    }
+    .unwrap();
+    let body = response
+        .body_mut()
+        .read_json::<serde_json::Value>()
+        .unwrap();
+    (response.status().as_u16(), body)
+}
+
 // Starts `fx ui` and reads its address: the running process, the base URL and the token.
 fn ui(sandbox: &Sandbox) -> (sandbox::Running, String, String) {
     let mut fx = sandbox.spawn(&["ui", "--no-open", "--port", "0"]);
@@ -89,6 +110,8 @@ fn lists_issues_in_standing_order_and_queues_them() {
         { "number": 18, "title": "Rate limits", "labels": ["bug", "fx: proposed", "fx: needs you"] },
         { "number": 12, "title": "Twice", "labels": ["bug"] },
     ]));
+    // A queue write starts the issue with the scripted agent, never a real one.
+    sandbox.script(json!([]));
     std::fs::write(
         sandbox.home.join("events.jsonl"),
         "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
@@ -96,28 +119,7 @@ fn lists_issues_in_standing_order_and_queues_them() {
     .unwrap();
     let (_fx, base, token) = ui(&sandbox);
     let http = agent();
-    let call = |method: &str, path: &str| {
-        let request = match method {
-            "POST" => http
-                .post(&format!("{base}{path}"))
-                .header("X-Fx-Token", &token)
-                .send_empty(),
-            "DELETE" => http
-                .delete(&format!("{base}{path}"))
-                .header("X-Fx-Token", &token)
-                .call(),
-            _ => http
-                .get(&format!("{base}{path}"))
-                .header("X-Fx-Token", &token)
-                .call(),
-        };
-        let mut response = request.unwrap();
-        let body = response
-            .body_mut()
-            .read_json::<serde_json::Value>()
-            .unwrap();
-        (response.status().as_u16(), body)
-    };
+    let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
 
     let (_, issues) = call("GET", "/api/issues");
     assert_eq!(issues["repo"], "test/app");
@@ -184,4 +186,76 @@ fn streams_the_projects_events_as_they_land() {
     )
     .unwrap();
     assert_eq!(next_data()["issue"], 4);
+}
+
+fn report(value: serde_json::Value) -> String {
+    format!("Done.\n```json\n{value}\n```\n")
+}
+
+#[test]
+fn drives_a_queued_issue_to_its_approval_stop() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Reminders send twice", "body": "after a retry" }
+    ]));
+    sandbox.script(json!([
+        {
+            "when": "You are factory's triager",
+            "reply": report(json!({
+                "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+                "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
+            }))
+        },
+        {
+            "when": "You are factory's shaper",
+            "writes": [
+                { "path": "openspec/changes/send-once/proposal.md",
+                  "content": "## Why\n\nA retry sends a reminder twice.\n\n## What Changes\n\n- Send each reminder once.\n" },
+                { "path": "openspec/changes/send-once/tasks.md", "content": "## 1. Send once\n\n- [ ] 1.1 Claim before sending\n" },
+                { "path": "openspec/changes/send-once/specs/delivery/spec.md",
+                  "content": "## ADDED Requirements\n\n### Requirement: One send per reminder\n\nDelivery SHALL send each reminder once, retried or not.\n\n#### Scenario: A retry\n- **WHEN** a send is retried\n- **THEN** the reminder is sent once\n" }
+            ],
+            "reply": report(json!({ "proposal": "send-once", "summary": "Send each reminder once." }))
+        }
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
+    let (_, runs) = call("GET", "/api/runs");
+    assert_eq!(runs["limit"], 2);
+    assert_eq!(runs["runs"].as_array().unwrap().len(), 0);
+
+    assert_eq!(call("POST", "/api/issues/12/queue").0, 200);
+    let started = std::time::Instant::now();
+    let run = loop {
+        let (_, runs) = call("GET", "/api/runs");
+        let run = runs["runs"].get(0).cloned();
+        if let Some(run) = run.filter(|r| r["stop"] == "approve" && r["driven"] == false) {
+            break run;
+        }
+        assert!(started.elapsed().as_secs() < 60, "{runs}");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    };
+    assert_eq!(run["number"], 12);
+    assert_eq!(run["lane"], "shape");
+    assert_eq!(run["detail"], "Send each reminder once.");
+    assert_eq!(run["attempts"].as_array().unwrap().len(), 1);
+    assert_eq!(run["attempts"][0]["stage"], "shape");
+    assert_eq!(run["attempts"][0]["outcome"], "done");
+    let labels = sandbox.labels(12);
+    assert!(
+        labels.contains(&"fx: proposed".into()) && labels.contains(&"fx: needs you".into()),
+        "{labels:?}"
+    );
+
+    let (status, limit) = call("POST", "/api/limit/3");
+    assert_eq!((status, limit["limit"].as_u64()), (200, Some(3)));
+    assert_eq!(call("GET", "/api/runs").1["limit"], 3);
+    let (status, error) = call("POST", "/api/runs/x/resume");
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("not an issue number")
+    );
 }

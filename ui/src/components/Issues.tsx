@@ -1,12 +1,12 @@
-import { ChevronRight } from 'lucide-react'
-import { useState } from 'react'
 import { Label } from '@/components/Label'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { ago, inBacklog, inQueue, type Issue } from '@/lib/issues'
+import { needsYou, stateOf, type Run } from '@/lib/runs'
 
 type Props = {
   issues: Issue[]
+  runs: Run[]
   selected: number | null
   onSelect: (n: number) => void
   onQueue: (n: number) => void
@@ -16,13 +16,12 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, selected, onSelect, onQueue, onUnqueue, onOpenAgents }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, onOpenAgents }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const issue = issues.find((i) => i.number === selected) ?? null
-  const [queueOpen, setQueueOpen] = useState(true)
   return (
-    <div className="flex min-h-full flex-wrap items-stretch">
+    <>
       <nav aria-label="Backlog" className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col border-r border-input">
         <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-5">
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
@@ -65,6 +64,7 @@ export function Issues({ issues, selected, onSelect, onQueue, onUnqueue, onOpenA
         {issue ? (
           <Reader
             issue={issue}
+            run={runs.find((r) => r.number === issue.number) ?? null}
             queuePosition={queue.findIndex((q) => q.number === issue.number)}
             queueLength={queue.length}
             onQueue={onQueue}
@@ -75,44 +75,13 @@ export function Issues({ issues, selected, onSelect, onQueue, onUnqueue, onOpenA
           <div className="px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
-
-      <aside
-        aria-label="Running and queue"
-        className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 py-4"
-      >
-        <section aria-label="Queue" className="flex flex-col gap-1">
-          <button
-            type="button"
-            aria-expanded={queueOpen}
-            onClick={() => setQueueOpen(!queueOpen)}
-            className="flex min-h-8 items-center gap-2 text-foreground"
-          >
-            <ChevronRight size={14} strokeWidth={2} className={`t-ui transition-transform ${queueOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
-            <span className="text-base font-semibold">Queue</span>
-            <span className="text-[13px] text-muted-foreground tabular-nums">{queue.length}</span>
-          </button>
-          {queueOpen && (
-            <ol className="m-0 flex list-none flex-col p-0">
-              {queue.map((q, at) => (
-                <li key={q.number} className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-2 py-1.5 pl-2">
-                  <span className="text-[13px] text-muted-foreground tabular-nums">{at + 1}</span>
-                  <button type="button" onClick={() => onSelect(q.number)} className="flex min-w-0 flex-col gap-0.5 text-left">
-                    <span className={`truncate text-[13px] ${q.number === selected ? 'font-semibold' : ''}`}>{q.title}</span>
-                    <span className="text-xs text-muted-foreground">#{q.number}</span>
-                  </button>
-                </li>
-              ))}
-              {queue.length === 0 && <p className="m-0 px-2 py-1 text-[13px] text-muted-foreground">Nothing queued.</p>}
-            </ol>
-          )}
-        </section>
-      </aside>
-    </div>
+    </>
   )
 }
 
 type ReaderProps = {
   issue: Issue
+  run: Run | null
   queuePosition: number
   queueLength: number
   onQueue: (n: number) => void
@@ -120,12 +89,12 @@ type ReaderProps = {
   onOpenAgents: () => void
 }
 
-function Reader({ issue, queuePosition, queueLength, onQueue, onUnqueue, onOpenAgents }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, onOpenAgents }: ReaderProps) {
   const queued = queuePosition >= 0
   const merged = issue.phase === 'merged'
-  const needsYou = issue.standing === 'needs_you'
+  const signal = run ? needsYou(run) : false
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
-  const runText = needsYou ? 'Running · needs you' : issue.driven ? `Running · ${issue.phase ?? 'starting'}` : 'Stopped'
+  const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
     <div className="flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-7">
       <div className="flex flex-col gap-2">
@@ -151,7 +120,7 @@ function Reader({ issue, queuePosition, queueLength, onQueue, onUnqueue, onOpenA
         {issue.live && (
           <>
             <span className="mr-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-              <span aria-hidden="true" className={`size-2 rounded-full ${needsYou ? 'bg-signal' : 'bg-foreground'}`} />
+              <span aria-hidden="true" className={`size-2 rounded-full ${signal ? 'bg-signal' : 'bg-foreground'}`} />
               {runText}
             </span>
             <Button size="lg" onClick={onOpenAgents} className="px-4 text-sm">
