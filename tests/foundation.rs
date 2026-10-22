@@ -29,6 +29,30 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
 }
 
 #[test]
+fn bare_fx_lists_issues_like_fx_issues() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Reminders send twice", "labels": ["bug", "fx: needs you"] },
+    ]));
+    let bare = sandbox.fx(&[]);
+    let issues = sandbox.fx(&["issues"]);
+    assert!(bare.status.success(), "{}", text(&bare));
+    assert_eq!(bare.stdout, issues.stdout);
+}
+
+#[test]
+fn help_still_lists_every_subcommand() {
+    let sandbox = Sandbox::new(json!([]));
+    for flag in ["--help", "-h"] {
+        let out = sandbox.fx(&[flag]);
+        let shown = text(&out);
+        assert!(out.status.success(), "{shown}");
+        for command in ["init", "issues", "triage", "shape", "build", "settings"] {
+            assert!(shown.contains(command), "{flag}: {shown}");
+        }
+    }
+}
+
+#[test]
 fn shows_each_setting_and_where_it_comes_from() {
     let sandbox = Sandbox::new(json!([]));
     std::fs::create_dir_all(sandbox.repo.join(".factory")).unwrap();

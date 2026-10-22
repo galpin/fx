@@ -137,7 +137,7 @@ fx shape 12      # design and estimate, then build, review and merge
 | Command | What it does |
 | --- | --- |
 | [`fx init`](#fx-init) | sets factory up in this repository |
-| [`fx issues`](#fx-issues) | your issues and where each stands |
+| [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same |
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx shape 12`](#fx-shape) | design #12, then build, review and merge it |
 | [`fx build 12`](#fx-build) | carry #12's change on from where it stands |
@@ -182,7 +182,7 @@ Sets factory up in this repository. Run it again at any time; it offers only wha
 fx issues
 ```
 
-Lists the repository's open issues and where each stands. It writes nothing.
+Lists the repository's open issues and where each stands. It writes nothing. Running `fx` with no command does the same.
 
 ```
  #   KIND         STAGE            TITLE                              COST
