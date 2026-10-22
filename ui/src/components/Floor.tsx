@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { drawCat, petCat, underCat, type Cat, type CatColours } from '@/components/Cat'
+import { drawCat, petCat, tint, underCat, type Cat, type CatColours, type P, type Proj, type Rgb } from '@/components/Cat'
 import type { Issue } from '@/lib/issues'
 import { LANES, needsYou, type Run } from '@/lib/runs'
 
@@ -18,7 +18,6 @@ const LANE_NAMES = LANES.map((l) => l[0].toUpperCase() + l.slice(1))
 const laneX = (i: number) => -HALF + 1 + i * 2
 const flowX = (lane: number, prog: number) => -HALF + (lane + prog) * 2
 
-type Rgb = [number, number, number]
 type Part = { x: number; y: number; px: number; py: number; vx: number; vy: number; a: number; r: number; sp: number }
 type Swarm = {
   num: number
@@ -40,8 +39,6 @@ type Arrival = { issue: Card; lane: number; needs: boolean; note: string | null;
 type Colours = CatColours & { ink: Rgb; sig: Rgb; panel: Rgb; bg: Rgb; raised: string }
 type Cam = { tx: number; tz: number; pitch: number; dist: number; ax: number | null; ay: number | null }
 type Geo = { W: number; H: number; F: number; defAx: number; defAy: number; sp: number; cp: number; cy: number; cz: number }
-type P = { x: number; y: number; s: number }
-type Proj = (x: number, z: number, y?: number) => P
 export type S = {
   swarms: Swarm[]
   queue: Card[]
@@ -63,7 +60,6 @@ export type S = {
   catAt: { x: number; y: number; sc: number } | null
 }
 
-const tint = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})` // design-ok: the channels come from the tokens
 
 function hex(value: string): Rgb {
   const v = value.trim().replace('#', '')
@@ -94,10 +90,11 @@ type Props = {
   overhead: boolean
   active: boolean
   cat: boolean
+  onCat: () => void
   onSelect: (n: number | null) => void
 }
 
-export function Floor({ runs, queue, titles, selected, overhead, active, cat, onSelect }: Props) {
+export function Floor({ runs, queue, titles, selected, overhead, active, cat, onCat, onSelect }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const state = useRef<S>({
     swarms: [],
@@ -157,10 +154,7 @@ export function Floor({ runs, queue, titles, selected, overhead, active, cat, on
       onClick={(e) => {
         const hit = at(e)
         if (hit === null && underCat(s, e.nativeEvent.offsetX, e.nativeEvent.offsetY)) return petCat(s)
-        if (hit === null && e.detail === 3) {
-          s.catPreview = !s.catPreview
-          return
-        }
+        if (hit === null && e.detail === 3) return onCat()
         onSelect(hit)
       }}
     />
@@ -344,7 +338,7 @@ function draw(canvas: HTMLCanvasElement, s: S, t: number) {
   drawFloor(ctx, P, cfg)
   drawTrails(ctx, s, P, cfg)
   drawDeck(ctx, s, P, cfg, dt)
-  const idle = s.swarms.every((w) => w.status === 'leaving') && s.queue.length === 0 && !s.entering
+  const idle = s.swarms.every((w) => w.status === 'leaving') && s.queued.length === 0 && !s.entering
   drawCat(ctx, s, P, cfg, idle, G.W, G.H, dt)
   const order = s.swarms.slice().sort((p, q) => q.z - p.z)
   for (const w of order) drawSwarm(ctx, s, P, cfg, w, dt)

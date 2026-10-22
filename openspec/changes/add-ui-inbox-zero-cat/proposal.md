@@ -1,12 +1,12 @@
 ## Why
 
-At inbox zero the floor is empty. The prototype rewards that with a sleeping cat; this change ports it, last and optional, as the inventory asks.
+At inbox zero the floor is empty. The prototype rewards that with a sleeping cat; this change ports it. The feature inventory (`docs/ui-kickoff/design/feature-inventory.md`, E1) lists it last and optional.
 
 ## What Changes
 
-- When nothing runs and nothing is queued for a moment, the floor's particles form a sleeping rainbow cat in the Catppuccin accents, breathing, with a `z` drifting up now and then. It leaves when work arrives.
-- `z z z` on the Agents view, or a triple-click on empty floor, summons or dismisses it. Clicking the cat pets it: a pink heart (at most three) and a short purr. Hovering twitches an ear.
-- Under reduced motion the cat forms at once and sits still, with no purr, breath or `z`.
+- When nothing runs and nothing is queued for 1.5 s, the floor's particles form a sleeping rainbow cat in the Catppuccin accents, breathing, with a `z` drifting up now and then. It leaves when work arrives.
+- `z z z` within 1.2 s on the Agents view, or a triple-click on empty floor, summons the cat on a busy floor and dismisses a cat summoned that way. Clicking the cat pets it: a pink heart (at most three) and a short purr. Hovering twitches an ear.
+- Under reduced motion the cat forms at once, with no breath, purr or `z`.
 
 ## Capabilities
 

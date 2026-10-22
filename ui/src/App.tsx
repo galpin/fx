@@ -85,7 +85,7 @@ export function App() {
       zs.current = [...zs.current.filter((t) => now - t < 1200), now]
       if (zs.current.length >= 3) {
         zs.current = []
-        setCat(!cat)
+        setCat((c) => !c)
       }
     },
     Escape: () => (expanded ? toggleWorkspace() : focused && closeFocus()),
@@ -134,6 +134,7 @@ export function App() {
               selected={focused?.number ?? null}
               active={view === 'agents'}
               cat={cat}
+              onCat={() => setCat((c) => !c)}
               onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
               panel={panel(false)}
             />
