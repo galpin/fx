@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity } from '@/components/Activity'
+import { Agents } from '@/components/Agents'
+import { AgentPanel } from '@/components/AgentPanel'
+import { Workspace } from '@/components/Workspace'
 import { Header } from '@/components/Header'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
@@ -31,6 +34,7 @@ export function App() {
   const activity = useEvents(refetch)
   const [picked, setPicked] = useState<number | null>(null)
   const backlog = issues.filter(inBacklog)
+  const queued = issues.filter(inQueue)
   const selected = picked ?? backlog[0]?.number ?? null
   const titles = new Map(issues.map((i) => [i.number, i.title]))
 
@@ -38,6 +42,29 @@ export function App() {
   const unqueue = (n: number) => act(`issues/${n}/queue`, 'DELETE')
   const resume = (n: number) => act(`runs/${n}/resume`, 'POST').then(reloadRuns)
   const setLimit = (n: number) => act(`limit/${n}`, 'POST').then(reloadRuns)
+  const decide = (n: number) => (action: string, fields: Record<string, string> = {}) =>
+    act(`runs/${n}/decide`, 'POST', { action, ...fields }).then(reloadRuns)
+
+  const focused = view === 'agents' ? (runs.find((r) => r.number === selected) ?? null) : null
+  const focusedIssue = focused ? issues.find((i) => i.number === focused.number) : undefined
+  const [expanded, setExpanded] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [clip, setClip] = useState('')
+  // Measured every render while collapsed, so the clip-path transition has a start rect when expanding.
+  useLayoutEffect(() => {
+    const el = panelRef.current
+    if (!expanded && el) setClip(`inset(0 0 calc(100% - ${el.offsetHeight}px) calc(100% - ${el.offsetWidth}px) round 12px)`)
+  })
+  useEffect(() => {
+    if (!focused) setExpanded(false)
+  }, [focused])
+  const toggleWorkspace = () => setExpanded(!expanded)
+  const [cat, setCat] = useState(false)
+  const zs = useRef<number[]>([])
+  const closeFocus = () => {
+    setExpanded(false)
+    setPicked(null)
+  }
   const at = backlog.findIndex((i) => i.number === selected)
   const move = (by: number) => {
     const next = backlog[Math.min(backlog.length - 1, Math.max(0, at + by))]
@@ -51,12 +78,23 @@ export function App() {
     j: () => view === 'issues' && move(1),
     k: () => view === 'issues' && move(-1),
     q: () => view === 'issues' && at >= 0 && selected !== null && queue(selected),
+    e: () => focused && toggleWorkspace(),
+    z: () => {
+      if (view !== 'agents') return
+      const now = Date.now()
+      zs.current = [...zs.current.filter((t) => now - t < 1200), now]
+      if (zs.current.length >= 3) {
+        zs.current = []
+        setCat(!cat)
+      }
+    },
+    Escape: () => (expanded ? toggleWorkspace() : focused && closeFocus()),
   })
 
   const panel = (queueOpen: boolean) => (
     <Running
       runs={runs}
-      queue={issues.filter(inQueue)}
+      queue={queued}
       titles={titles}
       limit={limit}
       running={running}
@@ -69,7 +107,7 @@ export function App() {
   )
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex h-screen flex-col">
       <Header
         repo={repo}
         view={view}
@@ -86,15 +124,48 @@ export function App() {
           {error}
         </p>
       )}
-      <div className="relative flex min-h-[720px] flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <div className="stage relative flex min-w-0 flex-1 overflow-hidden">
           <section aria-label="Agents" className={`layer layer-agents bg-floor ${view === 'agents' ? '' : 'is-away'}`}>
-            <nav
-              aria-label="Running and queue"
-              className="absolute left-4 top-4 box-border flex max-h-[calc(100%-96px)] w-[320px] max-w-[calc(100%-32px)] flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg border border-input bg-background p-3"
-            >
-              {panel(false)}
-            </nav>
+            <Agents
+              runs={runs}
+              queue={queued}
+              titles={titles}
+              selected={focused?.number ?? null}
+              active={view === 'agents'}
+              cat={cat}
+              onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
+              panel={panel(false)}
+            />
+            {focused && (
+              <div
+                className="t-spatial pointer-events-none absolute inset-3 z-[15] rounded-lg transition-[clip-path]"
+                style={{ clipPath: expanded ? 'inset(0 round 12px)' : clip || undefined }}
+              >
+                <div
+                  ref={panelRef}
+                  inert={expanded}
+                  className={`t-spatial pointer-events-auto absolute right-0 top-0 max-h-full max-w-full overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${
+                    expanded ? 'opacity-0' : 'opacity-100'
+                  }`}
+                >
+                  <AgentPanel
+                    key={focused.number}
+                    run={focused}
+                    issue={focusedIssue}
+                    onExpand={toggleWorkspace}
+                    onClose={closeFocus}
+                    onDecide={decide(focused.number)}
+                    onResume={() => resume(focused.number)}
+                  />
+                </div>
+                {expanded && (
+                  <div className="pointer-events-auto absolute inset-0 overflow-hidden rounded-lg border border-input bg-card">
+                    <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} />
+                  </div>
+                )}
+              </div>
+            )}
           </section>
           <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background ${view === 'issues' ? '' : 'is-away'}`}>
             <div className="flex min-h-full flex-wrap items-stretch">
@@ -106,6 +177,8 @@ export function App() {
                 onQueue={queue}
                 onUnqueue={unqueue}
                 onOpenAgents={() => setView('agents')}
+                onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
+                onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
               />
               <aside
                 aria-label="Running and queue"

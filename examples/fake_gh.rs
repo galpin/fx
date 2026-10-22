@@ -202,6 +202,7 @@ fn main() {
             };
             let (add, remove) = (split("--add-label"), split("--remove-label"));
             let assignee = flag(&args, "--add-assignee").map(String::from);
+            let title = flag(&args, "--title").map(String::from);
             update(store, |store| {
                 let known = list(store, "labels");
                 if let Some(missing) = add.iter().find(|l| !known.contains(l)) {
@@ -211,6 +212,9 @@ fn main() {
                 let issue = &mut store["issues"][at];
                 if let Some(body) = body {
                     issue["body"] = json!(body);
+                }
+                if let Some(title) = title {
+                    issue["title"] = json!(title);
                 }
                 let mut labels = list(issue, "labels");
                 labels.retain(|l| !remove.contains(l));

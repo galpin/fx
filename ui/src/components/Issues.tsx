@@ -1,3 +1,5 @@
+import { Check, Pencil, X } from 'lucide-react'
+import { useState } from 'react'
 import { Label } from '@/components/Label'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
@@ -12,11 +14,13 @@ type Props = {
   onQueue: (n: number) => void
   onUnqueue: (n: number) => void
   onOpenAgents: () => void
+  onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
+  onComment: (n: number, body: string) => Promise<boolean>
 }
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, onOpenAgents }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, onOpenAgents, onEdit, onComment }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const issue = issues.find((i) => i.number === selected) ?? null
@@ -63,8 +67,11 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
       <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-auto">
         {issue ? (
           <Reader
+            key={issue.number}
             issue={issue}
             run={runs.find((r) => r.number === issue.number) ?? null}
+            onEdit={onEdit}
+            onComment={onComment}
             queuePosition={queue.findIndex((q) => q.number === issue.number)}
             queueLength={queue.length}
             onQueue={onQueue}
@@ -87,9 +94,46 @@ type ReaderProps = {
   onQueue: (n: number) => void
   onUnqueue: (n: number) => void
   onOpenAgents: () => void
+  onEdit: Props['onEdit']
+  onComment: Props['onComment']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, onOpenAgents }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, onOpenAgents, onEdit, onComment }: ReaderProps) {
+  const [editing, setEditing] = useState<'title' | 'body' | null>(null)
+  const [draft, setDraft] = useState('')
+  const [comment, setComment] = useState('')
+  const start = (field: 'title' | 'body') => {
+    setEditing(field)
+    setDraft(field === 'title' ? issue.title : issue.body)
+  }
+  const save = () => {
+    if (!editing) return
+    if (!draft.trim() || draft === issue[editing]) return setEditing(null)
+    onEdit(issue.number, { [editing]: draft }).then((ok) => ok && setEditing(null))
+  }
+  const post = () => {
+    const text = comment
+    setComment('')
+    onComment(issue.number, text).then((ok) => ok || setComment(text))
+  }
+  const keys = (e: React.KeyboardEvent, enterAlone: boolean) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Escape') setEditing(null)
+    if (e.key === 'Enter' && (enterAlone || e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      save()
+    }
+  }
+  const saveCancel = (
+    <>
+      <Button size="icon-lg" onClick={save} aria-label="Save" title={editing === 'title' ? 'Save (Enter)' : 'Save (Ctrl Enter)'}>
+        <Check strokeWidth={2} />
+      </Button>
+      <Button variant="outline" size="icon-lg" onClick={() => setEditing(null)} aria-label="Cancel" title="Cancel (Esc)" className="border-input bg-transparent">
+        <X strokeWidth={2} />
+      </Button>
+    </>
+  )
   const queued = queuePosition >= 0
   const merged = issue.phase === 'merged'
   const signal = run ? needsYou(run) : false
@@ -101,7 +145,31 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
         <span className="text-[13px] text-muted-foreground">
           <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
         </span>
-        <h1 className="m-0 text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">{issue.title}</h1>
+        {editing === 'title' ? (
+          <div className="flex items-center gap-2">
+            <label htmlFor="f-title" className="sr-only">
+              Issue title
+            </label>
+            <input
+              id="f-title"
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => keys(e, true)}
+              className="-ml-[11px] box-border min-w-0 flex-1 rounded-md border border-ring bg-popover px-2 py-1 text-2xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none"
+            />
+            {saveCancel}
+          </div>
+        ) : (
+          <div className="group flex items-start gap-2">
+            <h1 onClick={() => start('title')} className="m-0 flex-1 cursor-text text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">
+              {issue.title}
+            </h1>
+            <Button variant="ghost" size="icon" onClick={() => start('title')} aria-label="Edit title" className="t-micro text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
+              <Pencil strokeWidth={2} />
+            </Button>
+          </div>
+        )}
         {issue.labels.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {issue.labels.map((l) => (
@@ -146,7 +214,30 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
         )}
       </div>
 
-      <Markdown text={issue.body} className="text-sm leading-[1.6]" />
+      {editing === 'body' ? (
+        <div className="flex items-start gap-2">
+          <label htmlFor="f-body" className="sr-only">
+            Description, Markdown
+          </label>
+          <textarea
+            id="f-body"
+            autoFocus
+            rows={12}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => keys(e, false)}
+            className="-ml-[11px] box-border min-w-0 flex-1 resize-y rounded-md border border-ring bg-popover p-2.5 font-mono text-[13px] leading-[1.6] outline-none"
+          />
+          {saveCancel}
+        </div>
+      ) : (
+        <div className="group relative">
+          <Button variant="ghost" size="icon" onClick={() => start('body')} aria-label="Edit description" className="t-micro absolute -right-10 -top-1 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
+            <Pencil strokeWidth={2} />
+          </Button>
+          <Markdown text={issue.body} className="text-sm leading-[1.6]" />
+        </div>
+      )}
 
       <section aria-label="Comments" className="flex flex-col gap-3 border-t border-input pt-2">
         <h2 className="m-0 text-sm font-semibold">{issue.comments.length === 0 ? 'No comments' : comments(issue.comments.length)}</h2>
@@ -164,6 +255,32 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
             </div>
           </div>
         ))}
+        <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
+          <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+            Y
+          </span>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="f-comment" className="sr-only">
+              Add a comment
+            </label>
+            <textarea
+              id="f-comment"
+              rows={3}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && comment.trim()) post()
+              }}
+              placeholder="Add a comment"
+              className="box-border min-h-[72px] w-full resize-y rounded-md border border-input bg-popover px-4 py-3 text-sm leading-[1.5]"
+            />
+            <div className="flex justify-end">
+              <Button disabled={!comment.trim()} onClick={post} className="text-[13px]">
+                Comment
+              </Button>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   )

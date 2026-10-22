@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { token } from '@/lib/api'
 
 export type Event = { at: number; issue: number; type: string } & Record<string, unknown>
 
@@ -13,8 +14,7 @@ export function useEvents(onEvent: () => void) {
   const openRef = useRef(open)
   openRef.current = open
   useEffect(() => {
-    const token = new URLSearchParams(location.search).get('t') ?? ''
-    const source = new EventSource(`/api/events?t=${token}`)
+    const source = new EventSource(`/api/events?t=${token()}`)
     let timer: number | undefined
     let history = true
     const settle = window.setTimeout(() => (history = false), 1000)

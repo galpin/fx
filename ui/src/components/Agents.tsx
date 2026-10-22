@@ -1,0 +1,52 @@
+import { LayoutGrid, Pyramid } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Floor } from '@/components/Floor'
+import type { Issue } from '@/lib/issues'
+import type { Run } from '@/lib/runs'
+
+type Props = {
+  runs: Run[]
+  queue: Issue[]
+  titles: Map<number, string>
+  selected: number | null
+  active: boolean
+  cat: boolean
+  onSelect: (n: number | null) => void
+  panel: ReactNode
+}
+
+export function Agents({ runs, queue, titles, selected, active, cat, onSelect, panel }: Props) {
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const overhead = choice ?? runs.length > 12
+  return (
+    <>
+      <Floor runs={runs} queue={queue} titles={titles} selected={selected} overhead={overhead} active={active} cat={cat} onSelect={onSelect} />
+      <div role="group" aria-label="Camera" className="seg absolute bottom-5 left-6 flex gap-0.5 rounded-md border border-input bg-muted p-[3px]">
+        {[
+          { over: false, label: 'Angled view', icon: <Pyramid size={16} strokeWidth={2} aria-hidden="true" /> },
+          { over: true, label: 'Overhead view', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" /> },
+        ].map((v) => (
+          <button
+            key={v.label}
+            type="button"
+            aria-label={v.label}
+            title={v.label}
+            aria-pressed={overhead === v.over}
+            onClick={() => setChoice(v.over)}
+            className={`t-micro flex size-8 items-center justify-center rounded-sm transition-[background,color,box-shadow] ${
+              overhead === v.over ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--input)]' : 'text-muted-foreground'
+            }`}
+          >
+            {v.icon}
+          </button>
+        ))}
+      </div>
+      <nav
+        aria-label="Running and queue"
+        className="absolute left-4 top-4 box-border flex max-h-[calc(100%-96px)] w-[320px] max-w-[calc(100%-32px)] flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg border border-input bg-background p-3"
+      >
+        {panel}
+      </nav>
+    </>
+  )
+}

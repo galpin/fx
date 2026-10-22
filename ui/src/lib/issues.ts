@@ -24,25 +24,33 @@ export function useIssues() {
   const [repo, setRepo] = useState('')
   const [issues, setIssues] = useState<Issue[]>([])
   const [error, setError] = useState('')
-  const reload = useCallback(() => {
-    api<{ repo: string; issues: Issue[] }>('issues')
-      .then((r) => {
-        setRepo(r.repo)
-        setIssues(r.issues)
-        setError('')
-      })
-      .catch((e: Error) => setError(e.message))
-  }, [])
-  useEffect(reload, [reload])
+  const reload = useCallback(
+    () =>
+      api<{ repo: string; issues: Issue[] }>('issues')
+        .then((r) => {
+          setRepo(r.repo)
+          setIssues(r.issues)
+          setError('')
+        })
+        .catch((e: Error) => setError(e.message)),
+    [],
+  )
+  useEffect(() => {
+    reload()
+  }, [reload])
+  // Resolves with whether the write worked; the error line shows why it did not.
   const act = useCallback(
-    async (path: string, method: string) => {
+    async (path: string, method: string, body?: unknown) => {
+      let ok = true
       try {
-        await api(path, method)
+        await api(path, method, body)
         setError('')
       } catch (e) {
         setError((e as Error).message)
+        ok = false
       }
-      reload()
+      await reload()
+      return ok
     },
     [reload],
   )

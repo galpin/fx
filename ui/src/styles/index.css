@@ -123,3 +123,7 @@
 @media (max-width: 1100px) {
   .activity { position: absolute; right: 0; top: 0; bottom: 0; z-index: 25; box-shadow: var(--shadow-lg); }
 }
+
+.md input[type="checkbox"] { margin: 0 8px 0 0; vertical-align: -1px; accent-color: var(--foreground); }
+.md li:has(> input[type="checkbox"], > p > input[type="checkbox"]) { list-style: none; margin-left: -20px; }
+.md li:has(> input[type="checkbox"]:checked, > p > input[type="checkbox"]:checked) { color: var(--muted-foreground); }

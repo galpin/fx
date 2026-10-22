@@ -19,6 +19,7 @@ just eval [case...]         # real agents on evals/<case>, appends to evals/resu
 just design-check           # the front end against docs/design; run before any UI change is done
 just ui                     # build the page into ui/dist, which fx embeds; commit the result
 just ui-dev                 # Vite with hot reload against a running `fx ui --no-open --port 7777`
+just ui-test                # the page's unit tests (vitest)
 ```
 
 The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follows `docs/design/`. Its build, `ui/dist/`, is committed so `cargo build` needs only Rust.
