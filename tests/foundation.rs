@@ -86,3 +86,27 @@ fn refuses_to_run_outside_a_repository() {
         text(&out)
     );
 }
+
+#[test]
+fn a_command_that_outlives_its_limit_fails_with_its_output_and_leaves_nothing_running() {
+    use std::process::Command;
+    use std::time::Duration;
+
+    let mut command = Command::new("sh");
+    command.args(["-c", "echo started; sleep 300 & echo $!; wait"]);
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        sandbox::run(command, Duration::from_secs(1))
+    }))
+    .expect_err("run should panic");
+    let message = failure.downcast_ref::<String>().unwrap();
+    assert!(message.contains("started"), "{message}");
+    let pid: i32 = message
+        .lines()
+        .find_map(|l| l.trim().parse().ok())
+        .unwrap_or_else(|| panic!("sleeper's pid in {message}"));
+    let gone = (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        unsafe { libc::kill(pid, 0) != 0 }
+    });
+    assert!(gone, "sleep {pid} is still running");
+}

@@ -3,13 +3,63 @@
 
 use serde_json::{Value, json};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::fd::{FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+const LIMIT: Duration = Duration::from_secs(60);
+
+// Runs `command` in a process group of its own and panics, after killing the whole group, if it
+// has not exited within `limit`.
+pub fn run(mut command: Command, limit: Duration) -> Output {
+    let shown = format!("{:?}", command.get_args().collect::<Vec<_>>());
+    let mut child = command
+        .process_group(0)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let drain = |mut pipe: Box<dyn Read + Send>| {
+        thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = pipe.read_to_end(&mut bytes);
+            bytes
+        })
+    };
+    let stdout = drain(Box::new(child.stdout.take().unwrap()));
+    let stderr = drain(Box::new(child.stderr.take().unwrap()));
+    let started = Instant::now();
+    let mut status = None;
+    while started.elapsed() < limit {
+        status = child.try_wait().unwrap();
+        if status.is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let Some(status) = status else {
+        unsafe { libc::killpg(child.id() as i32, libc::SIGKILL) };
+        child.wait().unwrap();
+        let (stdout, stderr) = (stdout.join().unwrap(), stderr.join().unwrap());
+        panic!(
+            "fx {shown} did not finish within {limit:?}\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&stdout),
+            String::from_utf8_lossy(&stderr)
+        );
+    };
+    Output {
+        status,
+        stdout: stdout.join().unwrap(),
+        stderr: stderr.join().unwrap(),
+    }
+}
 
 // A repository with a fake gh and a scripted agent, in a temporary directory of its own.
 pub struct Sandbox {
@@ -126,10 +176,9 @@ impl Sandbox {
     }
 
     pub fn fx_with(&self, args: &[&str], env: &[(&str, &str)]) -> Output {
-        self.command(args, env)
-            .stdin(Stdio::null())
-            .output()
-            .unwrap()
+        let mut command = self.command(args, env);
+        command.stdin(Stdio::null());
+        run(command, LIMIT)
     }
 
     // Runs fx at a terminal with `typed` waiting, where `\x04` ends input as Ctrl-D does. Every
@@ -138,7 +187,9 @@ impl Sandbox {
         let (mut terminal, input) = pty();
         terminal.write_all(typed.as_bytes()).unwrap();
         terminal.write_all(&[4; 16]).unwrap();
-        let out = self.command(args, &[]).stdin(input).output().unwrap();
+        let mut command = self.command(args, &[]);
+        command.stdin(input);
+        let out = run(command, LIMIT);
         drop(terminal);
         out
     }
