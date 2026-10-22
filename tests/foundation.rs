@@ -46,7 +46,7 @@ fn help_still_lists_every_subcommand() {
         let out = sandbox.fx(&[flag]);
         let shown = text(&out);
         assert!(out.status.success(), "{shown}");
-        for command in ["init", "issues", "triage", "shape", "build", "settings"] {
+        for command in ["init", "issues", "triage", "go", "settings"] {
             assert!(shown.contains(command), "{flag}: {shown}");
         }
     }
