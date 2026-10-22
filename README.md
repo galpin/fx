@@ -88,6 +88,7 @@ You set which agents factory may start, and which models each **tier** runs on, 
 - **Roles pick a tier, not a model.** The scribe runs on `cheap`, the lead on `strong`, the builder on whatever tier the shaper chose, a second fix on `strong`, and every other role on `standard`. `roles.<role>.tier` changes a role's tier. factory takes the first model in the tier whose agent starts.
 - **Agents and tiers are yours, not the team's.** They live in your user settings, so each person runs factory on the agents they have. A repository can still ask for a stronger tier for a role.
 - **Without a settings file,** factory runs Claude Code, with `claude/haiku`, `claude/sonnet` and `claude/opus` as the three tiers.
+- **`limit`** is how many changes `fx ui` drives at once, default 2. It is yours, like `agents` and `tiers`.
 - **Pin the adapter's version** in `command`, so an adapter update doesn't change how bots behave mid-change.
 - **`env` sets variables on an agent's process,** for settings such as `OLLAMA_HOST` or `CLAUDE_CONFIG_DIR`: `"opencode": { "command": "opencode acp", "env": { "OLLAMA_HOST": "http://box:11434" } }`. Values are literal, with no `$HOME` or `~` expansion. A repository's `.factory/settings.jsonc` is committed, so keep secrets in your user settings.
 
@@ -336,10 +337,11 @@ fx ui
 fx ui --port 7777 --no-open
 ```
 
-Serves factory's web UI from the `fx` binary on `127.0.0.1`, prints its address and opens it in your default browser. Ctrl-C stops it.
+Serves factory's web UI from the `fx` binary on `127.0.0.1`, prints its address and opens it in your default browser. Ctrl-C stops it and cancels any bot it runs, as `fx go` does.
 
 - **One file.** The page is compiled into `fx`; nothing is read from disk and nothing is installed.
 - **Local only.** It listens on the loopback address, on a free port unless `--port` names one. The address carries a token that is new every start; a page without it gets nothing, so other local pages cannot reach the server.
+- **It drives the queue.** While it runs, it starts queued issues in number order, up to `limit` at once (a setting, default 2), and takes each change to its next stop exactly as `fx go` would. It never prompts. A change that needs you waits, labelled `fx: needs you`, until you act on it in a terminal (`fx go`, `fx merge`); the page's own actions come with the agent panel. A change that stopped mid-step, after a Ctrl-C say, waits too, for Resume in the page or `fx go`. `fx go` in a terminal still works beside it, since only one process can hold a change's lock, so the two never drive the same change.
 - **`--no-open`** prints the address without opening a browser, for a headless machine or a second window.
 
 ## Why a CLI

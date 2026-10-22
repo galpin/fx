@@ -44,6 +44,27 @@ pub struct Change {
     pub pull: Option<String>,
 }
 
+impl Next {
+    pub fn name(&self) -> (&'static str, Option<&'static str>, Option<&'static str>) {
+        match self {
+            Next::Shape { .. } => ("shape", Some("shape"), None),
+            Next::Approve => ("approve", Some("shape"), Some("approve")),
+            Next::Build => ("build", Some("build"), None),
+            Next::Step { .. } => ("step", Some("build"), None),
+            Next::Lead { .. } => ("lead", Some("build"), None),
+            Next::Ask { .. } => ("ask", Some("build"), Some("ask")),
+            Next::Checks => ("checks", Some("check"), None),
+            Next::Verify => ("verify", Some("check"), None),
+            Next::Checkpoint => ("checkpoint", Some("check"), Some("checkpoint")),
+            Next::Review => ("review", Some("review"), None),
+            Next::Message => ("message", Some("merge"), None),
+            Next::Merge => ("merge", Some("merge"), Some("merge")),
+            Next::Failed { .. } => ("failed", None, None),
+            Next::Gone => ("gone", None, None),
+        }
+    }
+}
+
 impl Change {
     pub fn open_findings(&self) -> Vec<&Finding> {
         self.findings
@@ -381,6 +402,46 @@ mod tests {
 
     fn next(events: &[Event]) -> Next {
         fold(events, false, false).unwrap().next
+    }
+
+    #[test]
+    fn every_next_has_a_name_and_the_stops_have_a_lane() {
+        let question = Question {
+            question: "q".into(),
+            options: vec![],
+            recommended: None,
+        };
+        let all = [
+            Next::Shape {
+                notes: String::new(),
+            },
+            Next::Approve,
+            Next::Build,
+            Next::Step {
+                goal: String::new(),
+                tier: Tier::Standard,
+            },
+            Next::Checks,
+            Next::Verify,
+            Next::Checkpoint,
+            Next::Review,
+            Next::Lead {
+                trouble: String::new(),
+            },
+            Next::Ask { question },
+            Next::Message,
+            Next::Merge,
+            Next::Failed {
+                reason: String::new(),
+            },
+            Next::Gone,
+        ];
+        for next in &all {
+            let (_, lane, stop) = next.name();
+            assert!(stop.is_none() || lane.is_some(), "{next:?}");
+        }
+        assert_eq!(Next::Merge.name(), ("merge", Some("merge"), Some("merge")));
+        assert_eq!(Next::Gone.name(), ("gone", None, None));
     }
 
     #[test]

@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '@/lib/api'
+
+export const LANES = ['shape', 'build', 'check', 'review', 'merge'] as const
+export type Lane = (typeof LANES)[number]
+export type Stop = 'approve' | 'checkpoint' | 'ask' | 'merge'
+
+export type Attempt = {
+  attempt: number
+  stage: string
+  role: string
+  model: string
+  at: number
+  outcome?: string
+  summary?: string
+  usd?: number
+  secs?: number
+}
+
+export type Run = {
+  number: number
+  branch: string
+  proposal: string | null
+  summary: string
+  pull: string | null
+  step: string
+  lane: Lane | null
+  stop: Stop | null
+  detail: unknown
+  driven: boolean
+  attempts: Attempt[]
+  usd: number
+}
+
+export const needsYou = (r: Run) => r.stop !== null
+
+const doing: Record<string, string> = {
+  shape: 'shaping',
+  build: 'building',
+  step: 'building',
+  lead: 'deciding',
+  checks: 'checking',
+  verify: 'verifying',
+  review: 'reviewing',
+  message: 'writing the message',
+}
+
+export function stateOf(r: Run): string {
+  if (r.stop === 'merge') return 'Ready for review'
+  if (r.step === 'failed') return 'Failed'
+  if (r.stop) return 'Has a question'
+  if (!r.driven) return 'Stopped'
+  return doing[r.step] ?? r.step
+}
+
+export function useRuns() {
+  const [state, setState] = useState({ limit: 0, running: 0, runs: [] as Run[] })
+  const reload = useCallback(() => {
+    api<typeof state>('runs')
+      .then(setState)
+      .catch(() => {})
+  }, [])
+  useEffect(reload, [reload])
+  return { ...state, reload }
+}

@@ -6,6 +6,7 @@ type Props = {
   repo: string
   view: View
   onView: (view: View) => void
+  needsYou: number
   dark: boolean
   onTheme: () => void
   activityOpen: boolean
@@ -13,7 +14,7 @@ type Props = {
   onActivity: () => void
 }
 
-export function Header({ repo, view, onView, dark, onTheme, activityOpen, unseen, onActivity }: Props) {
+export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity }: Props) {
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
       <div className="flex items-center gap-2">
@@ -38,6 +39,14 @@ export function Header({ repo, view, onView, dark, onTheme, activityOpen, unseen
             }`}
           >
             {v === 'issues' ? 'Issues' : 'Agents'}
+            {v === 'agents' && needsYou > 0 && (
+              <span
+                aria-label={needsYou === 1 ? '1 change needs you' : `${needsYou} changes need you`}
+                className="box-border flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-signal-soft px-[5px] text-xs text-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--signal)]"
+              >
+                {needsYou}
+              </span>
+            )}
           </button>
         ))}
       </div>

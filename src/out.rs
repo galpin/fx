@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::env;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 const DIM: Style = Style::new().dimmed();
 const BOLD: Style = Style::new().bold();
@@ -14,6 +14,7 @@ const WAITING: Style = AnsiColor::Yellow.on_default();
 const FAILED: Style = AnsiColor::Red.on_default();
 
 static INTERRUPTS: AtomicUsize = AtomicUsize::new(0);
+static NEVER_ASK: AtomicBool = AtomicBool::new(false);
 static PROMPT: Mutex<()> = Mutex::new(());
 
 thread_local! {
@@ -105,8 +106,12 @@ fn unattended() -> bool {
     env::var_os("FACTORY_YES").is_some()
 }
 
+pub fn never_ask() {
+    NEVER_ASK.store(true, Ordering::SeqCst);
+}
+
 pub fn can_ask() -> bool {
-    unattended() || io::stdin().is_terminal()
+    !NEVER_ASK.load(Ordering::SeqCst) && (unattended() || io::stdin().is_terminal())
 }
 
 fn tag_question(question: &str) -> String {
@@ -125,11 +130,11 @@ pub fn exclusive<T>(f: impl FnOnce() -> T) -> T {
 // Asks until the person picks a choice by its first letter. None when nobody can be asked or input
 // ends.
 pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
+    if !can_ask() {
+        return None;
+    }
     if unattended() {
         return choices.first()?.chars().next();
-    }
-    if !io::stdin().is_terminal() {
-        return None;
     }
     let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
     if interrupted() {
@@ -155,11 +160,11 @@ pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
 
 // One line of free text; None when nobody can be asked.
 pub fn ask(question: &str) -> Option<String> {
+    if !can_ask() {
+        return None;
+    }
     if unattended() {
         return Some(String::new());
-    }
-    if !io::stdin().is_terminal() {
-        return None;
     }
     let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
     if interrupted() {
@@ -186,6 +191,14 @@ mod tests {
     fn unlabelled_text_is_unchanged() {
         assert_eq!(tag("  a\n  b"), "  a\n  b");
         assert_eq!(tag_question("Go on?"), "Go on?");
+    }
+
+    #[test]
+    fn never_ask_turns_every_prompt_into_later() {
+        never_ask();
+        assert!(!can_ask());
+        assert_eq!(choose("Go on?", &["yes", "later"]), None);
+        assert_eq!(ask("Notes?"), None);
     }
 
     #[test]
