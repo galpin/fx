@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 
 // Ends every comment factory writes, so a verdict's basis can leave them out.
 pub const SIGNED: &str = "<!-- fx -->";
-const MARKER: &str = "<!-- fx:issue v1 ";
+pub const MARKER: &str = "<!-- fx:issue v1 ";
 const ORIGINAL: &str = "<details><summary>Original issue</summary>";
 const BRIEF: &str = include_str!("../briefs/triager.md");
 

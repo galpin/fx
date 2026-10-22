@@ -302,3 +302,22 @@ fn all_with_one_ready_issue_does_not_offer_to_shape() {
     assert!(out.status.success(), "{}", text(&out));
     assert!(!text(&out).contains("Shape it now?"), "{}", text(&out));
 }
+
+#[test]
+fn a_verdict_on_github_counts_on_a_computer_with_no_log() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Reminders", "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice.", "labels": ["bug", "fx: ready"] },
+        { "number": 13, "title": "Not planned", "body": "meh", "labels": ["wontfix"] },
+        { "number": 14, "title": "Untouched", "body": "x" }
+    ]));
+    let shown = text(&sandbox.fx(&["issues"]));
+    assert_eq!(shown.matches("not triaged").count(), 1, "{shown}");
+    assert!(shown.contains("not triaged · fx triage 14"), "{shown}");
+    assert!(!shown.contains("stale"), "{shown}");
+    sandbox.script(json!([{ "when": "Triage GitHub issue #14", "reply": ready("bug") }]));
+    let out = sandbox.fx(&["triage", "--all"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(sandbox.issue(12)["comments"].is_null());
+    assert!(sandbox.issue(13)["comments"].is_null());
+    assert!(sandbox.labels(14).contains(&"fx: ready".into()));
+}
