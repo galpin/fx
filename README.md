@@ -341,7 +341,7 @@ Serves factory's web UI from the `fx` binary on `127.0.0.1`, prints its address 
 
 - **One file.** The page is compiled into `fx`; nothing is read from disk and nothing is installed.
 - **Local only.** It listens on the loopback address, on a free port unless `--port` names one. The address carries a token that is new every start; a page without it gets nothing, so other local pages cannot reach the server.
-- **It drives the queue.** While it runs, it starts queued issues in number order, up to `limit` at once (a setting, default 2), and takes each change to its next stop exactly as `fx go` would. It never prompts. A change that needs you waits, labelled `fx: needs you`, until you act on it in a terminal (`fx go`, `fx merge`); the page's own actions come with the agent panel. A change that stopped mid-step, after a Ctrl-C say, waits too, for Resume in the page or `fx go`. `fx go` in a terminal still works beside it, since only one process can hold a change's lock, so the two never drive the same change.
+- **It drives the queue.** While it runs, it starts queued issues in number order, up to `limit` at once (a setting, default 2), and takes each change to its next stop exactly as `fx go` would. It never prompts. A change that needs you waits, labelled `fx: needs you`, until you act on it in the page's agent panel or in a terminal (`fx go`, `fx merge`). A change that stopped mid-step, after a Ctrl-C say, waits too, for Resume in the page or `fx go`. `fx go` in a terminal still works beside it, since only one process can hold a change's lock, so the two never drive the same change.
 - **`--no-open`** prints the address without opening a browser, for a headless machine or a second window.
 
 ## Why a CLI

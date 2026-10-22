@@ -19,4 +19,4 @@ Every proposal carries, besides Why, What Changes and Impact: **Design reference
 | 11 | `add-ui-issue-editing` | Inline edit of title and description (`gh issue edit`), the comment composer. |
 | 12 | `add-ui-inbox-zero-cat` | The easter egg. Last and optional. |
 
-Left for later: queue reorder (issue-number order until a long queue needs it), an interactive terminal and pause (needs a PTY and a per-change cancel), request changes, chat with agents, and everything the inventory marks out of scope.
+All twelve changes have landed on `feature/ui`. Left for later: queue reorder (issue-number order until a long queue needs it), an interactive terminal and pause (needs a PTY and a per-change cancel), request changes, chat with agents, and everything the inventory marks out of scope.
