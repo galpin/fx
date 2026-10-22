@@ -15,7 +15,7 @@ mod settings;
 mod skills;
 mod triage;
 
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 use clap::{ArgGroup, Parser, Subcommand};
 use std::collections::HashSet;
 use std::process::ExitCode;
@@ -45,9 +45,10 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Start or continue the issue's change until it needs you
+    /// Start or continue each issue's change until it needs you, e.g. `fx go 1 2 3`
     Go {
-        issue: u64,
+        #[arg(required = true)]
+        issues: Vec<u64>,
         /// Don't stop for approval; your first stop is the merge
         #[arg(long, conflicts_with = "yolo")]
         skip_approval: bool,
@@ -121,10 +122,10 @@ fn run(command: Command) -> Result<()> {
             triage_all(&ctx, issues, false)
         }
         Command::Go {
-            issue,
+            issues,
             skip_approval,
             yolo,
-        } => drive::go(&ctx, issue, skip_approval, yolo),
+        } => go_all(&ctx, issues, skip_approval, yolo),
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Path { issue } => drive::path(&ctx, issue),
         Command::Merge { issue } => drive::merge(&ctx, issue),
@@ -135,6 +136,55 @@ fn run(command: Command) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn go_all(ctx: &Ctx, mut issues: Vec<u64>, skip_approval: bool, yolo: bool) -> Result<()> {
+    let mut seen = HashSet::new();
+    issues.retain(|issue| seen.insert(*issue));
+    if let [issue] = issues[..] {
+        return drive::go(ctx, issue, skip_approval, yolo);
+    }
+    let results: Vec<(u64, Result<()>)> = std::thread::scope(|scope| {
+        let threads: Vec<_> = issues
+            .iter()
+            .map(|&issue| {
+                let thread = scope.spawn(move || {
+                    out::with_issue(issue, || drive::go(ctx, issue, skip_approval, yolo))
+                });
+                (issue, thread)
+            })
+            .collect();
+        threads
+            .into_iter()
+            .map(|(issue, thread)| {
+                let result = thread
+                    .join()
+                    .unwrap_or_else(|_| Err(anyhow!("the driver panicked")));
+                (issue, result)
+            })
+            .collect()
+    });
+    fold(results, out::interrupted())
+}
+
+fn fold(results: Vec<(u64, Result<()>)>, interrupted: bool) -> Result<()> {
+    let total = results.len();
+    let mut failed = 0;
+    for (issue, result) in results {
+        if let Err(e) = result
+            && !interrupted
+        {
+            out::failed(&format!("#{issue}: {e:#}"));
+            failed += 1;
+        }
+    }
+    if interrupted {
+        bail!("interrupted");
+    }
+    if failed > 0 {
+        bail!("{failed} of {total} issues failed");
+    }
+    Ok(())
 }
 
 fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_shape: bool) -> Result<()> {
@@ -168,4 +218,28 @@ fn triage_one(ctx: &Ctx, issue: u64, offer_shape: bool) -> Result<()> {
         return drive::go(ctx, issue, false, false);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fold_succeeds_when_every_change_does() {
+        assert!(fold(vec![(1, Ok(())), (2, Ok(()))], false).is_ok());
+    }
+
+    #[test]
+    fn fold_counts_failures() {
+        let results = vec![(1, Ok(())), (2, Err(anyhow!("boom")))];
+        let err = fold(results, false).unwrap_err();
+        assert_eq!(err.to_string(), "1 of 2 issues failed");
+    }
+
+    #[test]
+    fn fold_reports_an_interrupt_over_failures() {
+        let results = vec![(1, Ok(())), (2, Err(anyhow!("stopped")))];
+        let err = fold(results, true).unwrap_err();
+        assert_eq!(err.to_string(), "interrupted");
+    }
 }
