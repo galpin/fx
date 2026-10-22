@@ -431,6 +431,56 @@ fn a_refused_merge_leaves_the_change_ready_and_a_rerun_merges_it() {
 }
 
 #[test]
+fn a_transient_refusal_is_retried_and_the_change_merges() {
+    let sandbox = shaped_change();
+    let out = merge(
+        &sandbox,
+        &[
+            ("FAKE_GH_FLAKY_MERGE", "1"),
+            ("FX_MERGE_RETRY_WAIT_MS", "0"),
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 2);
+    assert!(types(&sandbox).contains(&"merged".to_string()));
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
+}
+
+#[test]
+fn a_transient_refusal_that_persists_ends_after_the_retries_and_a_rerun_merges() {
+    let sandbox = shaped_change();
+    let out = merge(
+        &sandbox,
+        &[
+            ("FAKE_GH_STUCK_MERGE", "1"),
+            ("FX_MERGE_RETRY_WAIT_MS", "0"),
+        ],
+    );
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("is not mergeable"), "{said}");
+    assert_eq!(calls(&sandbox, "pr merge"), 4);
+    assert!(!types(&sandbox).contains(&"merged".to_string()));
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+#[test]
+fn a_refusal_a_retry_cannot_fix_is_not_retried() {
+    let sandbox = shaped_change();
+    let out = merge(
+        &sandbox,
+        &[
+            ("FAKE_GH_REFUSE_MERGE", "1"),
+            ("FX_MERGE_RETRY_WAIT_MS", "0"),
+        ],
+    );
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+}
+
+#[test]
 fn a_pull_request_that_stays_open_is_not_recorded_as_merged() {
     let sandbox = shaped_change();
     let out = merge(&sandbox, &[("FAKE_GH_LEAVE_OPEN", "1")]);

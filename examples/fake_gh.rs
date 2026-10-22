@@ -2,7 +2,9 @@
 // the JSON store FAKE_GH_STORE names ({"issues": [{"number", "title", "body", "comments", "labels",
 // "assignees"}], "labels": [], "pulls": []}), and appends each command to <store>.calls. A pull
 // request merges by squashing its branch onto the base of the bare repository FAKE_GH_ORIGIN names;
-// FAKE_GH_REFUSE_MERGE makes GitHub refuse the merge, FAKE_GH_LEAVE_OPEN leaves it open.
+// FAKE_GH_REFUSE_MERGE makes GitHub refuse the merge, FAKE_GH_LEAVE_OPEN leaves it open,
+// FAKE_GH_FLAKY_MERGE=<n> makes the first n merge requests fail with a transient refusal, and
+// FAKE_GH_STUCK_MERGE makes every merge request fail with it.
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -305,6 +307,18 @@ fn main() {
             let n = number(2);
             if env::var_os("FAKE_GH_REFUSE_MERGE").is_some() {
                 fail("Pull request is not mergeable: the base branch policy prohibits the merge.");
+            }
+            let merges = fs::read_to_string(store.with_extension("calls"))
+                .unwrap()
+                .lines()
+                .filter(|line| line.starts_with("pr merge"))
+                .count();
+            let flaky = env::var("FAKE_GH_FLAKY_MERGE")
+                .ok()
+                .and_then(|n| n.parse::<usize>().ok())
+                .is_some_and(|n| merges <= n);
+            if flaky || env::var_os("FAKE_GH_STUCK_MERGE").is_some() {
+                fail("GraphQL: Pull Request is not mergeable (mergePullRequest)");
             }
             if env::var_os("FAKE_GH_LEAVE_OPEN").is_some() {
                 return;
