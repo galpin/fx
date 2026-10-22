@@ -116,6 +116,12 @@ fn tag_question(question: &str) -> String {
     }
 }
 
+// Runs f while no other change can prompt, so it owns the terminal.
+pub fn exclusive<T>(f: impl FnOnce() -> T) -> T {
+    let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    f()
+}
+
 // Asks until the person picks a choice by its first letter. None when nobody can be asked or input
 // ends.
 pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
@@ -126,6 +132,9 @@ pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
         return None;
     }
     let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    if interrupted() {
+        return None;
+    }
     let question = tag_question(question);
     let shown: Vec<String> = choices
         .iter()
@@ -153,6 +162,9 @@ pub fn ask(question: &str) -> Option<String> {
         return None;
     }
     let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    if interrupted() {
+        return None;
+    }
     print!("{WAITING}?{WAITING:#} {} ", tag_question(question));
     read_line()
 }
