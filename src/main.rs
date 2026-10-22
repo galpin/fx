@@ -24,11 +24,11 @@ use std::process::ExitCode;
 #[command(
     name = "fx",
     version,
-    about = "Turns GitHub issues into reviewed, shippable changes"
+    about = "Turns GitHub issues into reviewed, shippable changes. Bare `fx` lists issues"
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
@@ -96,7 +96,7 @@ impl Ctx {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     out::catch_interrupts();
-    match run(cli.command) {
+    match run(cli.command.unwrap_or(Command::Issues)) {
         Ok(()) if out::interrupted() => ExitCode::from(130),
         Ok(()) => ExitCode::SUCCESS,
         Err(_) if out::interrupted() => ExitCode::from(130),
