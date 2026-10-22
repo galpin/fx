@@ -24,10 +24,7 @@ const HEADER: [&str; 5] = ["#", "KIND", "STAGE", "TITLE", "COST"];
 const WIDTHS: [usize; 5] = [5, 12, 15, 40, 7];
 
 pub fn list(ctx: &Ctx) -> Result<()> {
-    let mut events: HashMap<u64, Vec<Event>> = HashMap::new();
-    for record in ctx.log.records()? {
-        events.entry(record.issue).or_default().push(record.event);
-    }
+    let events = events_by_issue(ctx)?;
     let mut spent: HashMap<u64, f64> = HashMap::new();
     for cost in ctx.log.costs()? {
         *spent.entry(cost.issue).or_default() += cost.usd;
@@ -73,6 +70,44 @@ pub fn list(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
+fn events_by_issue(ctx: &Ctx) -> Result<HashMap<u64, Vec<Event>>> {
+    let mut events: HashMap<u64, Vec<Event>> = HashMap::new();
+    for record in ctx.log.records()? {
+        events.entry(record.issue).or_default().push(record.event);
+    }
+    Ok(events)
+}
+
+pub fn untriaged(ctx: &Ctx) -> Result<Vec<u64>> {
+    let events = events_by_issue(ctx)?;
+    let mut numbers: Vec<u64> = ctx
+        .gh
+        .list()?
+        .iter()
+        .filter(|issue| {
+            let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
+            waiting_for_triage(issue, history)
+        })
+        .map(|issue| issue.number)
+        .collect();
+    numbers.sort_unstable();
+    Ok(numbers)
+}
+
+fn waiting_for_triage(issue: &Issue, events: &[Event]) -> bool {
+    !issue.has(NEEDS_YOU)
+        && !log::live(events)
+        && issue.phase() != Some(Phase::Queued)
+        && verdict_basis(events).is_none()
+}
+
+fn verdict_basis(events: &[Event]) -> Option<&String> {
+    events.iter().rev().find_map(|e| match e {
+        Event::Triaged { basis, .. } => Some(basis),
+        _ => None,
+    })
+}
+
 fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
     let n = issue.number;
     if issue.has(NEEDS_YOU) {
@@ -96,11 +131,7 @@ fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
     if issue.phase() == Some(Phase::Queued) {
         return (Standing::Queued, format!("fx shape {n}"));
     }
-    let basis = events.iter().rev().find_map(|e| match e {
-        Event::Triaged { basis, .. } => Some(basis),
-        _ => None,
-    });
-    let status = match basis {
+    let status = match verdict_basis(events) {
         None => format!("not triaged · fx triage {n}"),
         Some(basis) if *basis != triage::basis(issue) => format!("stale · fx triage {n}"),
         Some(_) => String::new(),

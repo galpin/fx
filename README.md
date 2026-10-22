@@ -138,7 +138,7 @@ fx shape 12      # design and estimate, then build, review and merge
 | --- | --- |
 | [`fx init`](#fx-init) | sets factory up in this repository |
 | [`fx issues`](#fx-issues) | your issues and where each stands |
-| [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? |
+| [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx shape 12`](#fx-shape) | design #12, then build, review and merge it |
 | [`fx build 12`](#fx-build) | carry #12's change on from where it stands |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
@@ -201,13 +201,14 @@ It lists what needs you first, then changes in flight, then the queue, then the 
 ```
 fx triage 12
 fx triage 1 2 3
+fx triage --all
 ```
 
-The triager reads #12, with its comments and attachments, and gives a verdict. Name several issues to triage each one in turn, in the order given; a number given twice is triaged once. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end.
+The triager reads #12, with its comments and attachments, and gives a verdict. Name several issues to triage each one in turn, in the order given; a number given twice is triaged once. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. `--all` triages every open issue that `fx issues` shows as `not triaged`, in issue-number order, and says how many it will do first. It skips issues with a verdict (stale ones too), a change in progress, a place in the queue or a needs-you mark; it can't be combined with issue numbers, and with nothing to triage it says so and exits `0`.
 
 | Verdict | What factory writes to the issue | Then |
 | --- | --- | --- |
-| **ready** | `fx: ready`, the kind label, the body in the issue format, and a verdict comment with notes for the shaper | with one number, asks `Shape it now? [y]es / [n]o`; yes carries on as `fx shape 12` |
+| **ready** | `fx: ready`, the kind label, the body in the issue format, and a verdict comment with notes for the shaper | with one number (not `--all`), asks `Shape it now? [y]es / [n]o`; yes carries on as `fx shape 12` |
 | **needs info** | `fx: needs info`, the body in the issue format with its gaps marked, and a comment with its questions for the reporter | exits |
 | **split** | `fx: split`, and a comment proposing one sub-issue per ask | exits. A person files the sub-issues |
 | **not planned** | `duplicate` or `wontfix`, and a comment linking the original | exits. A person closes the issue |
