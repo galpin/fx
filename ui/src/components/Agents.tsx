@@ -11,16 +11,17 @@ type Props = {
   selected: number | null
   active: boolean
   cat: boolean
+  onCat: () => void
   onSelect: (n: number | null) => void
   panel: ReactNode
 }
 
-export function Agents({ runs, queue, titles, selected, active, cat, onSelect, panel }: Props) {
+export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSelect, panel }: Props) {
   const [choice, setChoice] = useState<boolean | null>(null)
   const overhead = choice ?? runs.length > 12
   return (
     <>
-      <Floor runs={runs} queue={queue} titles={titles} selected={selected} overhead={overhead} active={active} cat={cat} onSelect={onSelect} />
+      <Floor runs={runs} queue={queue} titles={titles} selected={selected} overhead={overhead} active={active} cat={cat} onCat={onCat} onSelect={onSelect} />
       <div role="group" aria-label="Camera" className="seg absolute bottom-5 left-6 flex gap-0.5 rounded-md border border-input bg-muted p-[3px]">
         {[
           { over: false, label: 'Angled view', icon: <Pyramid size={16} strokeWidth={2} aria-hidden="true" /> },

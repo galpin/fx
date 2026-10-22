@@ -1,7 +1,7 @@
-// The inbox-zero cat from the prototype: particles that form a sleeping cat in the Catppuccin accents.
-type Rgb = [number, number, number]
-type Point = { x: number; y: number; s: number }
-type Proj = (x: number, z: number, y?: number) => Point
+// Ported from docs/design/prototype/floor.prototype.html (catShape, drawCat, petCat).
+export type Rgb = [number, number, number]
+export type P = { x: number; y: number; s: number }
+export type Proj = (x: number, z: number, y?: number) => P
 type Part = { x: number; y: number; vx: number; vy: number; ox: number; oy: number; tag: string; r: number }
 export type Cat = {
   state: 'forming' | 'sleeping' | 'leaving'
@@ -24,12 +24,9 @@ export type CatState = {
   reduced: boolean
 }
 
-const tint = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})` // design-ok: the channels come from the tokens
+export const tint = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})` // design-ok: the channels come from the tokens
 
-let shape: [number, number, string][] | null = null
-
-function catShape() {
-  if (shape) return shape
+const SHAPE: [number, number, string][] = (() => {
   const pts: [number, number, string][] = []
   const ring = (cx: number, cy: number, rx: number, ry: number, n: number, tag: string, a0 = 0, a1 = Math.PI * 2) => {
     for (let k = 0; k < n; k++) {
@@ -60,9 +57,10 @@ function catShape() {
   ring(-18, 3, 3.5, 2, 5, 'k')
   ring(-38, 13, 5, 3, 8, 'p')
   ring(-25, 14, 5, 3, 8, 'p')
-  shape = pts
   return pts
-}
+})()
+
+const HEADISH = new Set(['h', 'el', 'er', 'e', 'n', 'k'])
 
 export function petCat(s: CatState) {
   const cat = s.cat
@@ -82,7 +80,7 @@ export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg
   const want = s.catPreview || s.idleT > 1.5
   let cat = s.cat
   if (want && (!cat || cat.state === 'leaving')) {
-    const parts = catShape().map((p) => ({ x: Math.random() * W, y: H * (0.35 + Math.random() * 0.5), vx: 0, vy: 0, ox: p[0], oy: p[1], tag: p[2], r: Math.random() }))
+    const parts = SHAPE.map((p) => ({ x: Math.random() * W, y: H * (0.35 + Math.random() * 0.5), vx: 0, vy: 0, ox: p[0], oy: p[1], tag: p[2], r: Math.random() }))
     cat = s.cat = { state: 'forming', t: 0, parts, zT: 0, zs: [], twitch: 0, purr: 0, hearts: [] }
   } else if (!want && cat && cat.state !== 'leaving') {
     cat.state = 'leaving'
@@ -118,7 +116,7 @@ export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg
         ox += Math.sin(s.t * 61 + j * 1.7) * 0.9 * purr
         oy += Math.cos(s.t * 53 + j * 2.3) * 0.9 * purr
       }
-      const headish = ['h', 'el', 'er', 'e', 'n', 'k'].includes(p.tag)
+      const headish = HEADISH.has(p.tag)
       if (p.tag === 'er') {
         ox += tw * 3
         oy -= tw * 3
@@ -155,7 +153,11 @@ export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg
     const h0 = Math.floor(hf)
     const h1 = (h0 + 1) % nR
     const hu = hf - h0
-    let rc = [0, 1, 2].map((i) => Math.round(RB[h0][i] + (RB[h1][i] - RB[h0][i]) * hu)) as Rgb
+    let rc: Rgb = [
+      Math.round(RB[h0][0] + (RB[h1][0] - RB[h0][0]) * hu),
+      Math.round(RB[h0][1] + (RB[h1][1] - RB[h0][1]) * hu),
+      Math.round(RB[h0][2] + (RB[h1][2] - RB[h0][2]) * hu),
+    ]
     if (p.tag === 'n' || p.tag === 'k') rc = cfg.pink
     ctx.strokeStyle = tint(rc, alpha * (p.tag === 'k' ? 0.7 : 1))
     ctx.lineWidth = p.tag === 'e' ? 1.4 : 1.9
