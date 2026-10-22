@@ -37,3 +37,7 @@ eval *cases:
 # Run fx from source, such as `just fx issues`
 fx *args:
     cargo run --quiet -- {{args}}
+
+# Check changed front-end files against the design language (docs/design); `--all` for everything
+design-check *args="--changed":
+    node .claude/skills/design-language/scripts/check.mjs {{args}}
