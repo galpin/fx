@@ -349,10 +349,10 @@ factory checks the format before the merge and sends a message that breaks it ba
 | --- | --- |
 | `fx init` | sets up the repository, as a change of its own |
 | `fx issues` | your issues, their stage, and what waits on you. Bare `fx` does the same |
-| `fx triage 12` | triages #12, then offers to shape it if it's ready |
-| `fx shape 12` | queues and shapes #12, then carries it through the build to the merge |
-| `fx build 12` | carries #12's change on from where it stands: stopped, or waiting on you |
-| `fx build 12 --yolo` | builds #12 now, skipping triage, the proposal and approval |
+| `fx triage 12` | triages #12, then offers to start it if it's ready |
+| `fx go 12` | starts #12's change, or carries it on from where it stands, until it needs you |
+| `fx go 12 --skip-approval` | the same, without stopping at the proposal: the first stop is the merge |
+| `fx go 12 --yolo` | builds #12 now, skipping triage, the proposal and approval |
 | `fx merge 12` | merges #12's ready change through a pull request, as one commit |
 | `fx drop 12` | drops #12's change. The only command that throws work away |
 | `fx settings` | each setting and the file it comes from |
@@ -360,7 +360,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 **The CLI is interactive.** A command drives its change in the foreground, and when the change needs you it asks you there and then:
 
 ```
-$ fx shape 12
+$ fx go 12
   shaping #12 … proposal written · estimate $1.20–$2.10
   Approve? [y]es / [r]evise / [d]rop / [l]ater: y
   building #12 … builder done · checks pass · review: 2 findings
@@ -372,7 +372,7 @@ $ fx shape 12
 ```
 
 - **Every stop asks:** approval, a checkpoint (go on or revise), a question, and the merge.
-- **Later** exits. The change waits on you, labelled `fx: needs you`, and `fx build 12` asks again.
+- **Later** exits. The change waits on you, labelled `fx: needs you`, and `fx go 12` asks again.
 - **Without a terminal,** a command stops wherever the change needs you and exits. There is no way to approve or answer without one until the server.
 - **Exit codes:** `0` when the change merged or waits on you, `1` when it failed, `130` when interrupted.
 
@@ -385,8 +385,8 @@ What stopping leaves behind:
 | Stopped during | What's left | Carrying on |
 | --- | --- | --- |
 | triage | nothing: the verdict and labels are written only when triage finishes | `fx triage 12` triages afresh |
-| shaping | the partial proposal, in the change's worktree | `fx build 12` starts the shaper again, with that proposal in front of it |
-| the build, a fix or review | the worktree as the bot left it, with `tasks.md` showing what's done | `fx build 12` reruns the interrupted step in the same worktree |
+| shaping | the partial proposal, in the change's worktree | `fx go 12` starts the shaper again, with that proposal in front of it |
+| the build, a fix or review | the worktree as the bot left it, with `tasks.md` showing what's done | `fx go 12` reruns the interrupted step in the same worktree |
 | a merge | your branch untouched: a merge stops before the squash | `fx merge 12` starts again from the rebase |
 
 The stage label doesn't move: a stopped change is still building, with nothing driving it. `fx issues` shows it as **stopped**, with the command that carries it on. Only `fx drop` discards work.

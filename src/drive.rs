@@ -141,9 +141,18 @@ fn describe(call: &LeadCall) -> String {
     }
 }
 
-pub fn shape(ctx: &Ctx, number: u64, skip_approval: bool) -> Result<()> {
-    if log::live(&ctx.log.events(number)?) {
-        bail!("#{number} already has a change; run `fx build {number}` to continue it");
+pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool) -> Result<()> {
+    let live = log::live(&ctx.log.events(number)?);
+    if live && yolo {
+        bail!("#{number} already has a change; run `fx go {number}` to continue it");
+    }
+    if live {
+        return drive(ctx, number, skip_approval, ctx.project.lock(number)?);
+    }
+    if yolo {
+        let lock = ctx.project.lock(number)?;
+        start(ctx, &ctx.gh.view(number)?, true)?;
+        return drive(ctx, number, false, lock);
     }
     let issue = ctx.gh.view(number)?;
     let fresh = verdict(ctx, number)?.filter(|(_, basis)| *basis == triage::basis(&issue));
@@ -156,20 +165,6 @@ pub fn shape(ctx: &Ctx, number: u64, skip_approval: bool) -> Result<()> {
     drive(ctx, number, skip_approval, lock)
 }
 
-pub fn build(ctx: &Ctx, number: u64, yolo: bool) -> Result<()> {
-    let live = log::live(&ctx.log.events(number)?);
-    let lock = ctx.project.lock(number)?;
-    match (live, yolo) {
-        (true, true) => {
-            bail!("#{number} already has a change; run `fx build {number}` to continue it")
-        }
-        (false, false) => bail!("#{number} has no change; run `fx shape {number}` to start one"),
-        (false, true) => start(ctx, &ctx.gh.view(number)?, true)?,
-        (true, false) => {}
-    }
-    drive(ctx, number, false, lock)
-}
-
 pub fn diff(ctx: &Ctx, number: u64) -> Result<()> {
     let events = ctx.log.events(number)?;
     let started = log::current(&events).first().filter(|_| log::live(&events));
@@ -178,7 +173,7 @@ pub fn diff(ctx: &Ctx, number: u64) -> Result<()> {
     };
     let worktree = ctx.project.worktree(number);
     if !worktree.is_dir() {
-        bail!("#{number}'s worktree is missing; run `fx build {number}` to continue the change");
+        bail!("#{number}'s worktree is missing; run `fx go {number}` to continue the change");
     }
     let fork = git(&worktree, &["merge-base", base, "HEAD"])?;
     git::show(&worktree, &["diff", &fork])
@@ -190,7 +185,7 @@ pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
     match current(ctx, &events).map(|c| c.next) {
         Some(Next::Merge) => drive(ctx, number, false, lock),
         Some(Next::Gone) | None => bail!("#{number} has no change to merge"),
-        Some(_) => bail!("#{number} is not ready to merge; run `fx build {number}` to continue it"),
+        Some(_) => bail!("#{number} is not ready to merge; run `fx go {number}` to continue it"),
     }
 }
 
@@ -320,8 +315,8 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
         };
         let next = change.next.clone();
         let carry_on = match next.clone() {
-            Next::Shape { notes } => at.shape(&notes, skip_approval)?,
-            Next::Approve => at.approve()?,
+            Next::Shape { notes } => at.shape(&notes)?,
+            Next::Approve => at.approve(skip_approval)?,
             Next::Build => at.build(None, change.tier)?,
             Next::Step { goal, tier } => at.build(Some(&goal), tier)?,
             Next::Checks => at.checks()?,
@@ -425,7 +420,7 @@ impl Steps<'_> {
         }
     }
 
-    fn shape(&self, notes: &str, skip_approval: bool) -> Result<bool> {
+    fn shape(&self, notes: &str) -> Result<bool> {
         self.label(Phase::Shaping, false)?;
         let reproduce = match (
             self.ctx.settings.settings.verify.as_deref(),
@@ -527,13 +522,6 @@ impl Steps<'_> {
                 files: shape.files.clone(),
             },
         )?;
-        if skip_approval {
-            self.ctx
-                .log
-                .append(self.number, Event::Approved { automatic: true })?;
-            out::done(&format!("shaped #{}: {}", self.number, shape.summary));
-            self.show_estimate()?;
-        }
         Ok(true)
     }
 
@@ -545,8 +533,16 @@ impl Steps<'_> {
         Ok(())
     }
 
-    fn approve(&self) -> Result<bool> {
+    fn approve(&self, skip_approval: bool) -> Result<bool> {
         let change = self.change;
+        if skip_approval {
+            self.ctx
+                .log
+                .append(self.number, Event::Approved { automatic: true })?;
+            out::done(&format!("shaped #{}: {}", self.number, change.summary));
+            self.show_estimate()?;
+            return Ok(true);
+        }
         out::heading(&format!("#{} {}", self.number, self.issue.title));
         out::step(&change.summary);
         if let Some(proposal) = &change.proposal {
@@ -593,7 +589,7 @@ impl Steps<'_> {
 
     pub(crate) fn later(&self, why: &str) -> Result<bool> {
         out::waiting(&format!(
-            "#{} {why}; `fx build {}` picks it up",
+            "#{} {why}; `fx go {}` picks it up",
             self.number, self.number
         ));
         Ok(false)

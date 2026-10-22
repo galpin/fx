@@ -15,7 +15,7 @@ An eval case SHALL be a directory `evals/<case>/` holding `project/`, `case.json
 
 ### Requirement: Running evals
 
-`just eval [case...]` SHALL run each named case, or every case when none is named, with real agents, and SHALL NOT be part of `just check`. For each case the runner SHALL copy `project/` into a temporary directory and commit it, serve the case's issue as issue 1 through the fake `gh`, set `FACTORY_HOME` to a temporary directory holding a copy of the person's `~/.factory/settings.jsonc`, run `fx triage 1`, and then run `fx shape 1` with `FACTORY_YES=1` unless the case expects `needs_info`.
+`just eval [case...]` SHALL run each named case, or every case when none is named, with real agents, and SHALL NOT be part of `just check`. For each case the runner SHALL copy `project/` into a temporary directory and commit it, serve the case's issue as issue 1 through the fake `gh`, set `FACTORY_HOME` to a temporary directory holding a copy of the person's `~/.factory/settings.jsonc`, run `fx triage 1`, and then run `fx go 1` with `FACTORY_YES=1` unless the case expects `needs_info`.
 
 #### Scenario: Named cases only
 - **WHEN** the person runs `just eval vague`
@@ -39,7 +39,7 @@ A case SHALL pass only if the triage verdict recorded in the event log equals th
 
 #### Scenario: Needs info matches
 - **WHEN** a case expects `needs_info` and triage returns `needs_info`
-- **THEN** the case passes and `fx shape` is not run
+- **THEN** the case passes and `fx go` is not run
 
 #### Scenario: Merged but the check fails
 - **WHEN** the verdict matches and the issue merges but the check command fails with `hidden/` in place

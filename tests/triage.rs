@@ -300,7 +300,7 @@ fn all_with_one_ready_issue_does_not_offer_to_shape() {
     sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("bug") }]));
     let out = sandbox.fx_typing(&["triage", "--all"], "y\n");
     assert!(out.status.success(), "{}", text(&out));
-    assert!(!text(&out).contains("Shape it now?"), "{}", text(&out));
+    assert!(!text(&out).contains("Start it now?"), "{}", text(&out));
 }
 
 #[test]

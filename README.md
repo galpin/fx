@@ -127,10 +127,10 @@ Then work through an issue:
 ```sh
 fx issues        # your issues and where each stands
 fx triage 12     # is #12 clear enough to work on?
-fx shape 12      # design and estimate, then build, review and merge
+fx go 12         # start or continue #12 until it needs you
 ```
 
-`fx shape` runs in your terminal and asks you at each stop: approve the design, answer a question, merge the result. Answer **later** and it exits, leaving the change waiting for you; `fx build 12` carries it on. Ctrl-C stops the change without losing anything. Every command names the change by its issue number.
+`fx go` runs in your terminal and asks you at each stop: approve the design, answer a question, merge the result. Answer **later** and it exits, leaving the change waiting for you; `fx go 12` carries it on. Ctrl-C stops the change without losing anything. Every command names the change by its issue number.
 
 ## Commands
 
@@ -139,8 +139,7 @@ fx shape 12      # design and estimate, then build, review and merge
 | [`fx init`](#fx-init) | sets factory up in this repository |
 | [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same |
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
-| [`fx shape 12`](#fx-shape) | design #12, then build, review and merge it |
-| [`fx build 12`](#fx-build) | carry #12's change on from where it stands |
+| [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
@@ -152,7 +151,7 @@ fx shape 12      # design and estimate, then build, review and merge
 - **Where it runs.** Every command needs a git repository whose `origin` is on GitHub, with `gh` signed in. Anywhere else, it says so and exits `1`.
 - **Issue numbers only.** A change is named by its issue number. One issue has at most one live change, so `12` is enough. You never type a change id or a branch name.
 - **Interactive.** A command drives its change in the foreground and asks you whenever the change needs you. Each stop prints the change's pull request link as `pull request: <url>` just before it asks, when the change has one. Each prompt offers **later**, which exits and leaves the change waiting for you, labelled `fx: needs you`. Without a terminal, a command never prompts. It stops wherever the change needs you.
-- **Exiting stops; it never undoes.** Ctrl-C asks the bot to cancel, records what it spent, and exits; a second Ctrl-C kills it at once. Closing the terminal does the same. The change keeps everything done so far, and `fx build 12` carries it on. Only `fx drop` throws work away.
+- **Exiting stops; it never undoes.** Ctrl-C asks the bot to cancel, records what it spent, and exits; a second Ctrl-C kills it at once. Closing the terminal does the same. The change keeps everything done so far, and `fx go 12` carries it on. Only `fx drop` throws work away.
 - **One driver per change.** A command that drives a change holds its lock. A second one refuses and names the process that holds it.
 - **Output.** A command prints one line per step as the step finishes, with its cost. At the end it prints where the change stands and the cost so far.
 - **Exit codes.** A command exits `0` when it finished or the change waits on you, `1` when the change failed or the command refused, and `130` when you interrupted it.
@@ -187,7 +186,7 @@ Lists the repository's open issues and where each stands. It writes nothing. Run
 ```
  #   KIND         STAGE            TITLE                              COST
  12  bug          ready to merge   Reminders send twice               $1.64   needs you
- 15  enhancement  building         Team defaults for reminder time    $0.90   stopped · fx build 15
+ 15  enhancement  building         Team defaults for reminder time    $0.90   stopped · fx go 15
  18  bug          proposed         Rate-limit headers missing         $0.40   needs you
  21  enhancement  queued           Snooze from the notification
  22  bug          needs info       Crash on login
@@ -208,7 +207,7 @@ The triager reads #12, with its comments and attachments, and gives a verdict. N
 
 | Verdict | What factory writes to the issue | Then |
 | --- | --- | --- |
-| **ready** | `fx: ready`, the kind label, the body in the issue format, and a verdict comment with notes for the shaper | with one number (not `--all`), asks `Shape it now? [y]es / [n]o`; yes carries on as `fx shape 12` |
+| **ready** | `fx: ready`, the kind label, the body in the issue format, and a verdict comment with notes for the shaper | with one number (not `--all`), asks `Start it now? [y]es / [n]o`; yes carries on as `fx go 12` |
 | **needs info** | `fx: needs info`, the body in the issue format with its gaps marked, and a comment with its questions for the reporter | exits |
 | **split** | `fx: split`, and a comment proposing one sub-issue per ask | exits. A person files the sub-issues |
 | **not planned** | `duplicate` or `wontfix`, and a comment linking the original | exits. A person closes the issue |
@@ -218,13 +217,15 @@ The triager reads #12, with its comments and attachments, and gives a verdict. N
 - Whatever the verdict, triage ends by printing the issue's URL, so you can open it from the terminal.
 - An issue with a live change can't be triaged again.
 
-### fx shape
+### fx go
 
 ```
-fx shape 12
+fx go 12
+fx go 12 --skip-approval
+fx go 12 --yolo
 ```
 
-Takes #12 from the queue to the merge, asking you at each stop.
+Starts or continues #12's change until it needs you, asking you at each stop. With no change yet it starts one and takes it from the queue to the merge. With a live change, whether it stopped or was left waiting on you, it carries it on from where it stands.
 
 1. **Triages first** when #12 has no fresh `ready` verdict. Any other verdict ends the command there.
 2. **Queues** #12 by labelling it `fx: queued`, and makes its change, a branch and a worktree from your current branch. factory never touches your own checkout.
@@ -232,20 +233,11 @@ Takes #12 from the queue to the merge, asking you at each stop.
 4. **Asks** `Approve? [y]es / [r]evise / [d]rop / [l]ater`, after printing the proposal's summary, its estimate and its overlaps, and the pull request's link. The issue is labelled `fx: proposed` and `fx: needs you` while it waits.
    - **revise** asks for your notes, shapes again, and asks again;
    - **drop** does what `fx drop 12` does;
-   - **yes** assigns the issue to you and carries on as `fx build 12`.
+   - **yes** assigns the issue to you and carries on.
 
 When the shaper finds one ask too big for one change, it proposes a split instead. factory labels the issue `fx: split`, comments with the sub-issues in the order to build them, and drops the change.
 
-When the issue already has a change, `fx shape` refuses and prints the command that carries it on.
-
-### fx build
-
-```
-fx build 12
-fx build 12 --yolo
-```
-
-Carries #12's change on from where it stands, whether it stopped or was left waiting on you, and asks again at any stop it reaches.
+**`--skip-approval`** doesn't stop at the proposal: the first stop is the merge. factory records the approval as automatic and still prints the proposal's summary and estimate. On a change already waiting for approval, it approves it and carries on. It can't be combined with `--yolo`.
 
 The rest of the process, in order:
 1. **Build**, labelled `fx: building`. One builder works through the proposal's tasks in the change's worktree.
@@ -260,9 +252,9 @@ The rest of the process, in order:
 Along the way:
 - **Questions.** When the lead needs you, it prints the pull request's link, then asks with numbered options and its recommendation marked, or you answer in your own words.
 - **A stale proposal.** When the specs a proposal touches change on the base branch, factory shapes it again and asks for your approval again.
-- **Failure.** When the lead gives up, factory labels the issue `fx: failed`, prints the reason, and exits `1`. It keeps the worktree for you to look at until you drop it. A stuck shaper or lead doesn't fail the change; it waits, and `fx build` tries again.
+- **Failure.** When the lead gives up, factory labels the issue `fx: failed`, prints the reason, and exits `1`. It keeps the worktree for you to look at until you drop it. A stuck shaper or lead doesn't fail the change; it waits, and `fx go` tries again.
 
-**`--yolo`** starts a change for an issue that has none, and builds it straight away. It skips triage, the proposal and your approval, and works without OpenSpec. Checks, verify, review and your merge still apply.
+**`--yolo`** starts a change for an issue that has none, and builds it straight away. It skips triage, the proposal and your approval, and works without OpenSpec. Checks, verify, review and your merge still apply. It refuses an issue that already has a change.
 
 ### fx diff
 

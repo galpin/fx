@@ -145,7 +145,7 @@ fn run(case: &Case) -> Row {
     let mut errored = !sandbox.fx(&["triage", "1"]);
     let mut verdict = sandbox.verdict();
     if case.expect != "needs_info" && !errored {
-        errored = !sandbox.fx(&["shape", "1"]);
+        errored = !sandbox.fx(&["go", "1"]);
     }
     if verdict.is_empty() {
         verdict = sandbox.verdict();

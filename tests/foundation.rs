@@ -20,7 +20,7 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
             .unwrap_or_else(|| panic!("{n} in {shown}"))
     };
     assert!(at("18") < at("21") && at("21") < at("23"), "{shown}");
-    assert!(shown.contains("needs you · fx build 18"), "{shown}");
+    assert!(shown.contains("needs you · fx go 18"), "{shown}");
     assert!(shown.contains("not triaged · fx triage 23"), "{shown}");
     assert!(
         !shown.contains('\u{1b}'),
@@ -46,7 +46,7 @@ fn help_still_lists_every_subcommand() {
         let out = sandbox.fx(&[flag]);
         let shown = text(&out);
         assert!(out.status.success(), "{shown}");
-        for command in ["init", "issues", "triage", "shape", "build", "settings"] {
+        for command in ["init", "issues", "triage", "go", "settings"] {
             assert!(shown.contains(command), "{flag}: {shown}");
         }
     }

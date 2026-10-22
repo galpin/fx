@@ -45,17 +45,13 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Design the issue, then build, review and merge it
-    Shape {
+    /// Start or continue the issue's change until it needs you
+    Go {
         issue: u64,
-        /// Build without stopping for approval; your first stop is the merge
-        #[arg(long)]
+        /// Don't stop for approval; your first stop is the merge
+        #[arg(long, conflicts_with = "yolo")]
         skip_approval: bool,
-    },
-    /// Continue the issue's change from where it stands
-    Build {
-        issue: u64,
-        /// Build now, skipping triage, the proposal and approval
+        /// Start now, skipping triage, the proposal and approval
         #[arg(long)]
         yolo: bool,
     },
@@ -122,11 +118,11 @@ fn run(command: Command) -> Result<()> {
             out::step(&format!("Triaging {} issues", issues.len()));
             triage_all(&ctx, issues, false)
         }
-        Command::Shape {
+        Command::Go {
             issue,
             skip_approval,
-        } => drive::shape(&ctx, issue, skip_approval),
-        Command::Build { issue, yolo } => drive::build(&ctx, issue, yolo),
+            yolo,
+        } => drive::go(&ctx, issue, skip_approval, yolo),
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
@@ -165,8 +161,8 @@ fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_shape: bool) -> Result<
 
 fn triage_one(ctx: &Ctx, issue: u64, offer_shape: bool) -> Result<()> {
     let ready = triage::triage(ctx, issue)?.state == report::Triage::Ready;
-    if offer_shape && ready && out::choose("Shape it now?", &["yes", "no"]) == Some('y') {
-        return drive::shape(ctx, issue, false);
+    if offer_shape && ready && out::choose("Start it now?", &["yes", "no"]) == Some('y') {
+        return drive::go(ctx, issue, false, false);
     }
     Ok(())
 }
