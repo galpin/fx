@@ -1,5 +1,7 @@
 use crate::change::Next;
+use crate::drive::Decision;
 use crate::gh::Phase;
+use crate::git::git;
 use crate::log::{Event, Record};
 use crate::ui::Driver;
 use crate::{Ctx, drive, issues, log};
@@ -9,7 +11,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use tiny_http::Method;
 
-pub fn handle(driver: &Arc<Driver>, method: &Method, path: &str) -> Result<Option<Value>> {
+pub fn handle(
+    driver: &Arc<Driver>,
+    method: &Method,
+    path: &str,
+    body: &str,
+) -> Result<Option<Value>> {
     let ctx = &driver.ctx;
     let parts: Vec<&str> = path.trim_start_matches("/api/").split('/').collect();
     let value = match (method, parts.as_slice()) {
@@ -34,9 +41,83 @@ pub fn handle(driver: &Arc<Driver>, method: &Method, path: &str) -> Result<Optio
             ctx.gh.label(n, None, false, &[], &[])?;
             json!({})
         }
+        (Method::Post, ["issues", n]) => {
+            let n = number(n)?;
+            let body: Value = serde_json::from_str(body).unwrap_or_default();
+            if let Some(title) = body["title"]
+                .as_str()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+            {
+                ctx.gh.edit_title(n, title)?;
+            }
+            if let Some(text) = body["body"].as_str().filter(|t| !t.trim().is_empty()) {
+                ctx.gh.edit_body(n, text)?;
+            }
+            json!({})
+        }
+        (Method::Post, ["issues", n, "comments"]) => {
+            let n = number(n)?;
+            let body: Value = serde_json::from_str(body).unwrap_or_default();
+            let Some(text) = body["body"]
+                .as_str()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+            else {
+                bail!("`body` is needed");
+            };
+            ctx.gh.comment(n, text)?;
+            json!({})
+        }
         (Method::Get, ["runs"]) => runs(driver)?,
+        (Method::Get, ["runs", n, "spec"]) => spec(ctx, number(n)?)?,
+        (Method::Get, ["runs", n, "diff"]) => diff(ctx, number(n)?)?,
+        (Method::Get, ["runs", n, "transcript"]) => transcript(ctx, number(n)?)?,
         (Method::Post, ["runs", n, "resume"]) => {
             driver.start(number(n)?)?;
+            json!({})
+        }
+        (Method::Post, ["runs", n, "decide"]) => {
+            let n = number(n)?;
+            let body: Value = serde_json::from_str(body).unwrap_or_default();
+            let text = |key: &str| body[key].as_str().unwrap_or("").trim().to_string();
+            let needs = |key: &str| -> Result<String> {
+                let value = text(key);
+                if value.is_empty() {
+                    bail!("`{key}` is needed");
+                }
+                Ok(value)
+            };
+            let decision = match body["action"].as_str().unwrap_or("") {
+                "approve" => Decision::Approve,
+                "revise" => Decision::Revise(needs("notes")?),
+                "drop" => Decision::Drop,
+                "go_on" => Decision::GoOn(text("notes")),
+                "answer" => Decision::Answer(needs("answer")?),
+                "message" => Decision::Message(needs("message")?),
+                "merge" => Decision::Merge,
+                other => bail!(
+                    "`{other}` is not a decision; use approve, revise, drop, go_on, answer, message or merge"
+                ),
+            };
+            match decision {
+                Decision::Merge => {
+                    // Refused here so the page hears it; the thread checks again under the lock.
+                    let events = ctx.log.events(n)?;
+                    let next = drive::current(ctx, &events)
+                        .filter(|_| log::live(&events))
+                        .map(|c| c.next);
+                    if next != Some(Next::Merge) {
+                        bail!("cannot merge #{n}: it is not ready to merge");
+                    }
+                    driver.run(n, move |ctx| drive::decide(ctx, n, Decision::Merge))?
+                }
+                Decision::Drop | Decision::Message(_) => drive::decide(ctx, n, decision)?,
+                _ => {
+                    drive::decide(ctx, n, decision)?;
+                    driver.start(n)?;
+                }
+            }
             json!({})
         }
         (Method::Post, ["limit", n]) => {
@@ -122,6 +203,97 @@ fn runs(driver: &Arc<Driver>) -> Result<Value> {
     runs.sort_by_key(|(later, run)| (*later, run["number"].as_u64()));
     let runs: Vec<Value> = runs.into_iter().map(|(_, run)| run).collect();
     Ok(json!({ "limit": driver.limit(), "running": driver.running().len(), "runs": runs }))
+}
+
+fn spec(ctx: &Ctx, number: u64) -> Result<Value> {
+    let events = ctx.log.events(number)?;
+    let change = drive::current(ctx, &events).filter(|_| log::live(&events));
+    let Some(proposal) = change.and_then(|c| c.proposal) else {
+        return Ok(json!({ "files": [] }));
+    };
+    let root = ctx
+        .project
+        .worktree(number)
+        .join("openspec/changes")
+        .join(&proposal);
+    let mut files = Vec::new();
+    let mut dirs = vec![root.clone()];
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // The entry's own type, so a symlink the bot left is neither followed nor read.
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                dirs.push(path);
+            } else if kind.is_file()
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                let name = path.strip_prefix(&root)?.to_string_lossy().to_string();
+                files.push(json!({ "path": name, "text": text }));
+            }
+        }
+    }
+    Ok(json!({ "proposal": proposal, "files": files }))
+}
+
+fn diff(ctx: &Ctx, number: u64) -> Result<Value> {
+    let (base, worktree) = drive::live_worktree(ctx, number, " to diff")?;
+    let fork = git(&worktree, &["merge-base", &base, "HEAD"])?;
+    let text = git(&worktree, &["diff", &fork])?;
+    // The file written last, for the page to follow the bot; the log does not say which.
+    let recent = git(&worktree, &["diff", "--name-only", &fork])?
+        .lines()
+        .filter_map(|path| {
+            let modified = std::fs::metadata(worktree.join(path))
+                .ok()?
+                .modified()
+                .ok()?;
+            Some((modified, path.to_string()))
+        })
+        .max()
+        .map(|(_, path)| path);
+    Ok(json!({ "diff": text, "recent": recent }))
+}
+
+fn transcript(ctx: &Ctx, number: u64) -> Result<Value> {
+    const MOST: u64 = 64 * 1024;
+    let dir = ctx.project.transcripts(number);
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Ok(json!({ "transcripts": [] }));
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.ends_with(".log"))
+        .collect();
+    names.sort_by_key(|n| {
+        let attempt = n.split('-').next().and_then(|a| a.parse::<u32>().ok());
+        (attempt.unwrap_or(u32::MAX), n.clone())
+    });
+    let transcripts: Vec<Value> = names
+        .iter()
+        .map(|name| {
+            let text = std::fs::File::open(dir.join(name))
+                .and_then(|mut file| {
+                    use std::io::{Read, Seek, SeekFrom};
+                    let length = file.metadata()?.len();
+                    if length > MOST {
+                        file.seek(SeekFrom::End(-(MOST as i64)))?;
+                    }
+                    let mut bytes = Vec::new();
+                    file.read_to_end(&mut bytes)?;
+                    Ok(String::from_utf8_lossy(&bytes).into_owned())
+                })
+                .unwrap_or_default();
+            json!({ "name": name.trim_end_matches(".log"), "text": drive::tail(&text, MOST as usize) })
+        })
+        .collect();
+    Ok(json!({ "transcripts": transcripts }))
 }
 
 fn attempts(records: &[Record]) -> Vec<Value> {

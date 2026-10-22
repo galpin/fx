@@ -33,8 +33,12 @@ impl Project {
         self.dir().join("worktrees").join(issue.to_string())
     }
 
+    pub fn transcripts(&self, issue: u64) -> PathBuf {
+        self.dir().join("transcripts").join(issue.to_string())
+    }
+
     pub fn transcript(&self, issue: u64, name: &str) -> Result<PathBuf> {
-        let dir = self.dir().join("transcripts").join(issue.to_string());
+        let dir = self.transcripts(issue);
         fs::create_dir_all(&dir)?;
         Ok(dir.join(format!("{name}.log")))
     }

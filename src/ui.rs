@@ -107,6 +107,14 @@ impl Driver {
     }
 
     pub fn start(self: &Arc<Self>, number: u64) -> Result<()> {
+        self.run(number, move |ctx| drive::go(ctx, number, false, false))
+    }
+
+    pub fn run(
+        self: &Arc<Self>,
+        number: u64,
+        job: impl FnOnce(&Ctx) -> Result<()> + Send + 'static,
+    ) -> Result<()> {
         // One guard from the check to the insert, so two requests cannot start the same issue.
         let mut threads = self.threads.lock().unwrap_or_else(|e| e.into_inner());
         threads.retain(|_, thread| !thread.is_finished());
@@ -119,7 +127,7 @@ impl Driver {
             .insert(number);
         let driver = self.clone();
         let thread = std::thread::spawn(move || {
-            let result = out::with_issue(number, || drive::go(&driver.ctx, number, false, false));
+            let result = out::with_issue(number, || job(&driver.ctx));
             match result {
                 Ok(()) => {
                     driver
@@ -148,7 +156,7 @@ impl Driver {
         if room == 0 || out::interrupted() {
             return;
         }
-        let issues = match self.ctx.gh.list() {
+        let issues = match self.ctx.gh.list("open") {
             Ok(issues) => issues,
             Err(e) => {
                 out::failed(&format!("could not read the queue: {e:#}"));
@@ -205,14 +213,19 @@ impl Driver {
     }
 }
 
-fn respond(driver: &Arc<Driver>, request: Request, token: &str) {
+fn respond(driver: &Arc<Driver>, mut request: Request, token: &str) {
     let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
+    let (path, query) = (path.to_string(), query.to_string());
     let in_query = query.split('&').any(|p| p == format!("t={token}"));
     let in_header = request
         .headers()
         .iter()
         .any(|h| h.field.equiv("X-Fx-Token") && h.value == token);
-    let response = match path {
+    let mut body = String::new();
+    if in_header && *request.method() == tiny_http::Method::Post {
+        let _ = request.as_reader().read_to_string(&mut body);
+    }
+    let response = match path.as_str() {
         "/" if !in_query => reply(
             401,
             "text/plain",
@@ -223,7 +236,7 @@ fn respond(driver: &Arc<Driver>, request: Request, token: &str) {
         // EventSource cannot send headers, so the stream alone takes the token from the query.
         "/api/events" if in_query || in_header => events(&driver.ctx),
         p if p.starts_with("/api/") && !in_header => status(401),
-        p if p.starts_with("/api/") => match api::handle(driver, request.method(), p) {
+        p if p.starts_with("/api/") => match api::handle(driver, request.method(), p, &body) {
             Ok(Some(value)) => json(&value),
             Ok(None) => status(404),
             Err(e) => json(&serde_json::json!({ "error": format!("{e:#}") })).with_status_code(500),

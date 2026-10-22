@@ -48,8 +48,8 @@ pub struct Change {
 impl Next {
     pub fn name(&self) -> (&'static str, Option<&'static str>, Option<&'static str>) {
         match self {
-            Next::Shape { .. } => ("shape", Some("shape"), None),
-            Next::Approve => ("approve", Some("shape"), Some("approve")),
+            Next::Propose { .. } => ("propose", Some("propose"), None),
+            Next::Approve => ("approve", Some("propose"), Some("approve")),
             Next::Build => ("build", Some("build"), None),
             Next::Step { .. } => ("step", Some("build"), None),
             Next::Lead { .. } => ("lead", Some("build"), None),
@@ -424,7 +424,7 @@ mod tests {
             recommended: None,
         };
         let all = [
-            Next::Shape {
+            Next::Propose {
                 notes: String::new(),
             },
             Next::Approve,

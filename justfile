@@ -17,6 +17,10 @@ ui-install:
 ui:
     npm run build --prefix ui
 
+# The page's unit tests
+ui-test:
+    npm test --prefix ui
+
 # Vite with hot reload, proxying /api to `fx ui --no-open --port 7777`; open Vite's address with the token fx printed
 ui-dev:
     npm run dev --prefix ui
@@ -35,7 +39,7 @@ fmt:
     cargo fmt
 
 # Everything CI would run: format, lint, tests, the page and its design check, and the OpenSpec changes
-check: ui
+check: ui ui-test
     git diff --exit-code --stat ui/dist
     just design-check --all
     cargo fmt --check

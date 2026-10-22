@@ -46,7 +46,7 @@ const doing: Record<string, string> = {
 }
 
 export function stateOf(r: Run): string {
-  if (r.stop === 'merge') return 'Ready for review'
+  if (r.stop === 'merge') return r.driven ? 'merging' : 'Ready for review'
   if (r.step === 'failed') return 'Failed'
   if (r.stop) return 'Has a question'
   if (!r.driven) return 'Stopped'

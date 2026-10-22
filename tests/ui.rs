@@ -20,9 +20,20 @@ fn call(
     method: &str,
     path: &str,
 ) -> (u16, serde_json::Value) {
+    send(http, base, token, method, path, "")
+}
+
+fn send(
+    http: &ureq::Agent,
+    base: &str,
+    token: &str,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> (u16, serde_json::Value) {
     let url = format!("{base}{path}");
     let mut response = match method {
-        "POST" => http.post(&url).header("X-Fx-Token", token).send_empty(),
+        "POST" => http.post(&url).header("X-Fx-Token", token).send(body),
         "DELETE" => http.delete(&url).header("X-Fx-Token", token).call(),
         _ => http.get(&url).header("X-Fx-Token", token).call(),
     }
@@ -258,4 +269,151 @@ fn drives_a_queued_issue_to_its_approval_stop() {
             .unwrap()
             .contains("not an issue number")
     );
+
+    let decide = |body: &str| send(&http, &base, &token, "POST", "/api/runs/12/decide", body);
+    let (status, error) = decide(r#"{"action":"merge"}"#);
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("cannot merge #12"),
+        "{error}"
+    );
+    let (status, error) = decide(r#"{"action":"revise"}"#);
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("`notes` is needed"),
+        "{error}"
+    );
+    assert_eq!(decide(r#"{"action":"approve"}"#).0, 200);
+    let approved = sandbox
+        .events()
+        .into_iter()
+        .find(|e| e["type"] == "approved")
+        .expect("an approval in the log");
+    assert_eq!(approved["automatic"], false);
+}
+
+#[test]
+fn serves_the_proposal_folder_of_a_shaped_change() {
+    let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
+    sandbox.script(json!([]));
+    let worktree = sandbox
+        .home
+        .join("test__app/worktrees/12/openspec/changes/send-once");
+    std::fs::create_dir_all(worktree.join("specs/delivery")).unwrap();
+    std::fs::write(worktree.join("proposal.md"), "## Why\n").unwrap();
+    std::fs::write(worktree.join("tasks.md"), "- [x] 1.1 a\n- [ ] 1.2 b\n").unwrap();
+    std::fs::write(worktree.join("specs/delivery/spec.md"), "## ADDED\n").unwrap();
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        concat!(
+            "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
+            "{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"shaped\",\"proposal\":\"send-once\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}\n"
+        ),
+    )
+    .unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let (status, spec) = call(&agent(), &base, &token, "GET", "/api/runs/12/spec");
+    assert_eq!(status, 200);
+    assert_eq!(spec["proposal"], "send-once");
+    let mut paths: Vec<&str> = spec["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["path"].as_str().unwrap())
+        .collect();
+    paths.sort_unstable();
+    assert_eq!(paths, ["proposal.md", "specs/delivery/spec.md", "tasks.md"]);
+    let tasks = spec["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"] == "tasks.md")
+        .unwrap();
+    assert_eq!(tasks["text"], "- [x] 1.1 a\n- [ ] 1.2 b\n");
+}
+
+#[test]
+fn serves_the_diff_and_the_transcripts_of_a_change() {
+    let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
+    sandbox.script(json!([]));
+    let worktree = sandbox.home.join("test__app/worktrees/12");
+    sandbox::git(
+        &sandbox.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "fx/12-x",
+            worktree.to_str().unwrap(),
+            "main",
+        ],
+    );
+    std::fs::write(worktree.join("src.js"), "one\n").unwrap();
+    sandbox::git(&worktree, &["add", "-A"]);
+    sandbox::git(&worktree, &["commit", "-q", "-m", "feat: one"]);
+    std::fs::write(worktree.join("README.md"), "# app\nmore\n").unwrap();
+    let transcripts = sandbox.home.join("test__app/transcripts/12");
+    std::fs::create_dir_all(&transcripts).unwrap();
+    std::fs::write(transcripts.join("2-shape.log"), "shaping").unwrap();
+    std::fs::write(transcripts.join("1-triage.log"), "triaging").unwrap();
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
+    )
+    .unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let (status, diff) = call(&http, &base, &token, "GET", "/api/runs/12/diff");
+    assert_eq!(status, 200);
+    assert!(diff["diff"].as_str().unwrap().contains("+more"), "{diff}");
+    assert_eq!(diff["recent"], "README.md");
+    let (status, log) = call(&http, &base, &token, "GET", "/api/runs/12/transcript");
+    assert_eq!(status, 200);
+    let names: Vec<&str> = log["transcripts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["1-triage", "2-shape"]);
+    assert_eq!(log["transcripts"][1]["text"], "shaping");
+}
+
+#[test]
+fn edits_an_issue_and_comments_on_it() {
+    let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "body": "old" }]));
+    sandbox.script(json!([]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let post = |path: &str, body: &str| send(&http, &base, &token, "POST", path, body);
+    assert_eq!(
+        post(
+            "/api/issues/12",
+            r#"{"title":"Reminders send twice","body":"new body"}"#
+        )
+        .0,
+        200
+    );
+    let issue = sandbox.issue(12);
+    assert_eq!(issue["title"], "Reminders send twice");
+    assert_eq!(issue["body"], "new body");
+    assert_eq!(
+        post("/api/issues/12", r#"{"title":"  ","body":" "}"#).0,
+        200
+    );
+    assert_eq!(sandbox.issue(12)["title"], "Reminders send twice");
+    assert_eq!(sandbox.issue(12)["body"], "new body");
+    assert_eq!(post("/api/issues/12/comments", r#"{"body":"  "}"#).0, 500);
+    assert_eq!(
+        post("/api/issues/12/comments", r#"{"body":"Seen on prod too."}"#).0,
+        200
+    );
+    assert_eq!(sandbox.issue(12)["comments"][0], "Seen on prod too.");
 }

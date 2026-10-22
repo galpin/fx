@@ -197,6 +197,10 @@ impl Gh {
         self.issue("edit", number, &["--body-file", "-"], Some(body))
     }
 
+    pub fn edit_title(&self, number: u64, title: &str) -> Result<()> {
+        self.issue("edit", number, &["--title", title], None)
+    }
+
     pub fn assign_me(&self, number: u64) -> Result<()> {
         self.issue("edit", number, &["--add-assignee", "@me"], None)
     }
