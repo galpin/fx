@@ -351,6 +351,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 | `fx issues` | your issues, their stage, and what waits on you. Bare `fx` does the same |
 | `fx triage 12` | triages #12, then offers to start it if it's ready |
 | `fx go 12` | starts #12's change, or carries it on from where it stands, until it needs you |
+| `fx go 1 2 3` | drives each issue's change at the same time; every line and prompt starts with its issue, `#N` |
 | `fx go 12 --skip-approval` | the same, without stopping at the proposal: the first stop is the merge |
 | `fx go 12 --yolo` | builds #12 now, skipping triage, the proposal and approval |
 | `fx merge 12` | merges #12's ready change through a pull request, as one commit |

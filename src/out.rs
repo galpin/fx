@@ -1,8 +1,10 @@
 use anstream::{eprintln, print, println};
 use anstyle::{AnsiColor, Style};
 use serde_json::Value;
+use std::cell::Cell;
 use std::env;
 use std::io::{self, BufRead, IsTerminal, Write};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const DIM: Style = Style::new().dimmed();
@@ -12,6 +14,30 @@ const WAITING: Style = AnsiColor::Yellow.on_default();
 const FAILED: Style = AnsiColor::Red.on_default();
 
 static INTERRUPTS: AtomicUsize = AtomicUsize::new(0);
+static PROMPT: Mutex<()> = Mutex::new(());
+
+thread_local! {
+    static ISSUE: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+// Labels everything this thread prints, and its prompts, with the issue it works on.
+pub fn with_issue<T>(number: u64, f: impl FnOnce() -> T) -> T {
+    let before = ISSUE.with(|issue| issue.replace(Some(number)));
+    let result = f();
+    ISSUE.with(|issue| issue.set(before));
+    result
+}
+
+fn tag(text: &str) -> String {
+    match ISSUE.with(Cell::get) {
+        Some(n) => text
+            .lines()
+            .map(|line| format!("#{n} {line}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        None => text.to_string(),
+    }
+}
 
 // The first Ctrl-C asks whatever runs to stop; the second leaves at once.
 pub fn catch_interrupts() {
@@ -28,27 +54,27 @@ pub fn interrupted() -> bool {
 }
 
 pub fn step(text: &str) {
-    println!("  {text}");
+    println!("{}", tag(&format!("  {text}")));
 }
 
 pub fn detail(text: &str) {
-    println!("  {DIM}{text}{DIM:#}");
+    println!("{}", tag(&format!("  {DIM}{text}{DIM:#}")));
 }
 
 pub fn done(text: &str) {
-    println!("{DONE}✓{DONE:#} {text}");
+    println!("{}", tag(&format!("{DONE}✓{DONE:#} {text}")));
 }
 
 pub fn waiting(text: &str) {
-    println!("{WAITING}●{WAITING:#} {text}");
+    println!("{}", tag(&format!("{WAITING}●{WAITING:#} {text}")));
 }
 
 pub fn failed(text: &str) {
-    eprintln!("{FAILED}✗{FAILED:#} {text}");
+    eprintln!("{}", tag(&format!("{FAILED}✗{FAILED:#} {text}")));
 }
 
 pub fn heading(text: &str) {
-    println!("{BOLD}{text}{BOLD:#}");
+    println!("{}", tag(&format!("{BOLD}{text}{BOLD:#}")));
 }
 
 pub fn setting(key: &str, value: &Value, from: &str, overrides: bool) {
@@ -83,6 +109,19 @@ pub fn can_ask() -> bool {
     unattended() || io::stdin().is_terminal()
 }
 
+fn tag_question(question: &str) -> String {
+    match ISSUE.with(Cell::get) {
+        Some(n) => format!("#{n} {question}"),
+        None => question.to_string(),
+    }
+}
+
+// Runs f while no other change can prompt, so it owns the terminal.
+pub fn exclusive<T>(f: impl FnOnce() -> T) -> T {
+    let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    f()
+}
+
 // Asks until the person picks a choice by its first letter. None when nobody can be asked or input
 // ends.
 pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
@@ -92,6 +131,11 @@ pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
     if !io::stdin().is_terminal() {
         return None;
     }
+    let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    if interrupted() {
+        return None;
+    }
+    let question = tag_question(question);
     let shown: Vec<String> = choices
         .iter()
         .map(|c| {
@@ -117,7 +161,11 @@ pub fn ask(question: &str) -> Option<String> {
     if !io::stdin().is_terminal() {
         return None;
     }
-    print!("{WAITING}?{WAITING:#} {question} ");
+    let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    if interrupted() {
+        return None;
+    }
+    print!("{WAITING}?{WAITING:#} {} ", tag_question(question));
     read_line()
 }
 
@@ -127,5 +175,24 @@ fn read_line() -> Option<String> {
     match io::stdin().lock().read_line(&mut line) {
         Ok(0) | Err(_) => None,
         Ok(_) => Some(line.trim().to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unlabelled_text_is_unchanged() {
+        assert_eq!(tag("  a\n  b"), "  a\n  b");
+        assert_eq!(tag_question("Go on?"), "Go on?");
+    }
+
+    #[test]
+    fn every_line_gets_the_label() {
+        with_issue(2, || {
+            assert_eq!(tag("  a\n  b"), "#2   a\n#2   b");
+            assert_eq!(tag_question("Go on?"), "#2 Go on?");
+        });
     }
 }

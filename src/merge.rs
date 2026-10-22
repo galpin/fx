@@ -26,7 +26,7 @@ impl Steps<'_> {
             self.show_pull();
             match out::choose("Merge?", &["yes", "edit message", "revise", "later"]) {
                 Some('y') => return self.land(&message),
-                Some('e') => match edit(&message)? {
+                Some('e') => match out::exclusive(|| edit(self.number, &message))? {
                     Some(edited) => match conventional(&edited) {
                         Ok(()) => {
                             self.ctx.log.append(
@@ -293,11 +293,11 @@ fn catch_up(root: &Path, base: &str) -> Result<()> {
 }
 
 // Opens the message in $EDITOR; None when nobody can edit it.
-fn edit(message: &str) -> Result<Option<String>> {
+fn edit(number: u64, message: &str) -> Result<Option<String>> {
     if !out::can_ask() || std::env::var_os("FACTORY_YES").is_some() {
         return Ok(None);
     }
-    let path = std::env::temp_dir().join(format!("fx-message-{}.txt", std::process::id()));
+    let path = std::env::temp_dir().join(format!("fx-message-{}-{number}.txt", std::process::id()));
     fs::write(&path, message)?;
     let editor = std::env::var("EDITOR").unwrap_or_else(|_| "vi".into());
     let status = Command::new("sh")

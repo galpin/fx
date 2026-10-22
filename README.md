@@ -224,9 +224,10 @@ The triager reads #12, with its comments and attachments, and gives a verdict. N
 fx go 12
 fx go 12 --skip-approval
 fx go 12 --yolo
+fx go 1 2 3
 ```
 
-Starts or continues #12's change until it needs you, asking you at each stop. With no change yet it starts one and takes it from the queue to the merge. With a live change, whether it stopped or was left waiting on you, it carries it on from where it stands.
+Starts or continues #12's change until it needs you, asking you at each stop. With several issues (`fx go 1 2 3`) it drives them all at once: every line starts with `#N`, each prompt names its issue and is asked one at a time while the others keep working, the first Ctrl-C stops all of them, and the exit code is `130` if interrupted, else `1` if any failed. With no change yet it starts one and takes it from the queue to the merge. With a live change, whether it stopped or was left waiting on you, it carries it on from where it stands.
 
 1. **Triages first** when #12 has no fresh `ready` verdict. Any other verdict ends the command there.
 2. **Queues** #12 by labelling it `fx: queued`, and makes its change, a branch and a worktree from your current branch. factory never touches your own checkout.
