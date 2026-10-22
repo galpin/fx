@@ -6,5 +6,5 @@
 ## 2. Tests and docs
 
 - [x] 2.1 Add tests in `tests/triage.rs` for `fx issues` and `fx triage --all` on a marker-body issue with an empty log, and for an untouched issue still showing `not triaged`.
-- [ ] 2.2 Update the `fx issues` and `fx triage` sections of `README.md` to say a verdict on GitHub counts when the log has none.
-- [ ] 2.3 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
+- [x] 2.2 Update the `fx issues` and `fx triage` sections of `README.md` to say a verdict on GitHub counts when the log has none.
+- [x] 2.3 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
