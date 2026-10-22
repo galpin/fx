@@ -49,6 +49,16 @@ fn serves_the_page_behind_a_token_and_stops_on_ctrl_c() {
             .status(),
         404
     );
+    let mut project = http
+        .get(&format!("{base}/api/project"))
+        .header("X-Fx-Token", token)
+        .call()
+        .unwrap();
+    assert_eq!(project.status(), 200);
+    assert_eq!(
+        project.body_mut().read_json::<serde_json::Value>().unwrap()["repo"],
+        "test/app"
+    );
     assert_eq!(
         http.get(&format!("{base}/nope?t={token}"))
             .call()

@@ -28,7 +28,7 @@ tokio = { version = "=1.54.0", features = ["rt", "macros", "sync", "time"] }
 
 [dev-dependencies]
 libc = "=0.2.191"
-ureq = { version = "=3.5.0", default-features = false }
+ureq = { version = "=3.5.0", default-features = false, features = ["json"] }
 
 [profile.release]
 lto = true
