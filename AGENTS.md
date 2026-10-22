@@ -16,6 +16,7 @@ cargo test                  # all tests
 cargo clippy -- -D warnings # lint; must be clean
 cargo fmt                   # format
 just eval [case...]         # real agents on evals/<case>, appends to evals/results.tsv; on demand, costs money
+just design-check           # the front end against docs/design; run before any UI change is done
 ```
 
 ## How we work
