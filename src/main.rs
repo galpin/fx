@@ -57,6 +57,8 @@ enum Command {
     },
     /// Show the git diff of the issue's change so far
     Diff { issue: u64 },
+    /// Print the path of the issue's change worktree, e.g. `cd (fx path 12)`
+    Path { issue: u64 },
     /// Land the issue's change as one commit
     Merge { issue: u64 },
     /// Throw the issue's change away
@@ -124,6 +126,7 @@ fn run(command: Command) -> Result<()> {
             yolo,
         } => drive::go(&ctx, issue, skip_approval, yolo),
         Command::Diff { issue } => drive::diff(&ctx, issue),
+        Command::Path { issue } => drive::path(&ctx, issue),
         Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
         Command::Open { issue } => ctx.gh.browse(issue),
