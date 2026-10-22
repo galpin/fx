@@ -5,5 +5,5 @@
 
 ## 2. Test
 
-- [ ] 2.1 Add a test where the scripted builder resolves a conflict and runs `git rebase --continue`; assert `land` returns to be checked again with no abort and no "by hand" message
+- [x] 2.1 Add a test where the scripted builder resolves a conflict and runs `git rebase --continue`; assert `land` returns to be checked again with no abort and no "by hand" message
 - [ ] 2.2 Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`
