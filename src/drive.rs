@@ -166,17 +166,28 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool) -> Result<()>
 }
 
 pub fn diff(ctx: &Ctx, number: u64) -> Result<()> {
+    let (base, worktree) = live_worktree(ctx, number, " to diff")?;
+    let fork = git(&worktree, &["merge-base", &base, "HEAD"])?;
+    git::show(&worktree, &["diff", &fork])
+}
+
+pub fn path(ctx: &Ctx, number: u64) -> Result<()> {
+    let (_, worktree) = live_worktree(ctx, number, "")?;
+    println!("{}", worktree.display());
+    Ok(())
+}
+
+fn live_worktree(ctx: &Ctx, number: u64, purpose: &str) -> Result<(String, std::path::PathBuf)> {
     let events = ctx.log.events(number)?;
     let started = log::current(&events).first().filter(|_| log::live(&events));
     let Some(Event::Started { base, .. }) = started else {
-        bail!("#{number} has no change to diff");
+        bail!("#{number} has no change{purpose}");
     };
     let worktree = ctx.project.worktree(number);
     if !worktree.is_dir() {
         bail!("#{number}'s worktree is missing; run `fx go {number}` to continue the change");
     }
-    let fork = git(&worktree, &["merge-base", base, "HEAD"])?;
-    git::show(&worktree, &["diff", &fork])
+    Ok((base.clone(), worktree))
 }
 
 pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
