@@ -739,7 +739,7 @@ fn diff_needs_a_live_change() {
 #[test]
 fn path_prints_the_worktree_of_a_live_change_and_nothing_else() {
     let sandbox = sandbox(json!([ready_bug(), shaper()]));
-    let out = sandbox.fx(&["shape", "12"]);
+    let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     let worktree = sandbox.home.join("test__app/worktrees/12");
     let out = sandbox.fx(&["path", "12"]);
@@ -762,7 +762,7 @@ fn path_needs_a_live_change() {
 #[test]
 fn path_needs_the_worktree_to_exist() {
     let sandbox = sandbox(json!([ready_bug(), shaper()]));
-    let out = sandbox.fx(&["shape", "12"]);
+    let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     std::fs::remove_dir_all(sandbox.home.join("test__app/worktrees/12")).unwrap();
     let out = sandbox.fx(&["path", "12"]);
