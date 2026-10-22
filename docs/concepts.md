@@ -348,7 +348,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 | Command | What it does |
 | --- | --- |
 | `fx init` | sets up the repository, as a change of its own |
-| `fx issues` | your issues, their stage, and what waits on you |
+| `fx issues` | your issues, their stage, and what waits on you. Bare `fx` does the same |
 | `fx triage 12` | triages #12, then offers to shape it if it's ready |
 | `fx shape 12` | queues and shapes #12, then carries it through the build to the merge |
 | `fx build 12` | carries #12's change on from where it stands: stopped, or waiting on you |

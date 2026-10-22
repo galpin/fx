@@ -5,5 +5,5 @@
 
 ## 2. Docs
 
-- [ ] 2.1 In README.md and docs/concepts.md, say that bare `fx` lists issues, where they describe `fx issues` or the command list.
-- [ ] 2.2 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
+- [x] 2.1 In README.md and docs/concepts.md, say that bare `fx` lists issues, where they describe `fx issues` or the command list.
+- [x] 2.2 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
