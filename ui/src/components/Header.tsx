@@ -1,0 +1,54 @@
+import { Moon, Sun } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import type { View } from '@/App'
+
+type Props = {
+  repo: string
+  view: View
+  onView: (view: View) => void
+  dark: boolean
+  onTheme: () => void
+}
+
+export function Header({ repo, view, onView, dark, onTheme }: Props) {
+  return (
+    <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
+      <div className="flex items-center gap-2">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="7" cy="13" r="2.4" fill="var(--foreground)" />
+          <circle cx="12" cy="8" r="1.6" fill="var(--foreground)" />
+          <circle cx="16.5" cy="14" r="2" fill="var(--foreground)" />
+          <circle cx="12" cy="17.5" r="1.2" fill="var(--foreground)" />
+          <circle cx="19.5" cy="9" r="1.1" fill="var(--signal)" />
+        </svg>
+        <span className="font-mono text-xs">{repo}</span>
+      </div>
+      <div role="group" aria-label="View" className="seg flex rounded-md border border-input bg-muted p-[3px]">
+        {(['issues', 'agents'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => onView(v)}
+            className={`t-micro flex min-h-9 items-center gap-2 rounded-sm px-4 text-sm font-medium transition-[background,color,box-shadow] ${
+              view === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+            }`}
+          >
+            {v === 'issues' ? 'Issues' : 'Agents'}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1" />
+      <Button
+        variant="outline"
+        size="icon-lg"
+        onClick={onTheme}
+        aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+        title={dark ? 'Light theme' : 'Dark theme'}
+        className="border-input bg-transparent"
+      >
+        {dark ? <Moon strokeWidth={2} /> : <Sun strokeWidth={2} />}
+      </Button>
+    </header>
+  )
+}

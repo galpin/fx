@@ -17,7 +17,11 @@ cargo clippy -- -D warnings # lint; must be clean
 cargo fmt                   # format
 just eval [case...]         # real agents on evals/<case>, appends to evals/results.tsv; on demand, costs money
 just design-check           # the front end against docs/design; run before any UI change is done
+just ui                     # build the page into ui/dist, which fx embeds; commit the result
+just ui-dev                 # Vite with hot reload against a running `fx ui --no-open --port 7777`
 ```
+
+The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follows `docs/design/`. Its build, `ui/dist/`, is committed so `cargo build` needs only Rust.
 
 ## How we work
 

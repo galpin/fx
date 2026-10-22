@@ -2,12 +2,24 @@ default:
     @just --list
 
 # Debug build of fx and the test fakes
-build:
+build: ui
     cargo build --all-targets
 
 # Optimised build of fx
-release:
+release: ui
     cargo build --release
+
+# Install the page's dependencies
+ui-install:
+    npm ci --prefix ui
+
+# Build the page into ui/dist, which fx embeds; commit the result
+ui:
+    npm run build --prefix ui
+
+# Vite with hot reload, proxying /api to `fx ui --no-open --port 7777`; open Vite's address with the token fx printed
+ui-dev:
+    npm run dev --prefix ui
 
 # Install fx onto your PATH
 install:
@@ -22,8 +34,10 @@ lint:
 fmt:
     cargo fmt
 
-# Everything CI would run: format, lint, tests, and the OpenSpec changes
-check:
+# Everything CI would run: format, lint, tests, the page and its design check, and the OpenSpec changes
+check: ui
+    git diff --exit-code --stat ui/dist
+    just design-check --all
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test
