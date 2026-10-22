@@ -15,6 +15,7 @@ mod report;
 mod settings;
 mod skills;
 mod triage;
+mod ui;
 
 use anyhow::{Result, anyhow, bail};
 use clap::{ArgGroup, Parser, Subcommand};
@@ -75,6 +76,15 @@ enum Command {
     Open { issue: u64 },
     /// Show each setting and the file it comes from
     Settings,
+    /// Serve the web UI on this machine and open it in your browser
+    Ui {
+        /// Listen on this port instead of a free one
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// Print the address without opening a browser
+        #[arg(long)]
+        no_open: bool,
+    },
 }
 
 pub struct Ctx {
@@ -143,6 +153,7 @@ fn run(command: Command) -> Result<()> {
             settings::show(&ctx.settings);
             Ok(())
         }
+        Command::Ui { port, no_open } => ui::serve(&ctx, port, no_open),
     }
 }
 

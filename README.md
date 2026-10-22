@@ -147,6 +147,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
+| [`fx ui`](#fx-ui) | serve the web UI on this machine and open it in your browser |
 
 ### What every command shares
 
@@ -338,6 +339,19 @@ fx settings
 ```
 
 Prints every setting, its value, and the file it comes from: factory's default, the repository's `.factory/settings.jsonc`, your `~/.factory/settings.jsonc`, or your project file. It flags any repository setting you've overridden, and any unknown key as an error. It writes nothing; edit the files to change a setting.
+
+### fx ui
+
+```
+fx ui
+fx ui --port 7777 --no-open
+```
+
+Serves factory's web UI from the `fx` binary on `127.0.0.1`, prints its address and opens it in your default browser. Ctrl-C stops it.
+
+- **One file.** The page is compiled into `fx`; nothing is read from disk and nothing is installed.
+- **Local only.** It listens on the loopback address, on a free port unless `--port` names one. The address carries a token that is new every start; a page without it gets nothing, so other local pages cannot reach the server.
+- **`--no-open`** prints the address without opening a browser, for a headless machine or a second window.
 
 ## Why a CLI
 
