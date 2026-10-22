@@ -5,14 +5,6 @@ TBD - created by archiving change add-change. Update Purpose after archive.
 
 ## Requirements
 
-### Requirement: fx shape
-
-`fx shape <n>` SHALL triage #n first when it has no fresh `ready` verdict, and stop there for any other verdict. It SHALL then label #n `fx: queued`, make its change (a branch and worktree from the person's current branch), run setup, and have the shaper write an OpenSpec proposal, labelled `fx: shaping`. It SHALL refuse an issue that already has a live change.
-
-#### Scenario: Shaping a ready issue
-- **WHEN** a person runs `fx shape 12` on a ready issue
-- **THEN** #12's change has a worktree whose first commit is a valid OpenSpec proposal
-
 ### Requirement: Approval
 
 After shaping, factory SHALL print the proposal's summary, its estimate and its overlaps, label the issue `fx: proposed` and `fx: needs you`, and ask `Approve? [y]es / [r]evise / [d]rop / [l]ater`. Yes SHALL assign the issue to the person and build. Revise SHALL ask for notes and shape again. Drop SHALL drop the change. Later SHALL exit.
@@ -23,11 +15,15 @@ After shaping, factory SHALL print the proposal's summary, its estimate and its 
 
 ### Requirement: Skipping approval
 
-`fx shape <n> --skip-approval` SHALL shape #n and build it without stopping for approval, so the person's first stop is the merge. factory SHALL record the approval as automatic and still print the proposal's summary and estimate. A proposal the shaper marks as a split SHALL still stop.
+`fx go <n> --skip-approval` SHALL start or continue #n without stopping for approval, so the person's first stop is the merge. For an issue with no change, factory SHALL propose and build. For a change waiting for approval, factory SHALL approve it and build. Either way factory SHALL record the approval in the log as automatic and still print the proposal's summary and estimate. A proposal the shaper marks as a split SHALL still stop. `--skip-approval` SHALL NOT be combined with `--yolo`.
 
 #### Scenario: Involved only at the end
-- **WHEN** a person runs `fx shape 12 --skip-approval`
+- **WHEN** a person runs `fx go 12 --skip-approval` on an issue with no change
 - **THEN** factory shapes, builds, checks and reviews #12, and the first prompt is `Merge? [y]es / [l]ater`
+
+#### Scenario: A change waiting for approval
+- **WHEN** #12's change waits for approval and a person runs `fx go 12 --skip-approval`
+- **THEN** the log records an automatic approval, factory does not ask `Approve?`, and the first prompt is `Merge? [y]es / [l]ater`
 
 ### Requirement: The estimate
 
@@ -44,14 +40,6 @@ When the shaper finds one ask too big for one change, factory SHALL label the is
 #### Scenario: Too big
 - **WHEN** the shaper reports a split
 - **THEN** the issue gets `fx: split` and a comment, and the change is gone
-
-### Requirement: fx build carries a change on
-
-`fx build <n>` SHALL carry #n's change on from where it stands, whether stopped or waiting on the person, asking at each stop. It SHALL refuse an issue with no live change unless `--yolo` is given.
-
-#### Scenario: Resuming a stopped build
-- **WHEN** a build was interrupted and the person runs `fx build 12`
-- **THEN** factory reruns the interrupted step in the same worktree
 
 ### Requirement: The fixed stages
 
@@ -95,11 +83,15 @@ The scribe SHALL write a Conventional Commit message whose type follows the issu
 
 ### Requirement: Yolo
 
-`fx build <n> --yolo` SHALL start a change for an issue with none and build it without triage, a proposal or approval, without OpenSpec if need be. Checks, verify, review and the merge prompt SHALL still apply.
+`fx go <n> --yolo` SHALL start a change for an issue with none and build it without triage, a proposal or approval, without OpenSpec if need be. It SHALL refuse an issue that already has a live change. Checks, verify, review and the merge prompt SHALL still apply.
 
 #### Scenario: A typo
-- **WHEN** a person runs `fx build 30 --yolo`
+- **WHEN** a person runs `fx go 30 --yolo`
 - **THEN** the builder works from the issue's body and the change still goes through checks and review
+
+#### Scenario: A change exists
+- **WHEN** a person runs `fx go 30 --yolo` and #30 has a live change
+- **THEN** fx refuses and tells the person to run `fx go 30`
 
 ### Requirement: fx drop
 
@@ -132,3 +124,23 @@ A revision made after approval SHALL clear the change's review and its commit me
 #### Scenario: No change
 - **WHEN** a person runs `fx diff 12` and #12 has no live change
 - **THEN** fx says `#12 has no change to diff` and exits `1`
+
+### Requirement: fx go
+
+`fx go <n>` SHALL start or continue #n's change until it needs the person. With no live change, it SHALL triage #n first when it has no fresh `ready` verdict, and stop there for any other verdict. It SHALL then label #n `fx: queued`, make its change (a branch and worktree from the person's current branch), run setup, and have the shaper write an OpenSpec proposal, labelled `fx: shaping`, and stop for approval. With a live change, it SHALL carry the change on from where it stands, whether stopped or waiting on the person, asking at each stop, and SHALL NOT triage again. `fx shape` and `fx build` SHALL NOT exist.
+
+#### Scenario: A ready issue with no change
+- **WHEN** a person runs `fx go 12` on a ready issue with no change
+- **THEN** #12's change has a worktree whose first commit is a valid OpenSpec proposal, and factory asks `Approve?`
+
+#### Scenario: No verdict yet
+- **WHEN** a person runs `fx go 12` on an issue with no verdict
+- **THEN** factory triages it and goes on only if the verdict is `ready`
+
+#### Scenario: Resuming a stopped change
+- **WHEN** a change was interrupted and the person runs `fx go 12`
+- **THEN** factory reruns the interrupted step in the same worktree
+
+#### Scenario: Old commands
+- **WHEN** a person runs `fx shape 12` or `fx build 12`
+- **THEN** fx exits with a usage error
