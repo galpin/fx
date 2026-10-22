@@ -6,7 +6,7 @@
 ## 2. The server
 
 - [x] 2.1 Add `Ui { port, no_open }` to `Command` in `src/main.rs`, documented for `--help`, dispatched to `ui::serve`; `fx --help` lists `ui`.
-- [x] 2.2 In `src/ui.rs`, bind `127.0.0.1:<port>`, make the token, print the address, open the browser unless `--no-open` (printing why if it fails), and serve: `/` with the token → the embedded `index.html`; `/assets/*` → the embedded file with its content type; `/api/*` with the token → `404` for now; wrong or missing token → `401`; anything else → `404`. The loop stops on `out::interrupted()`.
+- [x] 2.2 In `src/ui.rs`, bind `127.0.0.1:<port>`, make the token, print the address, open the browser unless `--no-open` (printing why if it fails), and serve: `/` with the token returns the embedded `index.html`, `/assets/*` returns the embedded file with its content type, `/api/*` with the token returns `404` for now, a wrong or missing token returns `401`, and anything else returns `404`. The loop stops on `out::interrupted()`.
 - [x] 2.3 A port in use fails with a message naming the port and exit `1`.
 
 ## 3. Tests and docs

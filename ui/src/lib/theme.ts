@@ -12,7 +12,6 @@ function stored(): boolean | null {
   }
 }
 
-// Whether the page is dark (Mocha), following the system until the person chooses.
 export function useTheme(): [boolean, () => void] {
   const [choice, setChoice] = useState(stored)
   const [systemDark, setSystemDark] = useState(system.matches)

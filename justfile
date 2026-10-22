@@ -2,11 +2,11 @@ default:
     @just --list
 
 # Debug build of fx and the test fakes
-build: ui
+build:
     cargo build --all-targets
 
 # Optimised build of fx
-release: ui
+release:
     cargo build --release
 
 # Install the page's dependencies

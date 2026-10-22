@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react'
+import { Activity as ActivityIcon, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { View } from '@/App'
 
@@ -8,9 +8,12 @@ type Props = {
   onView: (view: View) => void
   dark: boolean
   onTheme: () => void
+  activityOpen: boolean
+  unseen: number
+  onActivity: () => void
 }
 
-export function Header({ repo, view, onView, dark, onTheme }: Props) {
+export function Header({ repo, view, onView, dark, onTheme, activityOpen, unseen, onActivity }: Props) {
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
       <div className="flex items-center gap-2">
@@ -39,16 +42,37 @@ export function Header({ repo, view, onView, dark, onTheme }: Props) {
         ))}
       </div>
       <div className="flex-1" />
-      <Button
-        variant="outline"
-        size="icon-lg"
-        onClick={onTheme}
-        aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-        title={dark ? 'Light theme' : 'Dark theme'}
-        className="border-input bg-transparent"
-      >
-        {dark ? <Moon strokeWidth={2} /> : <Sun strokeWidth={2} />}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon-lg"
+          onClick={onTheme}
+          aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={dark ? 'Light theme' : 'Dark theme'}
+          className="border-input bg-transparent"
+        >
+          {dark ? <Moon strokeWidth={2} /> : <Sun strokeWidth={2} />}
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-lg"
+          onClick={onActivity}
+          aria-pressed={activityOpen}
+          aria-label={unseen ? `Activity, ${unseen} new` : 'Activity'}
+          title="Activity (A)"
+          className={`relative ${activityOpen ? 'border-foreground bg-muted' : 'border-input bg-transparent'}`}
+        >
+          <ActivityIcon strokeWidth={2} />
+          {unseen > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1.5 -top-1.5 box-border flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 text-xs leading-4 tabular-nums shadow-[0_0_0_2px_var(--background)]"
+            >
+              {unseen}
+            </span>
+          )}
+        </Button>
+      </div>
     </header>
   )
 }

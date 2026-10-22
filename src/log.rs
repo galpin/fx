@@ -263,6 +263,10 @@ impl Log {
     pub fn project(&self) -> &str {
         &self.project
     }
+
+    pub fn path(&self) -> &Path {
+        &self.events
+    }
 }
 
 pub fn now() -> u64 {

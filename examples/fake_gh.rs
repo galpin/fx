@@ -57,6 +57,8 @@ fn pick(issue: &Value, fields: &str) -> Value {
         ),
         ("comments" | "labels", _) => json!([]),
         ("body", Value::Null) => json!(""),
+        ("author", Value::Null) => json!({ "login": "reporter" }),
+        ("createdAt", Value::Null) => json!("2026-10-20T09:00:00Z"),
         ("url", _) => json!(format!(
             "https://github.com/test/app/issues/{}",
             issue["number"]

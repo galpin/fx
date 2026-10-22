@@ -53,7 +53,7 @@ The CLI's model, in one paragraph. An **issue** is a GitHub issue; its **kind** 
 | OpenSpec change folder per run | `Change.proposal` (from `Event::Shaped`) names it: `<worktree>/openspec/changes/<proposal>/` with `proposal.md`, `design.md`, `tasks.md`, `specs/**/spec.md`. Only the builder reads it today (`src/drive.rs:624`); `openspec validate` runs on it in `Steps::shape` |
 | Terminal / process handling | No PTY. Each attempt writes a transcript, `Project::transcript(n, "<attempt>-<stage>")` (`src/project.rs:36`), as the agent streams (`acp::record`); checks write `checks.log`. Bots are ACP child processes; a Ctrl-C cancels every running session through one process-wide counter (`out::INTERRUPTS`, `acp::interrupt`) |
 | Merging | `Steps::merge` (`src/merge.rs:14`) labels `fx: ready to merge` + `fx: needs you`, marks the PR ready and asks `Merge?`; `land` (`:57`) rebases onto `origin/<base>`, reruns checks, archives the proposal, pushes, squash-merges via `gh pr merge`, `finish` records `Merged` and removes the worktree |
-| Events or logs for an event stream | `~/.factory/events.jsonl`: every state change, one JSON line, appended under a file lock by whichever process did it (`log::append_line`). `Log::records` reads the whole file. The log **is** the event stream; a server that tails the file sees what every `fx` process does |
+| Events or logs for an event stream | `~/.factory/events.jsonl`: every state change, one JSON line, appended under a file lock by whichever process did it (`log::append_line`). `Log::records` reads the whole file. The log is the event stream; a server that tails the file sees what every `fx` process does |
 | Cost | `log::costs` + `drive::spent(n)`; `drive::estimate` for the approval |
 | Repo name | `Project::repo`, `owner/name` |
 
@@ -110,7 +110,7 @@ Every stop in `drive` is a prompt in `Steps` that, on an answer, appends one eve
 | `Merge?` revise | `Steps::revise` + `mark_pull(false)` | `Revised { notes }` | drive |
 | `fx drop` | `drive::drop` | `Dropped` | |
 
-## 3. API surface
+## 3. The API
 
 Everything below `/api` is JSON, bound to `127.0.0.1`, behind the session token. Reads call the functions in section 2; writes append events or call `gh`, then re-drive.
 
@@ -129,7 +129,7 @@ Everything below `/api` is JSON, bound to `127.0.0.1`, behind the session token.
 | `POST /api/runs/:n/decide` | `{ action: approve \| revise \| drop \| go_on \| answer \| merge \| message \| resume, notes?, answer?, message? }` → the event in the table above, then drive on a thread |
 | `POST /api/limit` | `{ limit }` → the server's agent limit |
 
-Twelve routes. Not included, deliberately: a PTY WebSocket (W5 interactive), pause, reorder, a per-issue detail route (the list carries body and comments), and any GitHub read the page could get from `/api/issues`.
+Twelve routes. Not included: a PTY WebSocket (W5 interactive), pause, reorder, a per-issue detail route (the list carries body and comments), and any GitHub read the page could get from `/api/issues`.
 
 **The server.** A thread-per-connection HTTP/1.1 server. `tiny_http` (`=0.12.0`, four small transitive crates) replaces the request parsing, keep-alive and chunked streaming that SSE needs; it is synchronous, so it keeps AGENTS.md's rule. Writing that by hand is about 200 lines of code we would own. The embedded assets use the `rust-embed` already in the tree (`skills.rs` is the pattern). Opening the browser is `open` on macOS and `xdg-open` on Linux through `std::process::Command`, no crate. The token is 16 bytes from `/dev/urandom`, hex, no crate; the page reads `?t=` once, keeps it in memory and sends it as a header. Shutdown is the existing Ctrl-C handler: the first Ctrl-C cancels every bot as `fx go` does, then the server stops.
 
@@ -158,11 +158,11 @@ Twelve routes. Not included, deliberately: a PTY WebSocket (W5 interactive), pau
 
 ## 6. Risks and conflicts
 
-1. **Prompts are woven into the stage methods.** `Steps::approve`, `checkpoint`, `ask` and `merge` label the issue, print, and call `out::choose` in one method; `merge::land` is private and only reachable from inside the `Merge?` loop. `out::choose` returns `None` when stdin is not a terminal, but `fx ui`'s stdin is one. The server needs the stop without the prompt: a flag in `out` that makes `can_ask` false for the process, so every stop records its labels and returns `later` as it does without a terminal; `land` and the answer-recording halves of `ask`, `checkpoint` and `revise` become `pub(crate)` functions the API calls. A small refactor, but it touches the heart of `drive.rs`.
+1. **Prompts are inside the stage methods.** `Steps::approve`, `checkpoint`, `ask` and `merge` label the issue, print, and call `out::choose` in one method; `merge::land` is private and only reachable from inside the `Merge?` loop. `out::choose` returns `None` when stdin is not a terminal, but `fx ui`'s stdin is one. The server needs the stop without the prompt. A flag in `out` makes `can_ask` false for the process, so every stop records its labels and returns `later` as it does without a terminal. `land` and the answer-recording halves of `ask`, `checkpoint` and `revise` become `pub(crate)` functions the API calls. A small refactor, but it touches the stop handling at the centre of `drive.rs`.
 2. **Interrupts are process-wide.** `out::INTERRUPTS` and `acp::interrupt` stop every bot at once. Pausing one run (W5) needs a per-change cancel flag threaded through `bot::run` into `converse`. Not needed for v1 if pause is deferred.
 3. **No queue order, no limit, no scheduler** (Q2, Q3, Q4). All three are new behaviour, not UI.
 4. **Every GitHub read is a `gh` process** (`github` spec: no cache). `Gh::list` takes about a second; `Gh::label` calls `view` first, so a queue toggle is two `gh` calls. The page must not poll GitHub on a short timer. The event stream carries no GitHub changes.
-5. **The whole log is read on every fold.** `Log::records` reads and parses `events.jsonl` in full; `drive` does it once per step. The server would do it per request and per SSE tick. Fine at today's size; docs/concepts.md already lists log growth as open.
+5. **Every fold reads the whole log.** `Log::records` reads and parses `events.jsonl` in full; `drive` does it once per step. The server would do it per request and per SSE tick. Fine at today's size; docs/concepts.md already lists log growth as open.
 6. **Diffs change with no event** while a builder works. The Changes tab polls (every few seconds while an attempt is open) or the server watches the worktree. Polling is simpler.
 7. **Untrusted content.** Issue bodies and comments are Markdown from anyone with access to the repo; transcripts hold whatever a bot printed. Render through a sanitizer and never as raw HTML.
 8. **The prototype's stages are not the CLI's.** Plan/Code/Test/Review becomes a lane set derived from `Next` (question 4). The glossary names "Planning, Coding, Testing, Review" as placeholders, so this is expected.
@@ -194,6 +194,6 @@ Only what the code cannot settle. Each has a recommended answer.
 
 The answer to the questions above: **use libraries where possible, minimum code.** The recommended answers stand, with these adjustments:
 
-- Server: `tiny_http`. Browser: the `open` crate. Token: the `getrandom` crate. Each pinned, each replacing code we would otherwise own.
+- The server is `tiny_http`, the browser opens through the `open` crate, and the token comes from `getrandom`. Each is pinned and each replaces code we would otherwise own.
 - Page: Vite, React, TypeScript, Tailwind v4, shadcn, `lucide-react`, `marked` + `dompurify` for Markdown, a diff-rendering library for the Changes tab, `xterm.js` only if the terminal becomes interactive.
 - Queue order, agent limit and scheduler are built as recommended: issue-number order, a `limit` setting, the server starts the next queued issue when a slot frees.

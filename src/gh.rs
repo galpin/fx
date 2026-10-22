@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::env;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -71,13 +71,18 @@ impl Phase {
     }
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct Issue {
     pub number: u64,
     pub title: String,
     pub url: String,
     #[serde(default)]
     pub body: String,
+    #[serde(default)]
+    pub author: Author,
+    #[serde(default)]
+    pub created_at: String,
     #[serde(default)]
     pub comments: Vec<Comment>,
     #[serde(default)]
@@ -86,21 +91,24 @@ pub struct Issue {
     pub closed_at: Option<String>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct Comment {
     #[serde(default)]
     pub author: Author,
     #[serde(default)]
     pub body: String,
+    #[serde(default)]
+    pub created_at: String,
 }
 
-#[derive(Deserialize, Clone, Default)]
+#[derive(Deserialize, Serialize, Clone, Default)]
 pub struct Author {
     #[serde(default)]
     pub login: String,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Serialize, Clone)]
 pub struct Label {
     pub name: String,
 }
@@ -108,6 +116,13 @@ pub struct Label {
 impl Issue {
     pub fn has(&self, label: &str) -> bool {
         self.labels.iter().any(|l| l.name == label)
+    }
+
+    pub fn kind(&self) -> Option<&'static str> {
+        crate::report::Kind::ALL
+            .into_iter()
+            .map(crate::report::Kind::label)
+            .find(|k| self.has(k))
     }
 
     pub fn phase(&self) -> Option<Phase> {
@@ -140,8 +155,8 @@ impl Pull {
 }
 
 const PULL_FIELDS: &str = "number,state,url,isDraft,mergeCommit";
-const FIELDS: &str = "number,title,url,body,comments,labels";
-const CLOSED_FIELDS: &str = "number,title,url,body,comments,labels,closedAt";
+const FIELDS: &str = "number,title,url,body,author,createdAt,comments,labels";
+const CLOSED_FIELDS: &str = "number,title,url,body,author,createdAt,comments,labels,closedAt";
 const MOST: usize = 200;
 
 // No cache: every read asks GitHub.

@@ -1,10 +1,10 @@
 const token = new URLSearchParams(location.search).get('t') ?? ''
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/${path}`, {
-    ...init,
-    headers: { 'X-Fx-Token': token, 'Content-Type': 'application/json', ...init?.headers },
-  })
-  if (!response.ok) throw new Error(`${path}: ${response.status}`)
+export async function api<T = unknown>(path: string, method = 'GET'): Promise<T> {
+  const response = await fetch(`/api/${path}`, { method, headers: { 'X-Fx-Token': token } })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(error.error ?? `${path}: ${response.status}`)
+  }
   return response.json()
 }
