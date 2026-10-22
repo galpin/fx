@@ -143,13 +143,14 @@ impl Sandbox {
         out
     }
 
-    // Starts fx and leaves it running, with its stdout to read from.
-    pub fn spawn(&self, args: &[&str]) -> std::process::Child {
-        self.command(args, &[])
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap()
+    pub fn spawn(&self, args: &[&str]) -> Running {
+        Running(
+            self.command(args, &[])
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        )
     }
 
     fn command(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
@@ -199,6 +200,15 @@ impl Sandbox {
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())
             .collect()
+    }
+}
+
+pub struct Running(pub std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 

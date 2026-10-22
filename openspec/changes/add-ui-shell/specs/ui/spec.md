@@ -10,7 +10,7 @@ The page's source SHALL live under `ui/` and its build output under `ui/dist/`, 
 
 ### Requirement: Theme
 
-The page SHALL follow the system's light or dark preference by default, using the Latte tokens for light and Mocha for dark, and SHALL offer a toggle between the two whose choice is remembered in the browser.
+The page SHALL follow the system's light or dark preference by default, using the Latte tokens for light and Mocha for dark, and SHALL offer a toggle between the two, and the browser SHALL remember the choice.
 
 #### Scenario: Dark system, toggled to light
 - **WHEN** the system prefers dark and the person toggles the theme

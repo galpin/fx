@@ -1,12 +1,13 @@
 use crate::gh::{Issue, NEEDS_YOU, Phase};
 use crate::log::{self, Event};
-use crate::report::Kind;
 use crate::{Ctx, out, triage};
 use anyhow::Result;
+use serde::Serialize;
 use std::collections::HashMap;
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-enum Standing {
+#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum Standing {
     NeedsYou,
     InFlight,
     Queued,
@@ -36,10 +37,7 @@ pub fn list(ctx: &Ctx) -> Result<()> {
         .map(|issue| {
             let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
             let (standing, status) = standing(ctx, &issue, history);
-            let kind = Kind::ALL
-                .into_iter()
-                .map(Kind::label)
-                .find(|k| issue.has(k));
+            let kind = issue.kind();
             let cost = spent
                 .get(&issue.number)
                 .map_or(String::new(), |usd| format!("${usd:.2}"));
@@ -70,7 +68,7 @@ pub fn list(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
-fn events_by_issue(ctx: &Ctx) -> Result<HashMap<u64, Vec<Event>>> {
+pub fn events_by_issue(ctx: &Ctx) -> Result<HashMap<u64, Vec<Event>>> {
     let mut events: HashMap<u64, Vec<Event>> = HashMap::new();
     for record in ctx.log.records()? {
         events.entry(record.issue).or_default().push(record.event);
@@ -116,7 +114,7 @@ fn triaged_on_github(issue: &Issue) -> bool {
         || issue.has("wontfix")
 }
 
-fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
+pub fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
     let n = issue.number;
     if issue.has(NEEDS_YOU) {
         let command = if issue.phase() == Some(Phase::ReadyToMerge) {

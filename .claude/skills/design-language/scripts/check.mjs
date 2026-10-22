@@ -78,7 +78,7 @@ for (const f of files) {
         }
       }
       if ((m = /cubic-bezier\(/.exec(code))) add(f, n, m.index + 1, 'error', 'raw-easing', 'use var(--ease-ui) or var(--ease-spatial)');
-      if (/box-shadow\s*:\s*(?!none|var\()/.test(code) || /boxShadow\s*:\s*['"`](?!none|var\()/.test(code)) add(f, n, 1, 'warn', 'raw-shadow', 'use var(--shadow-sm) or var(--shadow-lg)');
+      if (/box-shadow\s*:\s*(?!\s|none|var\()/.test(code) || /boxShadow\s*:\s*['"`](?!none|var\()/.test(code)) add(f, n, 1, 'warn', 'raw-shadow', 'use var(--shadow-sm) or var(--shadow-lg)');
     }
     while ((m = twPaletteRe.exec(code))) add(f, n, m.index + 1, 'error', 'tailwind-palette', `"${m[0]}" — use token utilities (bg-card, text-muted-foreground, …)`);
     const fsRe = /text-\[(\d+(?:\.\d+)?)px\]|font-size\s*:\s*(\d+(?:\.\d+)?)px|fontSize\s*:\s*['"]?(\d+(?:\.\d+)?)(?:px)?\b/g;

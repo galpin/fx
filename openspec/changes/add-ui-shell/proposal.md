@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- A front end under `ui/`: Vite, React, TypeScript, Tailwind v4 and shadcn, built to `ui/dist/`, which is committed so `cargo build` and `cargo install` need only Rust. The page is still served from the binary, nothing else.
+- A front end under `ui/`: Vite, React, TypeScript, Tailwind v4 and shadcn, built to `ui/dist/`, which we commit so `cargo build` and `cargo install` need only Rust. The page is still served from the binary, nothing else.
 - The design tokens from `ui/src/styles/tokens.css`, bundled fonts (Instrument Sans, JetBrains Mono), and a theme that follows the system by default and can be toggled between Latte and Mocha, remembered in the browser.
 - The header: repository name, the Issues/Agents segmented switch, the theme toggle.
 - The Issues and Agents views as empty shells, and the scene transition between them: 480ms, symmetric, no movement under reduced motion.
@@ -33,7 +33,7 @@
 
 ## Fidelity
 
-Matches the prototype exactly: the header's geometry (36px controls, radius 8 and 6, the segmented switch's muted track, selected tab on card with `--shadow-sm`), the theme toggle's icons, the two layers' transforms in the scene transition (Issues rotates down and away, Agents comes forward from depth). Adapted: the transition is a CSS transition on the layers, not a frame loop; the reverse is exact because the easing is symmetric. The repository name comes from `origin`. Compare against: the header in Issues and in Agents, mid-transition, Latte and Mocha.
+Matches the prototype exactly: the header's geometry (36px controls, radius 8 and 6, the segmented switch's muted track, selected tab on card with `--shadow-sm`) and the theme toggle's icons. The two layers' transforms in the scene transition (Issues rotates down and away, Agents comes forward from depth). Adapted: the transition is a CSS transition on the layers, not a frame loop; the reverse is exact because the easing is symmetric. The repository name comes from `origin`. Compare against: the header in Issues and in Agents, mid-transition, Latte and Mocha.
 
 ## Simplicity
 

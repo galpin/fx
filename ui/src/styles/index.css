@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource/instrument-sans/latin-400.css";
 @import "@fontsource/instrument-sans/latin-500.css";
@@ -10,7 +9,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The tokens as Tailwind utilities: bg-card, text-muted-foreground, rounded-md, font-mono… */
 @theme inline {
   --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -80,12 +78,10 @@
   }
 }
 
-/* Motion steps from the design language; exits reuse the same transition reversed. */
 .t-micro { transition-duration: var(--dur-micro); transition-timing-function: ease; }
 .t-ui { transition-duration: var(--dur-ui); transition-timing-function: var(--ease-ui); }
 .t-spatial { transition-duration: var(--dur-spatial); transition-timing-function: var(--ease-spatial); }
 
-/* The Issues ⇄ Agents scene: Issues rotates down and away, Agents comes forward from depth. */
 .stage { perspective: 1400px; perspective-origin: 50% 30%; }
 .layer {
   position: absolute;
@@ -95,6 +91,35 @@
   backface-visibility: hidden;
 }
 .layer.is-away { visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, var(--dur-scene); }
-.layer-issues { transform-origin: 50% 100%; box-shadow: 0 -30px 60px var(--signal-soft); } /* design-ok: the shadow is the prototype's scene lift */
+.layer-issues { transform-origin: 50% 100%; }
 .layer-issues.is-away { transform: translate3d(0, 104%, 0) rotateX(-82deg); opacity: 0; }
 .layer-agents.is-away { transform: translate3d(0, -4%, -420px); }
+
+.label-red, .label-blue, .label-green, .label-yellow, .label-mauve, .label-overlay { --tone: var(--label-overlay); color: var(--foreground); background: color-mix(in srgb, var(--tone) 14%, transparent); border-color: color-mix(in srgb, var(--tone) 50%, transparent); }
+.dark :is(.label-red, .label-blue, .label-green, .label-yellow, .label-mauve, .label-overlay) { background: color-mix(in srgb, var(--tone) 18%, transparent); }
+.label-red { --tone: var(--label-red); }
+.label-blue { --tone: var(--label-blue); }
+.label-green { --tone: var(--label-green); }
+.label-yellow { --tone: var(--label-yellow); }
+.label-mauve { --tone: var(--label-mauve); }
+
+.md > * + * { margin-top: 12px; }
+.md p, .md ul, .md ol, .md h1, .md h2, .md h3, .md h4 { margin: 0; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 14px; font-weight: 600; }
+.md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md pre { margin: 0; padding: 14px 16px; background: var(--code); color: var(--code-foreground); border-radius: var(--radius-md); overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
+.md code { font-family: var(--font-mono); font-size: 12px; }
+.md :not(pre) > code { padding: 1px 4px; background: var(--muted); border-radius: var(--radius-sm); }
+.md a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 3px; }
+.md blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--input); color: var(--muted-foreground); }
+.md details { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.md summary { cursor: pointer; color: var(--muted-foreground); }
+.md img { max-width: 100%; }
+.md table { border-collapse: collapse; }
+.md td, .md th { padding: 4px 8px; border: 1px solid var(--border); }
+
+@media (max-width: 1100px) {
+  .activity { position: absolute; right: 0; top: 0; bottom: 0; z-index: 25; box-shadow: var(--shadow-lg); }
+}
