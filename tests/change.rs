@@ -78,7 +78,7 @@ fn types(sandbox: &Sandbox) -> Vec<String> {
 #[test]
 fn shapes_then_waits_for_approval_without_a_terminal() {
     let sandbox = sandbox(json!([ready_bug(), shaper()]));
-    let out = sandbox.fx(&["shape", "12"]);
+    let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(
         text(&out).contains("waits for your approval"),
@@ -128,7 +128,7 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
         types(&sandbox),
@@ -136,8 +136,8 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
             "triaged",
             "started",
             "shaped",
-            "approved",
             "pull_opened",
+            "approved",
             "checked",
             "messaged"
         ]
@@ -145,6 +145,55 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
     let labels = sandbox.labels(12);
     assert!(labels.contains(&"fx: ready to merge".into()), "{labels:?}");
     assert!(text(&sandbox.fx(&["issues"])).contains("needs you · fx merge 12"));
+}
+
+#[test]
+fn skip_approval_approves_a_change_waiting_for_approval_and_carries_on() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    sandbox.fx(&["go", "12"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let approved: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "approved")
+        .collect();
+    assert_eq!(approved.len(), 1);
+    assert_eq!(approved[0]["automatic"], true);
+    assert!(
+        sandbox.labels(12).contains(&"fx: ready to merge".into()),
+        "{:?}",
+        sandbox.labels(12)
+    );
+}
+
+#[test]
+fn yolo_refuses_when_the_issue_already_has_a_change() {
+    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    sandbox.fx(&["go", "12"]);
+    let out = sandbox.fx(&["go", "12", "--yolo"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("run `fx go 12`"), "{}", text(&out));
+}
+
+#[test]
+fn shape_and_build_are_no_longer_commands() {
+    let sandbox = sandbox(json!([]));
+    for old in ["shape", "build"] {
+        let out = sandbox.fx(&[old, "12"]);
+        assert!(!out.status.success(), "{old}");
+        assert!(
+            text(&out).contains("unrecognized subcommand"),
+            "{}",
+            text(&out)
+        );
+    }
 }
 
 #[test]
@@ -165,7 +214,7 @@ fn a_finding_is_fixed_and_checked_again() {
         fixer,
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
         types(&sandbox),
@@ -173,8 +222,8 @@ fn a_finding_is_fixed_and_checked_again() {
             "triaged",
             "started",
             "shaped",
-            "approved",
             "pull_opened",
+            "approved",
             "checked",
             "checked",
             "messaged"
@@ -202,7 +251,7 @@ fn a_failing_check_gets_a_fix_before_review() {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
         types(&sandbox),
@@ -210,8 +259,8 @@ fn a_failing_check_gets_a_fix_before_review() {
             "triaged",
             "started",
             "shaped",
-            "approved",
             "pull_opened",
+            "approved",
             "checked",
             "checked",
             "messaged"
@@ -227,12 +276,9 @@ fn a_failing_check_gets_a_fix_before_review() {
 }
 
 #[test]
-fn dropping_needs_a_terminal_and_build_needs_a_change() {
+fn dropping_needs_a_terminal() {
     let sandbox = sandbox(json!([ready_bug(), shaper()]));
-    let out = sandbox.fx(&["build", "12"]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(text(&out).contains("run `fx shape 12`"));
-    sandbox.fx(&["shape", "12"]);
+    sandbox.fx(&["go", "12"]);
     let out = sandbox.fx(&["drop", "12"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out).contains("needs you at a terminal"));
@@ -249,7 +295,7 @@ fn dropping_needs_a_terminal_and_build_needs_a_change() {
 #[test]
 fn yolo_builds_without_triage_or_a_proposal() {
     let sandbox = sandbox(json!([builder(), reviewer(json!([])), scribe()]));
-    let out = sandbox.fx(&["build", "12", "--yolo"]);
+    let out = sandbox.fx(&["go", "12", "--yolo"]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(types(&sandbox), ["started", "checked", "messaged"]);
 }
@@ -262,7 +308,7 @@ fn shaped_change() -> Sandbox {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     sandbox
 }
@@ -296,7 +342,7 @@ fn merging_opens_and_merges_a_pull_request_and_catches_the_checkout_up() {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx_with(&["shape", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
+    let out = sandbox.fx_with(&["go", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
     assert!(out.status.success(), "{}", text(&out));
     let origin = sandbox.origin();
     assert_eq!(
@@ -449,7 +495,7 @@ fn a_gh_that_is_signed_out_says_how_to_sign_in_and_to_run_again() {
 fn a_stuck_scribe_falls_back_to_the_title_rather_than_failing() {
     let stuck = json!({ "when": "You are factory's scribe", "reply": "No idea." });
     let sandbox = sandbox(json!([builder(), reviewer(json!([])), stuck]));
-    let out = sandbox.fx(&["build", "12", "--yolo"]);
+    let out = sandbox.fx(&["go", "12", "--yolo"]);
     assert!(out.status.success(), "{}", text(&out));
     let messaged: Vec<Value> = sandbox
         .events()
@@ -468,7 +514,7 @@ fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     std::fs::write(sandbox.repo.join("NOTES.md"), "mine\n").unwrap();
     git(&sandbox.repo, &["add", "NOTES.md"]);
@@ -495,7 +541,7 @@ fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     let out = sandbox.fx_typing(&["merge", "12"], "r\nrename it\n");
     assert!(out.status.success(), "{}", text(&out));
@@ -505,8 +551,8 @@ fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
             "triaged",
             "started",
             "shaped",
-            "approved",
             "pull_opened",
+            "approved",
             "checked",
             "messaged",
             "revised",
@@ -537,7 +583,7 @@ fn the_draft_follows_each_step_and_the_merge_prompt_links_to_it() {
 #[test]
 fn the_pull_request_stays_a_draft_until_the_change_reaches_merge() {
     let sandbox = sandbox(json!([ready_bug(), shaper()]));
-    let out = sandbox.fx_typing(&["shape", "12"], "l\n");
+    let out = sandbox.fx_typing(&["go", "12"], "l\n");
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(pulls(&sandbox)[0]["isDraft"], true);
     assert_eq!(calls(&sandbox, "pr ready"), 0);
@@ -587,7 +633,7 @@ fn revising_at_merge_makes_the_pull_request_a_draft_until_it_reaches_merge_again
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     let out = sandbox.fx_typing(&["merge", "12"], "r\nmake it blue\nl\n");
     assert!(out.status.success(), "{}", text(&out));
@@ -619,7 +665,7 @@ fn the_leads_question_is_preceded_by_the_pull_request_link() {
         reviewer(json!([])),
         scribe()
     ]));
-    let out = sandbox.fx_with(&["shape", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
+    let out = sandbox.fx_with(&["go", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
     let shown = text(&out);
     let (before, _) = shown.split_once("\nWhich page?\n").expect(&shown);
     assert!(
@@ -640,7 +686,7 @@ fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_th
         scribe()
     ]));
     let out = sandbox.fx_with(
-        &["shape", "12", "--skip-approval"],
+        &["go", "12", "--skip-approval"],
         &[("FAKE_GH_PR_FAILS", "1")],
     );
     assert!(out.status.success(), "{}", text(&out));
@@ -656,7 +702,7 @@ fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_th
 #[test]
 fn diff_shows_the_commits_and_edits_of_a_change_piped_plain() {
     let sandbox = sandbox(json!([ready_bug(), shaper()]));
-    let out = sandbox.fx(&["shape", "12"]);
+    let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     let worktree = sandbox.home.join("test__app/worktrees/12");
     std::fs::write(worktree.join("NOTES.md"), "committed\n").unwrap();

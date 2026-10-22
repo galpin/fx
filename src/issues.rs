@@ -122,7 +122,7 @@ fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
         let command = if issue.phase() == Some(Phase::ReadyToMerge) {
             "fx merge"
         } else {
-            "fx build"
+            "fx go"
         };
         return (Standing::NeedsYou, format!("needs you · {command} {n}"));
     }
@@ -132,12 +132,12 @@ fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String) {
         } else if ctx.project.driven(n) {
             "running".into()
         } else {
-            format!("stopped · fx build {n}")
+            format!("stopped · fx go {n}")
         };
         return (Standing::InFlight, status);
     }
     if issue.phase() == Some(Phase::Queued) {
-        return (Standing::Queued, format!("fx shape {n}"));
+        return (Standing::Queued, format!("fx go {n}"));
     }
     let status = match verdict_basis(events) {
         None if triaged_on_github(issue) => String::new(),

@@ -64,7 +64,7 @@ impl Report for Verdict {
 
 pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     if log::live(&ctx.log.events(number)?) {
-        bail!("#{number} has a change in progress; run `fx build {number}` to continue it");
+        bail!("#{number} has a change in progress; run `fx go {number}` to continue it");
     }
     let mut issue = ctx.gh.view(number)?;
     out::step(&format!("triaging #{number} {}", issue.title));

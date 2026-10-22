@@ -20,7 +20,7 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
             .unwrap_or_else(|| panic!("{n} in {shown}"))
     };
     assert!(at("18") < at("21") && at("21") < at("23"), "{shown}");
-    assert!(shown.contains("needs you · fx build 18"), "{shown}");
+    assert!(shown.contains("needs you · fx go 18"), "{shown}");
     assert!(shown.contains("not triaged · fx triage 23"), "{shown}");
     assert!(
         !shown.contains('\u{1b}'),
