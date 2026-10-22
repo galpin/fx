@@ -7,5 +7,5 @@
 
 ## 2. Docs
 
-- [ ] 2.1 In README.md, add `fx path 12` to the command table and a `### fx path` section after `fx diff`.
-- [ ] 2.2 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
+- [x] 2.1 In README.md, add `fx path 12` to the command table and a `### fx path` section after `fx diff`.
+- [x] 2.2 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.

@@ -141,6 +141,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
+| [`fx path 12`](#fx-path) | print the path of #12's change worktree |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
@@ -268,6 +269,19 @@ Prints #12's change so far as a git diff, read from its worktree, so you can rev
 - **Untracked files** are not shown, as with `git diff`.
 - **Terminal.** On a terminal, git colours the diff and pages it, as a native `git diff` does. Piped, it is plain text.
 - **No change.** A merged, dropped or never-started issue fails with `#12 has no change to diff` and exits `1`.
+
+### fx path
+
+```
+cd (fx path 12)
+```
+
+Prints the path of #12's change worktree, alone on one line, so you can `cd` or `pushd` into it. The shell's directory cannot be changed from a child process, so the command's output is what you wrap.
+
+- **Plain.** No colour or other text, so the output is safe to use in command substitution.
+- **Failed changes** keep their worktree, so their path still prints.
+- **No change.** A merged, dropped or never-started issue fails with `#12 has no change` and exits `1`.
+- **Missing worktree.** A live change whose worktree directory is gone fails saying so and exits `1`.
 
 ### fx merge
 
