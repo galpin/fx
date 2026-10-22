@@ -1,7 +1,10 @@
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
+use std::env;
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::thread;
+use std::time::Duration;
 
 pub const NEEDS_YOU: &str = "fx: needs you";
 
@@ -306,21 +309,18 @@ impl Gh {
     pub fn merge_pull(&self, pull: &Pull, message: &str) -> Result<Pull> {
         let n = pull.number.to_string();
         let (subject, body) = message.split_once('\n').unwrap_or((message, ""));
-        gh(
-            &[
-                "pr",
-                "merge",
-                &n,
-                "--repo",
-                &self.repo,
-                "--squash",
-                "--subject",
-                subject.trim(),
-                "--body",
-                body.trim(),
-            ],
-            None,
-        )?;
+        squash_merge(&[
+            "pr",
+            "merge",
+            &n,
+            "--repo",
+            &self.repo,
+            "--squash",
+            "--subject",
+            subject.trim(),
+            "--body",
+            body.trim(),
+        ])?;
         let args = [
             "pr",
             "view",
@@ -340,6 +340,25 @@ impl Gh {
         gh(&args, input)?;
         Ok(())
     }
+}
+
+const MERGE_RETRIES: u32 = 3;
+const TRANSIENT_MERGE_REFUSAL: &str = "is not mergeable (mergePullRequest)";
+
+// GitHub works out a pull request's mergeability in the background, so it can refuse a merge
+// that a moment later it accepts.
+fn squash_merge(args: &[&str]) -> Result<()> {
+    let wait = env::var("FX_MERGE_RETRY_WAIT_MS")
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+        .map_or(Duration::from_secs(2), Duration::from_millis);
+    for _ in 0..MERGE_RETRIES {
+        match gh(args, None) {
+            Err(err) if err.to_string().contains(TRANSIENT_MERGE_REFUSAL) => thread::sleep(wait),
+            result => return result.map(|_| ()),
+        }
+    }
+    gh(args, None).map(|_| ())
 }
 
 fn parse<T: for<'de> Deserialize<'de>>(json: &str, args: &[&str]) -> Result<T> {
