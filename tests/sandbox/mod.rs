@@ -143,6 +143,15 @@ impl Sandbox {
         out
     }
 
+    // Starts fx and leaves it running, with its stdout to read from.
+    pub fn spawn(&self, args: &[&str]) -> std::process::Child {
+        self.command(args, &[])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap()
+    }
+
     fn command(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
         let path = format!("{}:{}", self.bin.display(), std::env::var("PATH").unwrap());
         let mut command = Command::new(env!("CARGO_BIN_EXE_fx"));
