@@ -4,7 +4,7 @@
 
 Once a change is proposed, factory SHALL push the change's branch and open a draft pull request against the base branch, and SHALL record its address in the event log. It SHALL push the branch again after each step, so the draft stays current, and print the pull request's address after proposing and when it shows the proposal, the checkpoint and `Merge?`. When GitHub cannot be reached, factory SHALL say so and carry on; the next step or the merge tries again.
 
-#### Scenario: Shaped
+#### Scenario: Proposed
 - **WHEN** a change is proposed
 - **THEN** its branch is on `origin`, a draft pull request is open, and fx prints its address
 
@@ -16,7 +16,7 @@ Once a change is proposed, factory SHALL push the change's branch and open a dra
 - **WHEN** the person answers `y` at `Merge?` and the pull request is a draft
 - **THEN** it is marked ready, then squash-merged
 
-#### Scenario: GitHub out of reach while shaping
+#### Scenario: GitHub out of reach while proposing
 - **WHEN** the draft cannot be opened
 - **THEN** the change carries on, and the merge opens the pull request
 

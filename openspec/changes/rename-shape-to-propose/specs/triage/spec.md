@@ -29,7 +29,7 @@
 
 After a `ready` verdict, in a terminal, `fx triage` SHALL ask `Start it now? [y]es / [n]o` only when one issue number was given, and yes SHALL carry on as `fx go <n>`. With several issue numbers, or with `--all`, it SHALL NOT ask. The `ready` comment SHALL say the issue is ready to propose.
 
-#### Scenario: Shape now
+#### Scenario: Propose now
 - **WHEN** triage is ready and the person answers `y`
 - **THEN** factory starts the issue's change in the same command
 
