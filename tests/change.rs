@@ -824,3 +824,38 @@ fn path_needs_the_worktree_to_exist() {
         text(&out)
     );
 }
+
+#[test]
+fn a_builder_that_finishes_a_conflicted_rebase_sends_the_change_back_to_be_checked() {
+    let resolver = json!({
+        "when": "stopped on conflicts",
+        "writes": [{ "path": "src/send.js", "content": "export const send = () => 3;\n" }],
+        "run": [["git", "add", "-A"], ["git", "rebase", "--continue"]],
+        "reply": report(json!({ "outcome": "done", "summary": "Resolved the conflict." }))
+    });
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        shaper(),
+        builder(),
+        reviewer(json!([])),
+        scribe(),
+        resolver,
+        reviewer(json!([]))
+    ]));
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    std::fs::create_dir_all(sandbox.repo.join("src")).unwrap();
+    std::fs::write(
+        sandbox.repo.join("src/send.js"),
+        "export const send = () => 2;\n",
+    )
+    .unwrap();
+    git(&sandbox.repo, &["add", "-A"]);
+    git(&sandbox.repo, &["commit", "-q", "-m", "feat: send other"]);
+    git(&sandbox.repo, &["push", "-q", "origin", "main"]);
+    let out = merge(&sandbox, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("by hand"), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+    assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
+}

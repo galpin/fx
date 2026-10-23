@@ -79,7 +79,7 @@ impl Steps<'_> {
         // meanwhile is never undone.
         let old = git(root, &["rev-parse", "FETCH_HEAD"])?;
         if git(&worktree, &["rebase", "-q", &old]).is_err() {
-            if git(&worktree, &["rev-parse", "-q", "--verify", "REBASE_HEAD"]).is_err() {
+            if !rebase_in_progress(&worktree) {
                 bail!(
                     "rebasing #{n}'s branch onto {base} failed; look in {}",
                     worktree.display()
@@ -92,7 +92,7 @@ impl Steps<'_> {
                 "Rebasing this branch onto `{base}` stopped on conflicts. Resolve each conflict keeping both sides' intent, `git add` the files, and run `git rebase --continue` until the rebase is done."
             );
             self.build(Some(&goal), self.change.tier)?;
-            if git(&worktree, &["rev-parse", "-q", "--verify", "REBASE_HEAD"]).is_ok() {
+            if rebase_in_progress(&worktree) {
                 let _ = git(&worktree, &["rebase", "--abort"]);
                 return self.later(&format!(
                     "conflicts with {base} and the builder could not resolve it; rebase {} by hand, then run `fx merge`",
@@ -275,6 +275,14 @@ impl Steps<'_> {
             out::detail(&format!("pull request: {url}"));
         }
     }
+}
+
+// Not REBASE_HEAD: git can leave that behind once a rebase has finished.
+fn rebase_in_progress(worktree: &Path) -> bool {
+    ["rebase-merge", "rebase-apply"].iter().any(|name| {
+        git(worktree, &["rev-parse", "--git-path", name])
+            .is_ok_and(|path| worktree.join(path).is_dir())
+    })
 }
 
 // Brings the local base up to date with origin without overwriting anything of the person's.

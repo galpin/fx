@@ -2,8 +2,8 @@
 // factory against an agent that is not built on the same SDK.
 //
 // usage: fake_agent <script.json>
-// The script is {"turns": [{"when": "text", "writes": [{"path", "content"}], "commit": "msg",
-// "permission": true, "reply": "text", "delay_ms": 0}]}. A prompt plays the first unplayed turn
+// The script is {"turns": [{"when": "text", "writes": [{"path", "content"}], "run": [["git", ...]],
+// "commit": "msg", "permission": true, "reply": "text", "delay_ms": 0}]}. A prompt plays the first unplayed turn
 // whose `when` it contains.
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -17,6 +17,8 @@ struct Turn {
     when: String,
     #[serde(default)]
     writes: Vec<Write_>,
+    #[serde(default)]
+    run: Vec<Vec<String>>,
     commit: Option<String>,
     #[serde(default)]
     permission: bool,
@@ -180,6 +182,17 @@ fn play(
         let target = cwd.join(&write.path);
         fs::create_dir_all(target.parent().unwrap()).unwrap();
         fs::write(target, &write.content).unwrap();
+    }
+    for args in &turn.run {
+        assert!(
+            Command::new(&args[0])
+                .args(&args[1..])
+                .current_dir(cwd)
+                .status()
+                .unwrap()
+                .success(),
+            "{args:?}"
+        );
     }
     if let Some(message) = &turn.commit {
         let git = |args: &[&str]| {

@@ -204,6 +204,7 @@ impl Sandbox {
             .env("FACTORY_HOME", &self.home)
             .env("FAKE_GH_STORE", &self.store)
             .env("FAKE_GH_ORIGIN", self.dir.join("test/app.git"))
+            .env("GIT_EDITOR", "true")
             .env_remove("FACTORY_YES")
             .envs(env.iter().copied());
         command
