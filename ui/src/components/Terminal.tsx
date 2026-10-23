@@ -44,8 +44,10 @@ function sender(number: number) {
 
 function connect(number: number, term: Xterm, onPath: (path: string) => void, onExit: (code: number) => void, onFail: (why: string) => void) {
   let source: EventSource | undefined
+  let closed = false
   api<{ path: string }>(`runs/${number}/shell`, 'POST')
     .then((r) => {
+      if (closed) return
       onPath(r.path)
       source = new EventSource(`/api/runs/${number}/shell?t=${token()}`)
       source.addEventListener('data', (e) => term.write(JSON.parse(e.data) as string))
@@ -55,8 +57,13 @@ function connect(number: number, term: Xterm, onPath: (path: string) => void, on
       })
       term.focus()
     })
-    .catch((e: Error) => onFail(e.message))
-  return () => source?.close()
+    .catch((e: Error) => {
+      if (!closed) onFail(e.message)
+    })
+  return () => {
+    closed = true
+    source?.close()
+  }
 }
 
 export function Terminal({ number }: { number: number }) {

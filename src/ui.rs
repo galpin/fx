@@ -1,6 +1,6 @@
 use crate::log::Record;
 use crate::shell::{Out, Shells};
-use crate::{Ctx, api, drive, log, out};
+use crate::{Ctx, api, drive, issues, log, out};
 use anyhow::{Result, anyhow, bail};
 use rust_embed::RustEmbed;
 use std::collections::{HashMap, HashSet};
@@ -38,16 +38,19 @@ pub fn serve(ctx: Ctx, port: u16, no_open: bool) -> Result<()> {
     // Stdin is a terminal, but the person is in the browser, so stops must not prompt.
     out::never_ask();
     let driver = Arc::new(Driver::new(ctx));
-    let mut filled = Instant::now() - FILL;
+    let mut filled: Option<Instant> = None;
     while !out::interrupted() {
         if let Some(request) = server.recv_timeout(Duration::from_millis(200))? {
             let (driver, token) = (driver.clone(), token.clone());
             std::thread::spawn(move || respond(&driver, request, &token));
         }
-        if filled.elapsed() >= FILL {
+        if filled.is_none_or(|at| at.elapsed() >= FILL) {
             let driver = driver.clone();
-            std::thread::spawn(move || driver.fill());
-            filled = Instant::now();
+            std::thread::spawn(move || {
+                driver.shells.prune();
+                driver.fill();
+            });
+            filled = Some(Instant::now());
         }
     }
     driver.shells.close_all();
@@ -173,18 +176,12 @@ impl Driver {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
-        let live: HashSet<u64> = match self.ctx.log.records() {
-            Ok(records) => {
-                let mut by_issue: HashMap<u64, Vec<log::Event>> = HashMap::new();
-                for record in records {
-                    by_issue.entry(record.issue).or_default().push(record.event);
-                }
-                by_issue
-                    .into_iter()
-                    .filter(|(_, events)| log::live(events))
-                    .map(|(issue, _)| issue)
-                    .collect()
-            }
+        let live: HashSet<u64> = match issues::events_by_issue(&self.ctx) {
+            Ok(by_issue) => by_issue
+                .into_iter()
+                .filter(|(_, events)| log::live(events))
+                .map(|(issue, _)| issue)
+                .collect(),
             Err(e) => {
                 out::failed(&format!("could not read the log: {e:#}"));
                 return;
@@ -226,6 +223,11 @@ fn respond(driver: &Arc<Driver>, mut request: Request, token: &str) {
         .headers()
         .iter()
         .any(|h| h.field.equiv("X-Fx-Token") && h.value == token);
+    let last: Option<u64> = request
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("Last-Event-ID"))
+        .and_then(|h| h.value.as_str().parse().ok());
     let mut body = String::new();
     if in_header && *request.method() == tiny_http::Method::Post {
         let _ = request.as_reader().read_to_string(&mut body);
@@ -241,7 +243,7 @@ fn respond(driver: &Arc<Driver>, mut request: Request, token: &str) {
         // EventSource cannot send headers, so the streams alone take the token from the query.
         p if (in_query || in_header)
             && *request.method() == tiny_http::Method::Get
-            && let Some(reply) = stream(driver, p) =>
+            && let Some(reply) = stream(driver, p, last) =>
         {
             reply
         }
@@ -291,7 +293,7 @@ fn file(path: &str) -> Reply {
     reply(200, mime.as_ref(), asset.data.into_owned())
 }
 
-fn stream(driver: &Arc<Driver>, path: &str) -> Option<Reply> {
+fn stream(driver: &Arc<Driver>, path: &str, last: Option<u64>) -> Option<Reply> {
     let headers = vec![
         header("Content-Type", "text/event-stream"),
         header("Cache-Control", "no-cache"),
@@ -299,17 +301,19 @@ fn stream(driver: &Arc<Driver>, path: &str) -> Option<Reply> {
     let body: Box<dyn Read + Send> = if path == "/api/events" {
         let ctx = &driver.ctx;
         let mut tail = Tail::new(ctx.log.path().to_path_buf(), ctx.log.project().to_string());
-        Box::new(Sse::new(tail.history(), move || tail.batch()))
+        let first = tail.start(last).unwrap_or_default();
+        Box::new(Sse::new(first, move || tail.batch()))
     } else {
         let number: u64 = path
             .strip_prefix("/api/runs/")?
             .strip_suffix("/shell")?
             .parse()
             .ok()?;
-        match driver.shells.attach(number) {
-            Ok(rx) => {
+        match driver.shells.attach(number, last.unwrap_or(0)) {
+            Ok((at, rx)) => {
                 let mut shell = ShellOut {
                     rx,
+                    at,
                     carry: Vec::new(),
                     done: false,
                 };
@@ -375,9 +379,11 @@ impl<F: FnMut() -> io::Result<Option<Vec<u8>>>> Read for Sse<F> {
     }
 }
 
-// A shell's output: each chunk as a `data` event holding a JSON string, then one `exited` event.
+// A shell's output: each chunk as a `data` event holding a JSON string and, as its id, the byte
+// it ends at; then one `exited` event.
 struct ShellOut {
     rx: Receiver<Out>,
+    at: u64,
     carry: Vec<u8>,
     done: bool,
 }
@@ -420,8 +426,10 @@ impl ShellOut {
                 }
                 let text = String::from_utf8_lossy(&self.carry[..whole]).into_owned();
                 self.carry.drain(..whole);
+                self.at += whole as u64;
                 let json = serde_json::to_string(&text).expect("a string that serialises");
-                out.extend(format!("event: data\ndata: {json}\n\n").into_bytes());
+                let at = self.at;
+                out.extend(format!("event: data\nid: {at}\ndata: {json}\n\n").into_bytes());
             }
             Out::Exited(code) => {
                 out.extend(format!("event: exited\ndata: {{\"code\":{code}}}\n\n").into_bytes());
@@ -431,7 +439,8 @@ impl ShellOut {
     }
 }
 
-// The project's records: the last few, then each one appended to the log.
+// The project's records: the last few, then each one appended to the log. Each carries, as its
+// id, the offset it ends at.
 struct Tail {
     path: PathBuf,
     project: String,
@@ -447,22 +456,40 @@ impl Tail {
         }
     }
 
-    fn history(&mut self) -> Vec<u8> {
-        let lines = self.fresh().unwrap_or_default();
-        let skip = lines.len().saturating_sub(HISTORY);
-        format(&lines[skip..])
+    // Reads back from the end in growing windows, so the last records do not cost the whole log.
+    fn start(&mut self, last: Option<u64>) -> io::Result<Vec<u8>> {
+        let len = match std::fs::metadata(&self.path) {
+            Ok(meta) => meta.len(),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => 0,
+            Err(e) => return Err(e),
+        };
+        if let Some(last) = last.filter(|&last| last <= len) {
+            self.offset = last;
+            return Ok(Vec::new());
+        }
+        let mut window = 64 * 1024;
+        loop {
+            let from = len.saturating_sub(window);
+            self.offset = from;
+            let lines = self.fresh(from > 0)?;
+            if lines.len() >= HISTORY || from == 0 {
+                return Ok(format(&lines[lines.len().saturating_sub(HISTORY)..]));
+            }
+            window *= 4;
+        }
     }
 
     fn batch(&mut self) -> io::Result<Option<Vec<u8>>> {
-        let lines = self.fresh()?;
+        let lines = self.fresh(false)?;
         if lines.is_empty() {
             std::thread::sleep(Duration::from_millis(300));
         }
         Ok(Some(format(&lines)))
     }
 
-    // The whole lines appended since the last read that belong to this project.
-    fn fresh(&mut self) -> io::Result<Vec<String>> {
+    // The whole lines appended since the last read that belong to this project, each with the
+    // offset it ends at. `mid_line` skips a first line the offset falls inside.
+    fn fresh(&mut self, mid_line: bool) -> io::Result<Vec<(u64, String)>> {
         let mut file = match File::open(&self.path) {
             Ok(file) => file,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -470,24 +497,32 @@ impl Tail {
         };
         file.lock_shared()?;
         file.seek(SeekFrom::Start(self.offset))?;
-        let mut text = String::new();
-        file.read_to_string(&mut text)?;
-        let whole = text.rfind('\n').map_or("", |end| &text[..=end]);
-        self.offset += whole.len() as u64;
-        Ok(whole
-            .lines()
-            .filter(|line| {
-                serde_json::from_str::<Record>(line).is_ok_and(|r| r.project == self.project)
-            })
-            .map(String::from)
-            .collect())
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        let whole = bytes.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+        let mut lines = bytes[..whole].split_inclusive(|&b| b == b'\n');
+        let mut at = self.offset;
+        if mid_line && let Some(part) = lines.next() {
+            at += part.len() as u64;
+        }
+        let mut kept = Vec::new();
+        for line in lines {
+            at += line.len() as u64;
+            if let Ok(text) = std::str::from_utf8(line)
+                && serde_json::from_str::<Record>(text).is_ok_and(|r| r.project == self.project)
+            {
+                kept.push((at, text.trim_end().to_string()));
+            }
+        }
+        self.offset += whole as u64;
+        Ok(kept)
     }
 }
 
-fn format(lines: &[String]) -> Vec<u8> {
+fn format(lines: &[(u64, String)]) -> Vec<u8> {
     lines
         .iter()
-        .flat_map(|line| format!("data: {line}\n\n").into_bytes())
+        .flat_map(|(at, line)| format!("id: {at}\ndata: {line}\n\n").into_bytes())
         .collect()
 }
 
@@ -500,6 +535,7 @@ mod tests {
         let (_tx, rx) = std::sync::mpsc::channel();
         let mut shell = ShellOut {
             rx,
+            at: 0,
             carry: Vec::new(),
             done: false,
         };
@@ -509,14 +545,51 @@ mod tests {
         shell.push(&mut out, Out::Data(vec![0x93, b'!']));
         assert_eq!(
             String::from_utf8_lossy(&out),
-            "event: data\ndata: \"✓!\"\n\n"
+            "event: data\nid: 4\ndata: \"✓!\"\n\n"
         );
         out.clear();
         shell.push(&mut out, Out::Data(vec![0x80, b'o', b'k']));
         assert_eq!(
             String::from_utf8_lossy(&out),
-            "event: data\ndata: \"\u{fffd}ok\"\n\n"
+            "event: data\nid: 7\ndata: \"\u{fffd}ok\"\n\n"
         );
+    }
+
+    #[test]
+    fn the_tail_reads_history_from_the_end_and_resumes_where_a_reconnect_got_to() {
+        let path = std::env::temp_dir().join(format!("fx-tail-{}.jsonl", std::process::id()));
+        let record = |project: &str, issue: u64| {
+            format!(
+                r#"{{"at":1,"project":"{project}","issue":{issue},"type":"revised","notes":"{}"}}"#,
+                "x".repeat(80)
+            ) + "\n"
+        };
+        let mut log = String::new();
+        (1..=60).for_each(|n| log += &record("a", n));
+        (0..2000).for_each(|_| log += &record("b", 0));
+        log += &record("a", 61);
+        std::fs::write(&path, &log).unwrap();
+        let ids = |out: &[u8]| -> Vec<u64> {
+            String::from_utf8_lossy(out)
+                .lines()
+                .filter_map(|l| l.strip_prefix("id: ")?.parse().ok())
+                .collect()
+        };
+
+        let mut tail = Tail::new(path.clone(), "a".into());
+        let history = tail.start(None).unwrap();
+        let text = String::from_utf8_lossy(&history);
+        assert_eq!(ids(&history).len(), HISTORY);
+        assert!(text.contains(r#""issue":12,"#) && !text.contains(r#""issue":11,"#));
+        assert_eq!(*ids(&history).last().unwrap(), log.len() as u64);
+
+        std::fs::write(&path, log.clone() + &record("a", 62)).unwrap();
+        let mut again = Tail::new(path.clone(), "a".into());
+        assert!(again.start(Some(log.len() as u64)).unwrap().is_empty());
+        let next = again.batch().unwrap().unwrap();
+        assert!(String::from_utf8_lossy(&next).contains(r#""issue":62,"#));
+        assert_eq!(ids(&next).len(), 1);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
