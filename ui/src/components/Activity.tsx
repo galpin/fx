@@ -25,11 +25,11 @@ export function Activity({ events, titles, open, onClose }: Props) {
             <X strokeWidth={2} />
           </Button>
         </div>
-        <ol aria-live="polite" className="m-0 flex-1 list-none overflow-auto px-2 pb-6 pt-1.5">
+        <ol aria-live="polite" className="m-0 flex-1 list-none overflow-y-auto px-2 pb-6 pt-1.5">
           {events.map((e, at) => {
             const { text, needsYou, merged } = describe(e)
             return (
-              <li key={`${e.at}-${at}`} className="grid grid-cols-[34px_14px_minmax(0,1fr)] items-start gap-2 rounded-md px-3 py-2">
+              <li key={`${e.at}-${at}`} className="grid grid-cols-[36px_14px_minmax(0,1fr)] items-start gap-2 rounded-md px-3 py-2">
                 <span className="pt-[3px] font-mono text-xs text-muted-foreground">{when(e.at)}</span>
                 <span
                   aria-hidden="true"
