@@ -30,7 +30,11 @@ fn skiller() -> Value {
 }
 
 fn sandbox(turns: Value) -> Sandbox {
-    let sandbox = Sandbox::new(json!([]));
+    sandbox_with(json!([]), turns)
+}
+
+fn sandbox_with(issues: Value, turns: Value) -> Sandbox {
+    let sandbox = Sandbox::new(issues);
     sandbox.script(turns);
     let openspec = sandbox.dir.join("bin/openspec");
     fs::write(
@@ -100,6 +104,30 @@ fn a_failing_check_stops_init_before_anything_is_written() {
     assert_eq!(git(&sandbox.repo, &["rev-parse", "HEAD"]), before);
     assert!(!sandbox.repo.join("openspec").exists());
     assert!(git(&sandbox.repo, &["branch", "--list", "fx/setup"]).is_empty());
+}
+
+#[test]
+fn renames_the_old_label_and_the_issues_keep_it() {
+    let issue = json!({
+        "number": 12, "title": "A retry sends twice", "body": "b",
+        "comments": [], "labels": ["fx: shaping"], "assignees": []
+    });
+    let sandbox = sandbox_with(json!([issue]), json!([passing(), skiller()]));
+    drop_labels(&sandbox, &["bug", "fx: shaping"]);
+
+    let out = yes(&sandbox);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let store: Value = serde_json::from_str(&fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    let labels: Vec<&str> = store["labels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(labels.contains(&"fx: proposing"), "{labels:?}");
+    assert!(!labels.contains(&"fx: shaping"), "{labels:?}");
+    assert_eq!(sandbox.labels(12), ["fx: proposing"]);
 }
 
 #[test]
