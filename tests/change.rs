@@ -835,7 +835,7 @@ fn a_builder_that_finishes_a_conflicted_rebase_sends_the_change_back_to_be_check
     });
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe(),
