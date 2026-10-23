@@ -48,7 +48,7 @@ export function describe(e: Event): { text: string; needsYou: boolean; merged: b
       return line(`triaged: ${(e.verdict as { state?: string } | undefined)?.state?.replaceAll('_', ' ') ?? ''}`)
     case 'started':
       return line('started')
-    case 'shaped':
+    case 'proposed':
       return line(`proposal ready: ${s('summary')}`, true)
     case 'approved':
       return line(e.automatic ? 'approved automatically' : 'approved')

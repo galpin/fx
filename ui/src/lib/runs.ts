@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 
-export const LANES = ['shape', 'build', 'check', 'review', 'merge'] as const
+export const LANES = ['propose', 'build', 'check', 'review', 'merge'] as const
 export type Lane = (typeof LANES)[number]
 export type Stop = 'approve' | 'checkpoint' | 'ask' | 'merge'
 
@@ -35,7 +35,7 @@ export type Run = {
 export const needsYou = (r: Run) => r.stop !== null
 
 const doing: Record<string, string> = {
-  shape: 'shaping',
+  propose: 'proposing',
   build: 'building',
   step: 'building',
   lead: 'deciding',
