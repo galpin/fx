@@ -58,21 +58,30 @@ fn ui(sandbox: &Sandbox) -> (sandbox::Running, String, String) {
 }
 
 // Opens a Server-Sent Events stream over a raw socket; each call returns the next (event, data).
-fn sse(base: &str, token: &str, path: &str) -> impl FnMut() -> (String, String) {
+// Each event as its name, data and id.
+fn sse(
+    base: &str,
+    token: &str,
+    path: &str,
+    last: Option<&str>,
+) -> impl FnMut() -> (String, String, String) {
     let mut socket = std::net::TcpStream::connect(base.trim_start_matches("http://")).unwrap();
+    let resume = last.map_or(String::new(), |id| format!("Last-Event-ID: {id}\r\n"));
     std::io::Write::write_all(
         &mut socket,
-        format!("GET {path}?t={token} HTTP/1.1\r\nHost: fx\r\n\r\n").as_bytes(),
+        format!("GET {path}?t={token} HTTP/1.1\r\nHost: fx\r\n{resume}\r\n").as_bytes(),
     )
     .unwrap();
     let mut lines = BufReader::new(socket).lines();
-    let mut event = String::new();
+    let (mut event, mut id) = (String::new(), String::new());
     move || loop {
         let line = lines.next().unwrap().unwrap();
         if let Some(name) = line.strip_prefix("event: ") {
             event = name.to_string();
+        } else if let Some(at) = line.strip_prefix("id: ") {
+            id = at.to_string();
         } else if let Some(data) = line.strip_prefix("data: ") {
-            return (std::mem::take(&mut event), data.to_string());
+            return (std::mem::take(&mut event), data.to_string(), id.clone());
         }
     }
 }
@@ -197,16 +206,22 @@ fn streams_the_projects_events_as_they_land() {
     .unwrap();
     let (_fx, base, token) = ui(&sandbox);
     // A plain socket, since ureq buffers a body far past one event.
-    let mut next = sse(&base, &token, "/api/events");
-    let mut next_data = || serde_json::from_str::<serde_json::Value>(&next().1).unwrap();
-    assert_eq!(next_data()["issue"], 1);
+    let mut next = sse(&base, &token, "/api/events", None);
+    let issue = |(_, data, _): &(String, String, String)| {
+        serde_json::from_str::<serde_json::Value>(data).unwrap()["issue"].clone()
+    };
+    assert_eq!(issue(&next()), 1);
     let mut file = std::fs::OpenOptions::new().append(true).open(&log).unwrap();
     std::io::Write::write_all(
         &mut file,
         (line("other/app", 3) + &line("test/app", 4)).as_bytes(),
     )
     .unwrap();
-    assert_eq!(next_data()["issue"], 4);
+    let fourth = next();
+    assert_eq!(issue(&fourth), 4);
+    let mut resumed = sse(&base, &token, "/api/events", Some(&fourth.2));
+    std::io::Write::write_all(&mut file, line("test/app", 5).as_bytes()).unwrap();
+    assert_eq!(issue(&resumed()), 5);
 }
 
 fn report(value: serde_json::Value) -> String {
@@ -227,7 +242,7 @@ fn drives_a_queued_issue_to_its_approval_stop() {
             }))
         },
         {
-            "when": "You are factory's shaper",
+            "when": "You are factory's proposer",
             "writes": [
                 { "path": "openspec/changes/send-once/proposal.md",
                   "content": "## Why\n\nA retry sends a reminder twice.\n\n## What Changes\n\n- Send each reminder once.\n" },
@@ -257,10 +272,10 @@ fn drives_a_queued_issue_to_its_approval_stop() {
         std::thread::sleep(std::time::Duration::from_millis(200));
     };
     assert_eq!(run["number"], 12);
-    assert_eq!(run["lane"], "shape");
+    assert_eq!(run["lane"], "propose");
     assert_eq!(run["detail"], "Send each reminder once.");
     assert_eq!(run["attempts"].as_array().unwrap().len(), 1);
-    assert_eq!(run["attempts"][0]["stage"], "shape");
+    assert_eq!(run["attempts"][0]["stage"], "propose");
     assert_eq!(run["attempts"][0]["outcome"], "done");
     let labels = sandbox.labels(12);
     assert!(
@@ -309,7 +324,7 @@ fn drives_a_queued_issue_to_its_approval_stop() {
 }
 
 #[test]
-fn serves_the_proposal_folder_of_a_shaped_change() {
+fn serves_the_proposal_folder_of_a_proposed_change() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
     sandbox.script(json!([]));
     let worktree = sandbox
@@ -323,7 +338,7 @@ fn serves_the_proposal_folder_of_a_shaped_change() {
         sandbox.home.join("events.jsonl"),
         concat!(
             "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
-            "{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"shaped\",\"proposal\":\"send-once\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}\n"
+            "{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"proposed\",\"proposal\":\"send-once\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}\n"
         ),
     )
     .unwrap();
@@ -374,7 +389,7 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
         "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
     )
     .unwrap();
-    let (_fx, base, token) = ui(&sandbox);
+    let (mut fx, base, token) = ui(&sandbox);
     let http = agent();
     let (status, diff) = call(&http, &base, &token, "GET", "/api/runs/12/diff");
     assert_eq!(status, 200);
@@ -395,7 +410,7 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
         opened["path"].as_str().unwrap().ends_with("worktrees/12"),
         "{opened}"
     );
-    let mut next = sse(&base, &token, "/api/runs/12/shell");
+    let mut next = sse(&base, &token, "/api/runs/12/shell", None);
     let (status, _) = send(
         &http,
         &base,
@@ -415,11 +430,29 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
     );
     assert_eq!(status, 200);
     let mut seen = String::new();
+    let mut last = String::new();
     while !seen.contains("fx-42") || !seen.contains("README.md") {
-        let (event, data) = next();
+        let (event, data, id) = next();
         assert_eq!(event, "data", "{data}");
         seen.push_str(serde_json::from_str::<String>(&data).unwrap().as_str());
+        last = id;
     }
+    let mut resumed = sse(&base, &token, "/api/runs/12/shell", Some(&last));
+    // A background job keeps the pty open after the shell has gone.
+    send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/shell/input",
+        r#"{"data":"sleep 5 & echo again\r"}"#,
+    );
+    let mut seen = String::new();
+    while !seen.contains("again\r\n") {
+        let (_, data, _) = resumed();
+        seen.push_str(serde_json::from_str::<String>(&data).unwrap().as_str());
+    }
+    assert!(!seen.contains("fx-42"), "{seen}");
     send(
         &http,
         &base,
@@ -428,8 +461,9 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
         "/api/runs/12/shell/input",
         r#"{"data":"exit 7\r"}"#,
     );
+    let exiting = std::time::Instant::now();
     loop {
-        let (event, data) = next();
+        let (event, data, _) = resumed();
         if event == "exited" {
             assert_eq!(
                 serde_json::from_str::<serde_json::Value>(&data).unwrap()["code"],
@@ -447,6 +481,38 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
         r#"{"data":"ls\r"}"#,
     );
     assert_eq!(status, 500);
+    assert!(exiting.elapsed() < std::time::Duration::from_secs(3));
+
+    send(&http, &base, &token, "POST", "/api/runs/12/shell", "{}");
+    let mut next = sse(&base, &token, "/api/runs/12/shell", None);
+    send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/shell/input",
+        r#"{"data":"sleep 308 & echo started\r"}"#,
+    );
+    let mut seen = String::new();
+    while !seen.contains("started\r\n") {
+        seen.push_str(&serde_json::from_str::<String>(&next().1).unwrap());
+    }
+    unsafe { libc::kill(fx.0.id() as i32, libc::SIGINT) };
+    fx.0.wait().unwrap();
+    let running = || {
+        std::process::Command::new("pgrep")
+            .args(["-f", "sleep 308"])
+            .status()
+            .unwrap()
+            .success()
+    };
+    let hung_up = std::time::Instant::now();
+    while running() {
+        assert!(
+            hung_up.elapsed() < std::time::Duration::from_secs(3),
+            "a background job outlived fx"
+        );
+    }
 }
 
 #[test]

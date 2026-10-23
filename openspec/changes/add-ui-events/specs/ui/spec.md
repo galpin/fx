@@ -2,7 +2,11 @@
 
 ### Requirement: The event stream
 
-`GET /api/events` SHALL respond with Server-Sent Events. On connect it SHALL send the project's last fifty records from the event log, oldest first, then every record appended to the log after that, from any `fx` process, each as one `data:` line holding the record's JSON. It SHALL send a comment line at least every fifteen seconds while idle, and SHALL end when the client goes away or `fx ui` stops. The stream SHALL NOT block other requests.
+`GET /api/events` SHALL respond with Server-Sent Events. On connect it SHALL send the project's last fifty records from the event log, oldest first, then every record appended to the log after that, from any `fx` process. Each record SHALL be one `data:` line holding its JSON, with the log offset it ends at as its `id`. A reconnect that sends `Last-Event-ID` SHALL resume after that offset without the history. It SHALL send a comment line at least every fifteen seconds while idle, and SHALL end when the client goes away or `fx ui` stops. The stream SHALL NOT block other requests.
+
+#### Scenario: A reconnect
+- **WHEN** the stream drops and the browser reconnects with the id of the last record it had
+- **THEN** it receives only the records appended since, none twice
 
 #### Scenario: A record lands
 - **WHEN** another `fx` process appends a record for this project

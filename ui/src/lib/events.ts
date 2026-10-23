@@ -45,10 +45,10 @@ export function describe(e: Event): { text: string; needsYou: boolean; merged: b
   const line = (text: string, needsYou = false, merged = false) => ({ text, needsYou, merged })
   switch (e.type) {
     case 'triaged':
-      return line(`triaged: ${s('verdict' in e ? (e.verdict as { state: string }).state.replace('_', ' ') : '')}`)
+      return line(`triaged: ${(e.verdict as { state?: string } | undefined)?.state?.replaceAll('_', ' ') ?? ''}`)
     case 'started':
       return line('started')
-    case 'shaped':
+    case 'proposed':
       return line(`proposal ready: ${s('summary')}`, true)
     case 'approved':
       return line(e.automatic ? 'approved automatically' : 'approved')

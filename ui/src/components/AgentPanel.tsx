@@ -8,7 +8,7 @@ export type Decide = (action: string, fields?: Record<string, string>) => void
 
 type Question = { question: string; options: string[]; recommended: string | null }
 
-const laneNames = ['Shape', 'Build', 'Check', 'Review', 'Merge']
+const laneNames = ['Propose', 'Build', 'Check', 'Review', 'Merge']
 
 export function latestMessage(run: Run): string {
   if (run.stop === 'approve') return run.summary
