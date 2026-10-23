@@ -234,6 +234,14 @@ impl Gh {
         Ok(())
     }
 
+    pub fn rename_label(&self, old: &str, new: &str) -> Result<()> {
+        gh(
+            &["label", "edit", old, "--repo", &self.repo, "--name", new],
+            None,
+        )?;
+        Ok(())
+    }
+
     pub fn labels(&self) -> Result<Vec<String>> {
         let args = [
             "label", "list", "--repo", &self.repo, "--limit", "1000", "--json", "name",
