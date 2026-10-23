@@ -30,7 +30,8 @@ pub enum Event {
         base: String,
         yolo: bool,
     },
-    Shaped {
+    #[serde(alias = "shaped")]
+    Proposed {
         proposal: String,
         summary: String,
         tier: Tier,
@@ -45,6 +46,7 @@ pub enum Event {
     AttemptStarted {
         attempt: u32,
         stage: Stage,
+        #[serde(deserialize_with = "read_role")]
         role: Role,
         model: String,
     },
@@ -98,6 +100,7 @@ pub struct Cost {
     pub issue: u64,
     pub attempt: u32,
     pub stage: Stage,
+    #[serde(deserialize_with = "read_role")]
     pub role: Role,
     pub agent: String,
     pub model: String,
@@ -180,6 +183,13 @@ fn append_line(path: &Path, value: &impl Serialize) -> Result<()> {
     file.lock()?;
     file.write_all(&line)?;
     Ok(())
+}
+
+fn read_role<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Role, D::Error> {
+    use serde::de::IntoDeserializer;
+    let name = String::deserialize(d)?;
+    let name = if name == "shaper" { "proposer" } else { &name };
+    Role::deserialize(IntoDeserializer::<D::Error>::into_deserializer(name))
 }
 
 fn read_lines<T: for<'de> Deserialize<'de>>(
@@ -275,6 +285,38 @@ mod tests {
         text.push_str("not json\n");
         fs::write(&path, text).unwrap();
         assert!(log.events(1).unwrap_err().to_string().contains("line 2"));
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn reads_lines_written_before_the_rename() {
+        let home = home("old-names");
+        fs::write(
+            home.join("events.jsonl"),
+            concat!(
+                "{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"type\":\"shaped\",\"proposal\":\"p\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}\n",
+                "{\"at\":2,\"project\":\"o/a\",\"issue\":1,\"type\":\"attempt_started\",\"attempt\":1,\"stage\":\"shape\",\"role\":\"shaper\",\"model\":\"m\"}\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            home.join("costs.jsonl"),
+            "{\"at\":3,\"project\":\"o/a\",\"issue\":1,\"attempt\":1,\"stage\":\"shape\",\"role\":\"shaper\",\"agent\":\"a\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":0.5,\"secs\":1,\"outcome\":\"done\"}\n",
+        )
+        .unwrap();
+        let log = Log::new(&home, "o/a");
+        let events = log.events(1).unwrap();
+        assert!(matches!(events[0], Event::Proposed { .. }));
+        assert!(matches!(
+            events[1],
+            Event::AttemptStarted {
+                stage: Stage::Propose,
+                role: Role::Proposer,
+                ..
+            }
+        ));
+        let cost = &log.costs().unwrap()[0];
+        assert_eq!((cost.stage, cost.role), (Stage::Propose, Role::Proposer));
         fs::remove_dir_all(home).unwrap();
     }
 

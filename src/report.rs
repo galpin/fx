@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Triager,
-    Shaper,
+    Proposer,
     Builder,
     Verifier,
     Reviewer,
@@ -16,7 +16,8 @@ pub enum Role {
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     Triage,
-    Shape,
+    #[serde(alias = "shape")]
+    Propose,
     Build,
     Fix,
     Verify,
@@ -139,10 +140,10 @@ pub enum LeadCall {
     GiveUp { reason: String },
 }
 
-// The shaper's report.
+// The proposer's report.
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
-pub struct Shape {
+pub struct Propose {
     #[serde(default)]
     pub proposal: String,
     pub summary: String,

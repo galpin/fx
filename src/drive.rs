@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::process::Command;
 
-const SHAPER: &str = include_str!("../briefs/shaper.md");
+const PROPOSER: &str = include_str!("../briefs/proposer.md");
 const BUILDER: &str = include_str!("../briefs/builder.md");
 const VERIFIER: &str = include_str!("../briefs/verifier.md");
 const REVIEWER: &str = include_str!("../briefs/reviewer.md");
@@ -19,7 +19,7 @@ const SCRIBE: &str = include_str!("../briefs/scribe.md");
 const CHECK_OUTPUT: usize = 4000;
 const INVALID: &str = "`openspec validate --strict` fails on the proposal:";
 
-impl Report for reports::Shape {
+impl Report for reports::Propose {
     fn check(&self) -> Result<(), String> {
         if self.split.is_empty() && self.proposal.trim().is_empty() {
             return Err("`proposal` is required unless you propose a split".into());
@@ -406,7 +406,7 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
         };
         let next = change.next.clone();
         let carry_on = match next.clone() {
-            Next::Shape { notes } => at.shape(&notes)?,
+            Next::Propose { notes } => at.propose(&notes)?,
             Next::Approve => at.approve(skip_approval)?,
             Next::Build => at.build(None, change.tier)?,
             Next::Step { goal, tier } => at.build(Some(&goal), tier)?,
@@ -511,8 +511,8 @@ impl Steps<'_> {
         }
     }
 
-    fn shape(&self, notes: &str) -> Result<bool> {
-        self.label(Phase::Shaping, false)?;
+    fn propose(&self, notes: &str) -> Result<bool> {
+        self.label(Phase::Proposing, false)?;
         let reproduce = match (
             self.ctx.settings.settings.verify.as_deref(),
             verdict(self.ctx, self.number)?.map(|(v, _)| v.kind),
@@ -530,8 +530,8 @@ impl Steps<'_> {
             )
         };
         let brief = self.brief(
-            SHAPER,
-            Role::Shaper,
+            PROPOSER,
+            Role::Proposer,
             &[
                 ("reproduce", reproduce),
                 (
@@ -544,13 +544,14 @@ impl Steps<'_> {
                 ("revision", revision),
             ],
         )?;
-        let tier = bot::tier(self.ctx, Role::Shaper);
-        let Some(shape) = self.run::<reports::Shape>(Role::Shaper, Stage::Shape, tier, brief)?
+        let tier = bot::tier(self.ctx, Role::Proposer);
+        let Some(propose) =
+            self.run::<reports::Propose>(Role::Proposer, Stage::Propose, tier, brief)?
         else {
-            return self.later("was not shaped, because the shaper got stuck");
+            return self.later("was not proposed, because the proposer got stuck");
         };
-        if !shape.split.is_empty() {
-            let list: String = shape
+        if !propose.split.is_empty() {
+            let list: String = propose
                 .split
                 .iter()
                 .enumerate()
@@ -577,7 +578,7 @@ impl Steps<'_> {
                 &worktree,
                 &format!(
                     "openspec validate '{}' --strict",
-                    shape.proposal.replace('\'', "")
+                    propose.proposal.replace('\'', "")
                 ),
             )?;
             if !ok {
@@ -590,7 +591,7 @@ impl Steps<'_> {
                 if tries >= 2 {
                     return self.fail(&format!("the proposal still does not validate:\n{output}"));
                 }
-                out::waiting("the proposal does not validate; the shaper fixes it");
+                out::waiting("the proposal does not validate; the proposer fixes it");
                 self.ctx.log.append(
                     self.number,
                     Event::Revised {
@@ -602,15 +603,15 @@ impl Steps<'_> {
         }
         commit(
             &worktree,
-            &format!("docs(openspec): propose {}", shape.proposal),
+            &format!("docs(openspec): propose {}", propose.proposal),
         )?;
         self.ctx.log.append(
             self.number,
-            Event::Shaped {
-                proposal: shape.proposal.clone(),
-                summary: shape.summary.clone(),
-                tier: shape.tier,
-                files: shape.files.clone(),
+            Event::Proposed {
+                proposal: propose.proposal.clone(),
+                summary: propose.summary.clone(),
+                tier: propose.tier,
+                files: propose.files.clone(),
             },
         )?;
         Ok(true)
@@ -630,7 +631,7 @@ impl Steps<'_> {
             self.ctx
                 .log
                 .append(self.number, Event::Approved { automatic: true })?;
-            out::done(&format!("shaped #{}: {}", self.number, change.summary));
+            out::done(&format!("proposed #{}: {}", self.number, change.summary));
             self.show_estimate()?;
             return Ok(true);
         }
@@ -956,7 +957,7 @@ impl Steps<'_> {
 fn verb(stage: Stage) -> &'static str {
     match stage {
         Stage::Triage => "triaging",
-        Stage::Shape => "shaping",
+        Stage::Propose => "proposing",
         Stage::Build => "building",
         Stage::Fix => "fixing",
         Stage::Verify => "verifying",
