@@ -60,10 +60,12 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }
           ))}
         </div>
       </div>
-      <div role="tabpanel" aria-label={tab} className="flex min-h-0 flex-1 flex-col overflow-auto bg-popover">
+      <div role="tabpanel" aria-label={tab} className="flex min-h-0 flex-1 flex-col overflow-auto bg-card">
         {tab === 'Spec' && <Spec number={run.number} version={version} />}
         {tab === 'Changes' && <Changes files={diff.files} recent={diff.recent} />}
-        {tab === 'Terminal' && <Terminal number={run.number} version={version} running={run.driven} />}
+        <div className={tab === 'Terminal' ? 'contents' : 'hidden'}>
+          <Terminal number={run.number} worktree={run.worktree} />
+        </div>
       </div>
     </div>
   )
