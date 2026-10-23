@@ -309,6 +309,25 @@ mod tests {
     }
 
     #[test]
+    fn refuses_the_old_shaper_role_and_names_proposer() {
+        let dir = std::env::temp_dir().join(format!("fx-shaper-{}", std::process::id()));
+        fs::create_dir_all(dir.join(".factory")).unwrap();
+        let project = Project {
+            root: dir.clone(),
+            repo: "o/n".into(),
+            home: dir.clone(),
+        };
+        fs::write(
+            dir.join(".factory/settings.jsonc"),
+            r#"{ "roles": { "shaper": { "tier": "strong" } } }"#,
+        )
+        .unwrap();
+        let error = load(&project).err().unwrap();
+        assert!(format!("{error:#}").contains("proposer"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn agent_env_merges_per_variable_and_refuses_a_number() {
         let dir = std::env::temp_dir().join(format!("fx-agent-env-{}", std::process::id()));
         fs::create_dir_all(dir.join(".factory")).unwrap();
