@@ -842,7 +842,7 @@ fn a_builder_that_finishes_a_conflicted_rebase_sends_the_change_back_to_be_check
         resolver,
         reviewer(json!([]))
     ]));
-    let out = sandbox.fx(&["shape", "12", "--skip-approval"]);
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
     assert!(out.status.success(), "{}", text(&out));
     std::fs::create_dir_all(sandbox.repo.join("src")).unwrap();
     std::fs::write(
