@@ -59,7 +59,7 @@ impl Sandbox {
             "fx: split",
             "fx: ready",
             "fx: queued",
-            "fx: shaping",
+            "fx: proposing",
             "fx: proposed",
             "fx: building",
             "fx: ready to merge",
