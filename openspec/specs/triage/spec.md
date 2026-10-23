@@ -43,7 +43,7 @@ Triage SHALL write to the issue only when its verdict is complete: the body, the
 
 ### Requirement: Offer to propose
 
-After a `ready` verdict, in a terminal, `fx triage` SHALL ask `Start it now? [y]es / [n]o` only when one issue number was given, and yes SHALL carry on as `fx go <n>`. With several issue numbers, or with `--all`, it SHALL NOT ask.
+After a `ready` verdict, in a terminal, `fx triage` SHALL ask `Start it now? [y]es / [n]o` only when one issue number was given, and yes SHALL carry on as `fx go <n>`. With several issue numbers, or with `--all`, it SHALL NOT ask. The `ready` comment SHALL say the issue is ready to propose.
 
 #### Scenario: Propose now
 - **WHEN** triage is ready and the person answers `y`
