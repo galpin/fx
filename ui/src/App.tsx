@@ -168,7 +168,7 @@ export function App() {
               </div>
             )}
           </section>
-          <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background ${view === 'issues' ? '' : 'is-away'}`}>
+          <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background [container-type:size] ${view === 'issues' ? '' : 'is-away'}`}>
             <div className="flex min-h-full flex-wrap items-stretch">
               <Issues
                 issues={issues}

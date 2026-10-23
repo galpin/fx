@@ -22,11 +22,15 @@
 
 ### Requirement: The Issues view
 
-The Issues view SHALL show the backlog (open issues not queued and without a live change) with number, title, labels, author, age and comment count; the selected issue's title, labels, Markdown body and comments, with the Markdown sanitised; and the Queue list in order. The reader SHALL offer Queue for a backlog issue, Remove from queue for a queued one, Running and Open in Agents for one with a live change, and Merged for a merged one. `J` and `K` SHALL move the selection, `Q` SHALL queue it. The page SHALL refetch issues after each write it makes, when the window regains focus, and once a minute.
+The Issues view SHALL show the backlog (open issues not queued and without a live change) with number, title, labels, author, age and comment count; the selected issue's title, labels, Markdown body and comments, with the Markdown sanitised; and the Queue list in order. The reader SHALL offer Queue for a backlog issue, Remove from queue for a queued one, Running and Open in Agents for one with a live change, and Merged for a merged one. While the backlog sits beside the reader, it SHALL stay in view and scroll on its own. `J` and `K` SHALL move the selection, `Q` SHALL queue it. The page SHALL refetch issues after each write it makes, when the window regains focus, and once a minute.
 
 #### Scenario: Queue from the keyboard
 - **WHEN** #21 is selected and the person presses `Q`
 - **THEN** #21 leaves the backlog and appears in the Queue list
+
+#### Scenario: A long backlog
+- **WHEN** the backlog sits beside the reader, is longer than the window, and the person scrolls it
+- **THEN** only the backlog moves; scrolling the reader leaves the backlog where it is
 
 #### Scenario: Untrusted body
 - **WHEN** an issue's body holds a script tag

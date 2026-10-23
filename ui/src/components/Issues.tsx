@@ -1,5 +1,5 @@
 import { Check, Pencil, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Label } from '@/components/Label'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
@@ -24,14 +24,19 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const issue = issues.find((i) => i.number === selected) ?? null
+  const list = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   return (
-    <>
-      <nav aria-label="Backlog" className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col border-r border-input">
+    <div className="flex min-w-0 flex-[999_1_740px] flex-wrap items-stretch">
+      {/* 740px is the backlog's 300px basis plus the issue's 440px. Change all three together. */}
+      <nav aria-label="Backlog" className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col border-r border-input @min-[740px]:sticky @min-[740px]:top-0 @min-[740px]:h-[100cqh] @min-[740px]:self-start">
         <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-5">
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
           <span className="text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
         </div>
-        <ol className="m-0 flex-1 list-none overflow-auto border-t border-input p-0">
+        <ol ref={list} className="m-0 flex-1 list-none overflow-auto border-t border-input p-0">
           {backlog.map((i) => (
             <li key={i.number} className="border-b border-border">
               <button
@@ -64,7 +69,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
         {backlog.length === 0 && <p className="m-0 px-5 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
       </nav>
 
-      <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-auto">
+      <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-x-clip">
         {issue ? (
           <Reader
             key={issue.number}
@@ -82,7 +87,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
           <div className="px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
-    </>
+    </div>
   )
 }
 
