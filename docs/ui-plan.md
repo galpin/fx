@@ -15,8 +15,9 @@ Every proposal carries, besides Why, What Changes and Impact: **Design reference
 | 7 | `add-ui-agent-panel` | The agent panel, the morph between panel and workspace and dismiss, key `E`, and `POST /api/runs/:n/decide`: approve, revise, drop, go on, answer, merge and edit message, each shown only at its stop. |
 | 8 | `add-ui-workspace-spec` | The Spec tab: the run's OpenSpec change folder read from its worktree, tasks progress from `tasks.md`. |
 | 9 | `add-ui-workspace-changes` | The Changes tab: `git diff` and `--numstat` against the merge base, file list following the last written file, change summary in the header, refreshed while an attempt is open. |
-| 10 | `add-ui-workspace-terminal` | The Terminal tab: a shell prompt in the change's worktree; each command runs to completion and prints its output. |
+| 10 | `add-ui-workspace-terminal` | The Terminal tab: a shell prompt in the change's worktree; each command runs to completion and prints its output. Superseded by 13. |
 | 11 | `add-ui-issue-editing` | Inline edit of title and description (`gh issue edit`), the comment composer. |
 | 12 | `add-ui-inbox-zero-cat` | The easter egg. Last and optional. |
+| 13 | `add-ui-worktree-shell` | The Terminal tab as a real shell: xterm.js on the page, a pseudo-terminal on the server, output over SSE, input and resize over POST, as meks does. |
 
-All twelve changes have landed on `feature/ui`. Left for later: queue reorder (issue-number order until a long queue needs it), a PTY terminal and pause (the Terminal tab runs one command at a time to completion), request changes, chat with agents, and everything the inventory marks out of scope.
+All thirteen changes have landed on `feature/ui`. Left for later: queue reorder (issue-number order until a long queue needs it), pause (bots have no per-change cancel), request changes, chat with agents, and everything the inventory marks out of scope.

@@ -198,9 +198,9 @@ impl Sandbox {
         out
     }
 
-    pub fn spawn(&self, args: &[&str]) -> Running {
+    pub fn spawn(&self, args: &[&str], env: &[(&str, &str)]) -> Running {
         Running(
-            self.command(args, &[])
+            self.command(args, env)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .spawn()

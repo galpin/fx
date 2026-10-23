@@ -47,13 +47,34 @@ fn send(
 
 // Starts `fx ui` and reads its address: the running process, the base URL and the token.
 fn ui(sandbox: &Sandbox) -> (sandbox::Running, String, String) {
-    let mut fx = sandbox.spawn(&["ui", "--no-open", "--port", "0"]);
+    // The Terminal tab opens $SHELL; a login shell with a profile that prompts would hang the tests.
+    let mut fx = sandbox.spawn(&["ui", "--no-open", "--port", "0"], &[("SHELL", "/bin/sh")]);
     let mut url = String::new();
     BufReader::new(fx.0.stdout.take().unwrap())
         .read_line(&mut url)
         .unwrap();
     let (base, token) = url.trim().split_once("/?t=").expect(&url);
     (fx, base.to_string(), token.to_string())
+}
+
+// Opens a Server-Sent Events stream over a raw socket; each call returns the next (event, data).
+fn sse(base: &str, token: &str, path: &str) -> impl FnMut() -> (String, String) {
+    let mut socket = std::net::TcpStream::connect(base.trim_start_matches("http://")).unwrap();
+    std::io::Write::write_all(
+        &mut socket,
+        format!("GET {path}?t={token} HTTP/1.1\r\nHost: fx\r\n\r\n").as_bytes(),
+    )
+    .unwrap();
+    let mut lines = BufReader::new(socket).lines();
+    let mut event = String::new();
+    move || loop {
+        let line = lines.next().unwrap().unwrap();
+        if let Some(name) = line.strip_prefix("event: ") {
+            event = name.to_string();
+        } else if let Some(data) = line.strip_prefix("data: ") {
+            return (std::mem::take(&mut event), data.to_string());
+        }
+    }
 }
 
 #[test]
@@ -176,19 +197,8 @@ fn streams_the_projects_events_as_they_land() {
     .unwrap();
     let (_fx, base, token) = ui(&sandbox);
     // A plain socket, since ureq buffers a body far past one event.
-    let mut socket = std::net::TcpStream::connect(base.trim_start_matches("http://")).unwrap();
-    std::io::Write::write_all(
-        &mut socket,
-        format!("GET /api/events?t={token} HTTP/1.1\r\nHost: fx\r\n\r\n").as_bytes(),
-    )
-    .unwrap();
-    let mut lines = BufReader::new(socket).lines();
-    let mut next_data = || loop {
-        let line = lines.next().unwrap().unwrap();
-        if let Some(data) = line.strip_prefix("data: ") {
-            return serde_json::from_str::<serde_json::Value>(data).unwrap();
-        }
-    };
+    let mut next = sse(&base, &token, "/api/events");
+    let mut next_data = || serde_json::from_str::<serde_json::Value>(&next().1).unwrap();
     assert_eq!(next_data()["issue"], 1);
     let mut file = std::fs::OpenOptions::new().append(true).open(&log).unwrap();
     std::io::Write::write_all(
@@ -339,7 +349,7 @@ fn serves_the_proposal_folder_of_a_shaped_change() {
 }
 
 #[test]
-fn serves_the_diff_and_runs_commands_in_the_worktree() {
+fn serves_the_diff_and_a_shell_in_the_worktree() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
     sandbox.script(json!([]));
     let worktree = sandbox.home.join("test__app/worktrees/12");
@@ -370,45 +380,71 @@ fn serves_the_diff_and_runs_commands_in_the_worktree() {
     assert_eq!(status, 200);
     assert!(diff["diff"].as_str().unwrap().contains("+more"), "{diff}");
     assert_eq!(diff["recent"], "README.md");
-    let (status, ran) = send(
-        &http,
-        &base,
-        &token,
-        "POST",
-        "/api/runs/12/exec",
-        r#"{"command":"git status --short; echo oops >&2; exit 3"}"#,
-    );
-    assert_eq!(status, 200);
-    assert_eq!(ran["out"], " M README.md\n");
-    assert_eq!(ran["err"], "oops\n");
-    assert_eq!(ran["code"], 3);
     let (status, _) = send(
         &http,
         &base,
         &token,
         "POST",
-        "/api/runs/12/exec",
-        r#"{"command":" "}"#,
+        "/api/runs/12/shell/input",
+        r#"{"data":"ls\r"}"#,
     );
     assert_eq!(status, 500);
-    let (status, flood) = send(
-        &http,
-        &base,
-        &token,
-        "POST",
-        "/api/runs/12/exec",
-        r#"{"command":"yes"}"#,
-    );
+    let (status, opened) = send(&http, &base, &token, "POST", "/api/runs/12/shell", "{}");
     assert_eq!(status, 200);
-    assert_eq!(flood["out"].as_str().unwrap().len(), 1 << 20);
-    assert!(flood["err"].as_str().unwrap().contains("cut at 1 MiB"));
+    assert!(
+        opened["path"].as_str().unwrap().ends_with("worktrees/12"),
+        "{opened}"
+    );
+    let mut next = sse(&base, &token, "/api/runs/12/shell");
     let (status, _) = send(
         &http,
         &base,
         &token,
         "POST",
-        "/api/runs/7/exec",
-        r#"{"command":"ls"}"#,
+        "/api/runs/12/shell/resize",
+        r#"{"cols":120,"rows":40}"#,
+    );
+    assert_eq!(status, 200);
+    let (status, _) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/shell/input",
+        r#"{"data":"echo fx-$((40+2)); git status --short\r"}"#,
+    );
+    assert_eq!(status, 200);
+    let mut seen = String::new();
+    while !seen.contains("fx-42") || !seen.contains("README.md") {
+        let (event, data) = next();
+        assert_eq!(event, "data", "{data}");
+        seen.push_str(serde_json::from_str::<String>(&data).unwrap().as_str());
+    }
+    send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/shell/input",
+        r#"{"data":"exit 7\r"}"#,
+    );
+    loop {
+        let (event, data) = next();
+        if event == "exited" {
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(&data).unwrap()["code"],
+                7
+            );
+            break;
+        }
+    }
+    let (status, _) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/shell/input",
+        r#"{"data":"ls\r"}"#,
     );
     assert_eq!(status, 500);
 }

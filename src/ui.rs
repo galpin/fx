@@ -1,4 +1,5 @@
 use crate::log::Record;
+use crate::shell::{Out, Shells};
 use crate::{Ctx, api, drive, log, out};
 use anyhow::{Result, anyhow, bail};
 use rust_embed::RustEmbed;
@@ -7,6 +8,7 @@ use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -48,6 +50,7 @@ pub fn serve(ctx: Ctx, port: u16, no_open: bool) -> Result<()> {
             filled = Instant::now();
         }
     }
+    driver.shells.close_all();
     driver.join();
     Ok(())
 }
@@ -65,6 +68,7 @@ pub struct Driver {
     // Kept after a failed start, so the issue is not tried again every minute.
     started: Mutex<HashSet<u64>>,
     filling: Mutex<()>,
+    pub shells: Shells,
 }
 
 impl Driver {
@@ -75,6 +79,7 @@ impl Driver {
             threads: Mutex::new(HashMap::new()),
             started: Mutex::new(HashSet::new()),
             filling: Mutex::new(()),
+            shells: Shells::default(),
         }
     }
 
@@ -233,8 +238,13 @@ fn respond(driver: &Arc<Driver>, mut request: Request, token: &str) {
         ),
         "/" => file("index.html"),
         p if p.starts_with("/assets/") => file(&p[1..]),
-        // EventSource cannot send headers, so the stream alone takes the token from the query.
-        "/api/events" if in_query || in_header => events(&driver.ctx),
+        // EventSource cannot send headers, so the streams alone take the token from the query.
+        p if (in_query || in_header)
+            && *request.method() == tiny_http::Method::Get
+            && let Some(reply) = stream(driver, p) =>
+        {
+            reply
+        }
         p if p.starts_with("/api/") && !in_header => status(401),
         p if p.starts_with("/api/") => match api::handle(driver, request.method(), p, &body) {
             Ok(Some(value)) => json(&value),
@@ -281,37 +291,174 @@ fn file(path: &str) -> Reply {
     reply(200, mime.as_ref(), asset.data.into_owned())
 }
 
-fn events(ctx: &Ctx) -> Reply {
-    let tail = Tail::new(ctx.log.path().to_path_buf(), ctx.log.project().to_string());
+fn stream(driver: &Arc<Driver>, path: &str) -> Option<Reply> {
     let headers = vec![
         header("Content-Type", "text/event-stream"),
         header("Cache-Control", "no-cache"),
     ];
-    Response::new(StatusCode(200), headers, Box::new(tail), None, None)
+    let body: Box<dyn Read + Send> = if path == "/api/events" {
+        let ctx = &driver.ctx;
+        let mut tail = Tail::new(ctx.log.path().to_path_buf(), ctx.log.project().to_string());
+        Box::new(Sse::new(tail.history(), move || tail.batch()))
+    } else {
+        let number: u64 = path
+            .strip_prefix("/api/runs/")?
+            .strip_suffix("/shell")?
+            .parse()
+            .ok()?;
+        match driver.shells.attach(number) {
+            Ok(rx) => {
+                let mut shell = ShellOut {
+                    rx,
+                    carry: Vec::new(),
+                    done: false,
+                };
+                Box::new(Sse::new(Vec::new(), move || shell.batch()))
+            }
+            Err(e) => {
+                return Some(
+                    json(&serde_json::json!({ "error": format!("{e:#}") })).with_status_code(404),
+                );
+            }
+        }
+    };
+    Some(Response::new(StatusCode(200), headers, body, None, None))
 }
 
-// The project's records as Server-Sent Events: the last few, then each one appended to the log.
-struct Tail {
-    path: PathBuf,
-    project: String,
-    offset: u64,
+// A Server-Sent Events body: each batch a source yields, a ping while it yields nothing, the end
+// when it yields None.
+struct Sse<F> {
+    next: F,
     pending: Vec<u8>,
     sent: Instant,
 }
 
+impl<F: FnMut() -> io::Result<Option<Vec<u8>>>> Sse<F> {
+    fn new(first: Vec<u8>, next: F) -> Self {
+        let mut sse = Sse {
+            next,
+            pending: first,
+            sent: Instant::now(),
+        };
+        if !sse.pending.is_empty() {
+            pad(&mut sse.pending);
+        }
+        sse
+    }
+}
+
+// shortcut: tiny_http's chunked writer holds 8 KiB before sending, so each batch is padded past
+// it with a comment the browser ignores; swap the writer if the streams get chatty.
+fn pad(out: &mut Vec<u8>) {
+    out.extend(format!(":{}\n\n", " ".repeat(PAD)).into_bytes());
+}
+
+impl<F: FnMut() -> io::Result<Option<Vec<u8>>>> Read for Sse<F> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        while self.pending.is_empty() {
+            if out::interrupted() {
+                return Ok(0);
+            }
+            match (self.next)()? {
+                None => return Ok(0),
+                Some(batch) if !batch.is_empty() => self.pending = batch,
+                Some(_) if self.sent.elapsed() >= KEEPALIVE => self.pending = b": ping".to_vec(),
+                Some(_) => continue,
+            }
+            pad(&mut self.pending);
+            self.sent = Instant::now();
+        }
+        let n = buf.len().min(self.pending.len());
+        buf[..n].copy_from_slice(&self.pending[..n]);
+        self.pending.drain(..n);
+        Ok(n)
+    }
+}
+
+// A shell's output: each chunk as a `data` event holding a JSON string, then one `exited` event.
+struct ShellOut {
+    rx: Receiver<Out>,
+    carry: Vec<u8>,
+    done: bool,
+}
+
+impl ShellOut {
+    fn batch(&mut self) -> io::Result<Option<Vec<u8>>> {
+        if self.done {
+            return Ok(None);
+        }
+        let mut out = Vec::new();
+        match self.rx.recv_timeout(Duration::from_millis(300)) {
+            Ok(first) => {
+                self.push(&mut out, first);
+                // A keystroke echoes in several reads; one padded batch carries them all.
+                while !self.done
+                    && out.len() < PAD
+                    && let Ok(more) = self.rx.recv_timeout(Duration::from_millis(10))
+                {
+                    self.push(&mut out, more);
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => return Ok(None),
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+        Ok(Some(out))
+    }
+
+    fn push(&mut self, out: &mut Vec<u8>, next: Out) {
+        match next {
+            Out::Data(bytes) => {
+                self.carry.extend(bytes);
+                // A split sequence at the end waits for the next chunk; a bad byte is replaced.
+                let whole = match std::str::from_utf8(&self.carry) {
+                    Ok(_) => self.carry.len(),
+                    Err(e) if e.error_len().is_none() => e.valid_up_to(),
+                    Err(_) => self.carry.len(),
+                };
+                if whole == 0 {
+                    return;
+                }
+                let text = String::from_utf8_lossy(&self.carry[..whole]).into_owned();
+                self.carry.drain(..whole);
+                let json = serde_json::to_string(&text).expect("a string that serialises");
+                out.extend(format!("event: data\ndata: {json}\n\n").into_bytes());
+            }
+            Out::Exited(code) => {
+                out.extend(format!("event: exited\ndata: {{\"code\":{code}}}\n\n").into_bytes());
+                self.done = true;
+            }
+        }
+    }
+}
+
+// The project's records: the last few, then each one appended to the log.
+struct Tail {
+    path: PathBuf,
+    project: String,
+    offset: u64,
+}
+
 impl Tail {
     fn new(path: PathBuf, project: String) -> Self {
-        let mut tail = Tail {
+        Tail {
             path,
             project,
             offset: 0,
-            pending: Vec::new(),
-            sent: Instant::now(),
-        };
-        let lines = tail.fresh().unwrap_or_default();
+        }
+    }
+
+    fn history(&mut self) -> Vec<u8> {
+        let lines = self.fresh().unwrap_or_default();
         let skip = lines.len().saturating_sub(HISTORY);
-        tail.pending = format(&lines[skip..]);
-        tail
+        format(&lines[skip..])
+    }
+
+    fn batch(&mut self) -> io::Result<Option<Vec<u8>>> {
+        let lines = self.fresh()?;
+        if lines.is_empty() {
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        Ok(Some(format(&lines)))
     }
 
     // The whole lines appended since the last read that belong to this project.
@@ -338,44 +485,39 @@ impl Tail {
 }
 
 fn format(lines: &[String]) -> Vec<u8> {
-    let mut out: Vec<u8> = lines
+    lines
         .iter()
         .flat_map(|line| format!("data: {line}\n\n").into_bytes())
-        .collect();
-    // shortcut: tiny_http's chunked writer holds 8 KiB before sending, so each batch is padded
-    // past it with a comment the browser ignores; swap the writer if the stream gets chatty.
-    if !out.is_empty() {
-        out.extend(format!(":{}\n\n", " ".repeat(PAD)).into_bytes());
-    }
-    out
-}
-
-impl Read for Tail {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        while self.pending.is_empty() {
-            if out::interrupted() {
-                return Ok(0);
-            }
-            self.pending = format(&self.fresh()?);
-            if self.pending.is_empty() {
-                if self.sent.elapsed() < KEEPALIVE {
-                    std::thread::sleep(Duration::from_millis(300));
-                    continue;
-                }
-                self.pending = format!(": ping{}\n\n", " ".repeat(PAD)).into_bytes();
-            }
-            self.sent = Instant::now();
-        }
-        let n = buf.len().min(self.pending.len());
-        buf[..n].copy_from_slice(&self.pending[..n]);
-        self.pending.drain(..n);
-        Ok(n)
-    }
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shell_output_waits_for_a_split_sequence_and_replaces_a_bad_byte() {
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let mut shell = ShellOut {
+            rx,
+            carry: Vec::new(),
+            done: false,
+        };
+        let mut out = Vec::new();
+        shell.push(&mut out, Out::Data(vec![0xe2, 0x9c]));
+        assert!(out.is_empty());
+        shell.push(&mut out, Out::Data(vec![0x93, b'!']));
+        assert_eq!(
+            String::from_utf8_lossy(&out),
+            "event: data\ndata: \"✓!\"\n\n"
+        );
+        out.clear();
+        shell.push(&mut out, Out::Data(vec![0x80, b'o', b'k']));
+        assert_eq!(
+            String::from_utf8_lossy(&out),
+            "event: data\ndata: \"\u{fffd}ok\"\n\n"
+        );
+    }
 
     #[test]
     fn tokens_are_hex_and_differ() {
