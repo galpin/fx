@@ -60,7 +60,7 @@ pub fn skill_list(ctx: &Ctx, role: Role) -> Result<String> {
         .get(&role)
         .map_or(&[][..], |r| &r.skills);
     let mut extra = extra.to_vec();
-    if matches!(role, Role::Shaper | Role::Verifier) {
+    if matches!(role, Role::Proposer | Role::Verifier) {
         extra.extend(ctx.settings.settings.verify.clone());
     }
     let paths = skills::for_role(&ctx.project, role, &extra)?;

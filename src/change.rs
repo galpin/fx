@@ -9,7 +9,7 @@ const MAX_FIXES: u32 = 2;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Next {
-    Shape { notes: String },
+    Propose { notes: String },
     Approve,
     Build,
     // A builder step for a goal: a fix, your revision, findings, or the lead's.
@@ -71,7 +71,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
         next: if *yolo {
             Next::Build
         } else {
-            Next::Shape {
+            Next::Propose {
                 notes: String::new(),
             }
         },
@@ -113,7 +113,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
     };
     for event in &events[1..] {
         match event {
-            Event::Shaped {
+            Event::Proposed {
                 proposal,
                 summary,
                 tier,
@@ -131,7 +131,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
             }
             Event::Revised { notes } if !approved => {
                 revisions.push(notes.clone());
-                change.next = Next::Shape {
+                change.next = Next::Propose {
                     notes: revisions.join("\n"),
                 }
             }
@@ -174,7 +174,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                 change.next = match (stage, outcome) {
                     (_, Outcome::Interrupted)
                     | (
-                        Stage::Shape | Stage::Lead | Stage::Message | Stage::Triage | Stage::Init,
+                        Stage::Propose | Stage::Lead | Stage::Message | Stage::Triage | Stage::Init,
                         _,
                     ) => {
                         continue;
@@ -347,8 +347,8 @@ mod tests {
         ]
     }
 
-    fn shaped() -> Event {
-        Event::Shaped {
+    fn proposed() -> Event {
+        Event::Proposed {
             proposal: "fix-x".into(),
             summary: "s".into(),
             tier: Tier::Standard,
@@ -386,8 +386,8 @@ mod tests {
     #[test]
     fn walks_the_fixed_stages_in_order() {
         let mut events = vec![started(false)];
-        assert!(matches!(next(&events), Next::Shape { .. }));
-        events.push(shaped());
+        assert!(matches!(next(&events), Next::Propose { .. }));
+        events.push(proposed());
         assert_eq!(next(&events), Next::Approve);
         events.push(Event::Approved { automatic: false });
         assert_eq!(next(&events), Next::Build);
@@ -590,18 +590,18 @@ mod tests {
     }
 
     #[test]
-    fn revising_before_approval_shapes_again_and_after_it_adds_a_step() {
-        let mut events = vec![started(false), shaped()];
+    fn revising_before_approval_proposes_again_and_after_it_adds_a_step() {
+        let mut events = vec![started(false), proposed()];
         events.push(Event::Revised {
             notes: "smaller".into(),
         });
         assert_eq!(
             next(&events),
-            Next::Shape {
+            Next::Propose {
                 notes: "smaller".into()
             }
         );
-        events.push(shaped());
+        events.push(proposed());
         events.push(Event::Approved { automatic: false });
         events.push(Event::Revised {
             notes: "rename it".into(),

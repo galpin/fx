@@ -47,8 +47,11 @@ struct Missing {
     checks: bool,
     openspec: bool,
     labels: Vec<(String, &'static str)>,
+    rename: Vec<(&'static str, &'static str)>,
     verify: bool,
 }
+
+const RENAMED_LABELS: [(&str, &str); 1] = [("fx: shaping", "fx: proposing")];
 
 impl Missing {
     fn find(ctx: &Ctx, existing: &[String]) -> Self {
@@ -63,6 +66,11 @@ impl Missing {
 
     fn of(root: &Path, repository: Option<&Value>, existing: &[String]) -> Self {
         let has = |key: &str| repository.and_then(|v| v.get(key));
+        let exists = |name: &str| existing.iter().any(|e| e.eq_ignore_ascii_case(name));
+        let rename: Vec<_> = RENAMED_LABELS
+            .into_iter()
+            .filter(|(old, new)| exists(old) && !exists(new))
+            .collect();
         Missing {
             checks: !has("checks")
                 .and_then(Value::as_object)
@@ -70,14 +78,21 @@ impl Missing {
             openspec: !root.join("openspec").is_dir(),
             labels: wanted_labels()
                 .into_iter()
-                .filter(|(name, _)| !existing.iter().any(|e| e.eq_ignore_ascii_case(name)))
+                .filter(|(name, _)| {
+                    !exists(name) && !rename.iter().any(|(_, new)| new.eq_ignore_ascii_case(name))
+                })
                 .collect(),
+            rename,
             verify: has("verify").is_none(),
         }
     }
 
     fn none(&self) -> bool {
-        !self.checks && !self.openspec && self.labels.is_empty() && !self.verify
+        !self.checks
+            && !self.openspec
+            && self.labels.is_empty()
+            && self.rename.is_empty()
+            && !self.verify
     }
 }
 
@@ -329,35 +344,46 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<Setup>
         accepted.openspec = true;
         out::done("set up OpenSpec");
     }
-    if !missing.labels.is_empty() {
-        let question = format!(
-            "Create factory's {} missing labels on GitHub?",
-            missing.labels.len()
-        );
+    if !missing.labels.is_empty() || !missing.rename.is_empty() {
+        let mut actions = Vec::new();
+        if !missing.rename.is_empty() {
+            actions.push(format!("rename {} old label", missing.rename.len()));
+        }
+        if !missing.labels.is_empty() {
+            actions.push(format!("create {} missing labels", missing.labels.len()));
+        }
+        let question = format!("On GitHub, {}?", actions.join(" and "));
         if out::choose(&question, &["yes", "no"]) != Some('y') {
+            let repo = &ctx.project.repo;
             let commands: Vec<String> = missing
-                .labels
+                .rename
                 .iter()
-                .map(|(name, colour)| {
-                    format!(
-                        "gh label create '{name}' --repo {} --color {colour}",
-                        ctx.project.repo
-                    )
-                })
+                .map(|(old, new)| format!("gh label edit '{old}' --repo {repo} --name '{new}'"))
+                .chain(missing.labels.iter().map(|(name, colour)| {
+                    format!("gh label create '{name}' --repo {repo} --color {colour}")
+                }))
                 .collect();
             bail!(
-                "factory marks each issue's stage with labels on GitHub, so init stopped without creating them and wrote nothing. Create them, then run `fx init`:\n{}",
+                "factory marks each issue's stage with labels on GitHub, so init stopped without changing them and wrote nothing. Change them, then run `fx init`:\n{}",
                 commands.join("\n")
             );
+        }
+        for (old, new) in &missing.rename {
+            ctx.gh.rename_label(old, new)?;
         }
         for (name, colour) in &missing.labels {
             ctx.gh.create_label(name, colour)?;
         }
-        out::done(&format!("created {} labels", missing.labels.len()));
+        if !missing.rename.is_empty() {
+            out::done(&format!("renamed {} labels", missing.rename.len()));
+        }
+        if !missing.labels.is_empty() {
+            out::done(&format!("created {} labels", missing.labels.len()));
+        }
     }
     if missing.verify {
         out::detail(
-            "Without a verify skill your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app.",
+            "Without a verify skill your checks are the only proof a change works, and the proposer can't reproduce a bug in the real app.",
         );
         accepted.verify = if out::choose("Have the verifier write a verify skill?", &["yes", "no"])
             == Some('y')
@@ -738,6 +764,39 @@ mod tests {
         let stopped = run_checks(&dir, vec![found("bad", "false")], &mut |_, _| Failure::Stop);
         assert!(stopped.unwrap_err().to_string().contains("`bad` fails"));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn renames_the_old_label_instead_of_creating_the_new_one() {
+        let root = std::env::temp_dir().join(format!("fx-init-rename-{}", std::process::id()));
+        fs::create_dir_all(root.join("openspec")).unwrap();
+        let configured = json!({ "checks": { "test": "make" }, "verify": "verify" });
+        let others: Vec<String> = wanted_labels()
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|n| n != "fx: proposing")
+            .collect();
+        let with = |extra: &[&str]| -> Vec<String> {
+            others
+                .iter()
+                .cloned()
+                .chain(extra.iter().map(|l| l.to_string()))
+                .collect()
+        };
+
+        let old_only = Missing::of(&root, Some(&configured), &with(&["fx: shaping"]));
+        assert_eq!(old_only.rename, [("fx: shaping", "fx: proposing")]);
+        assert!(old_only.labels.is_empty());
+
+        let both = with(&["fx: shaping", "fx: proposing"]);
+        assert!(Missing::of(&root, Some(&configured), &both).none());
+
+        let neither = Missing::of(&root, Some(&configured), &with(&[]));
+        assert!(neither.rename.is_empty());
+        assert_eq!(neither.labels.len(), 1);
+        assert_eq!(neither.labels[0].0, "fx: proposing");
+
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

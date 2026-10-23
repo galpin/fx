@@ -7,7 +7,7 @@ TBD - created by archiving change add-triage. Update Purpose after archive.
 
 ### Requirement: fx triage
 
-`fx triage <n>...` SHALL take one or more issue numbers. For each issue, in the order given and each number once, it SHALL run the triager on issue #n with its comments and give one verdict: `ready`, `needs info`, `split` or `not planned`, with a kind, a summary, questions, notes for the shaper, and the body in the issue format. It SHALL refuse an issue that has a live change. When an issue fails, it SHALL report the error, carry on with the remaining issues, and exit non-zero.
+`fx triage <n>...` SHALL take one or more issue numbers. For each issue, in the order given and each number once, it SHALL run the triager on issue #n with its comments and give one verdict: `ready`, `needs info`, `split` or `not planned`, with a kind, a summary, questions, notes for the proposer, and the body in the issue format. It SHALL refuse an issue that has a live change. When an issue fails, it SHALL report the error, carry on with the remaining issues, and exit non-zero.
 
 #### Scenario: A clear bug
 - **WHEN** a person runs `fx triage 12` on a clear bug report
@@ -41,11 +41,11 @@ Triage SHALL write to the issue only when its verdict is complete: the body, the
 - **WHEN** a person presses Ctrl-C during triage
 - **THEN** the issue on GitHub is unchanged
 
-### Requirement: Offer to shape
+### Requirement: Offer to propose
 
-After a `ready` verdict, in a terminal, `fx triage` SHALL ask `Start it now? [y]es / [n]o` only when one issue number was given, and yes SHALL carry on as `fx go <n>`. With several issue numbers, or with `--all`, it SHALL NOT ask.
+After a `ready` verdict, in a terminal, `fx triage` SHALL ask `Start it now? [y]es / [n]o` only when one issue number was given, and yes SHALL carry on as `fx go <n>`. With several issue numbers, or with `--all`, it SHALL NOT ask. The `ready` comment SHALL say the issue is ready to propose.
 
-#### Scenario: Shape now
+#### Scenario: Propose now
 - **WHEN** triage is ready and the person answers `y`
 - **THEN** factory starts the issue's change in the same command
 

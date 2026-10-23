@@ -18,7 +18,7 @@ fn bundled(role: Role) -> &'static [&'static str] {
             "principle-minimize-reader-load",
             "unslop",
         ],
-        Role::Shaper => &[
+        Role::Proposer => &[
             "openspec-explore",
             "openspec-propose",
             "blast-radius",
@@ -128,7 +128,7 @@ mod tests {
     fn every_role_skill_is_bundled() {
         for role in [
             Role::Triager,
-            Role::Shaper,
+            Role::Proposer,
             Role::Builder,
             Role::Verifier,
             Role::Reviewer,

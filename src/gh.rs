@@ -15,7 +15,7 @@ pub enum Phase {
     Split,
     Ready,
     Queued,
-    Shaping,
+    Proposing,
     Proposed,
     Building,
     ReadyToMerge,
@@ -29,7 +29,7 @@ impl Phase {
         Phase::Split,
         Phase::Ready,
         Phase::Queued,
-        Phase::Shaping,
+        Phase::Proposing,
         Phase::Proposed,
         Phase::Building,
         Phase::ReadyToMerge,
@@ -43,7 +43,7 @@ impl Phase {
             Phase::Split => "fx: split",
             Phase::Ready => "fx: ready",
             Phase::Queued => "fx: queued",
-            Phase::Shaping => "fx: shaping",
+            Phase::Proposing => "fx: proposing",
             Phase::Proposed => "fx: proposed",
             Phase::Building => "fx: building",
             Phase::ReadyToMerge => "fx: ready to merge",
@@ -58,7 +58,7 @@ impl Phase {
             Phase::Split => "fbca04",
             Phase::Ready | Phase::ReadyToMerge => "0e8a16",
             Phase::Queued => "c5def5",
-            Phase::Shaping => "bfd4f2",
+            Phase::Proposing => "bfd4f2",
             Phase::Proposed => "fef2c0",
             Phase::Building => "1d76db",
             Phase::Failed => "b60205",
@@ -229,6 +229,14 @@ impl Gh {
             &[
                 "label", "create", name, "--repo", &self.repo, "--color", colour,
             ],
+            None,
+        )?;
+        Ok(())
+    }
+
+    pub fn rename_label(&self, old: &str, new: &str) -> Result<()> {
+        gh(
+            &["label", "edit", old, "--repo", &self.repo, "--name", new],
             None,
         )?;
         Ok(())

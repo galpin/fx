@@ -248,6 +248,36 @@ fn main() {
                 store["labels"] = json!(labels);
             });
         }
+        (Some("label"), Some("edit")) => {
+            let old = args
+                .get(2)
+                .cloned()
+                .unwrap_or_else(|| fail("no label name"));
+            let new = flag(&args, "--name")
+                .map(String::from)
+                .unwrap_or_else(|| fail("no new label name"));
+            update(store, |store| {
+                let mut labels = list(store, "labels");
+                if !labels.contains(&old) {
+                    fail(&format!("label \"{old}\" not found"));
+                }
+                if labels.iter().any(|l| l.eq_ignore_ascii_case(&new)) {
+                    fail(&format!("label with name \"{new}\" already exists"));
+                }
+                let rename = |labels: &mut Vec<String>| {
+                    for l in labels.iter_mut().filter(|l| **l == old) {
+                        l.clone_from(&new);
+                    }
+                };
+                rename(&mut labels);
+                store["labels"] = json!(labels);
+                for issue in store["issues"].as_array_mut().into_iter().flatten() {
+                    let mut labels = list(issue, "labels");
+                    rename(&mut labels);
+                    issue["labels"] = json!(labels);
+                }
+            });
+        }
         (Some("pr"), _) if env::var_os("FAKE_GH_PR_FAILS").is_some() => {
             fail("To get started with GitHub CLI, please run:  gh auth login");
         }

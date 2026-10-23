@@ -154,7 +154,7 @@ fn canonical(rewritten: &str, current: &str) -> String {
 
 fn headline(verdict: &Verdict) -> &'static str {
     match verdict.state {
-        Triage::Ready => "is ready to shape",
+        Triage::Ready => "is ready to propose",
         Triage::NeedsInfo => "needs information",
         Triage::Split => "should be split",
         Triage::NotPlanned => "is not planned",

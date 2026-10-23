@@ -17,9 +17,9 @@ fn ready_bug() -> Value {
     })
 }
 
-fn shaper() -> Value {
+fn proposer() -> Value {
     json!({
-        "when": "You are factory's shaper",
+        "when": "You are factory's proposer",
         "writes": [
             { "path": "openspec/changes/send-once/proposal.md",
               "content": "## Why\n\nA retry sends a reminder twice.\n\n## What Changes\n\n- Send each reminder once.\n" },
@@ -76,8 +76,8 @@ fn types(sandbox: &Sandbox) -> Vec<String> {
 }
 
 #[test]
-fn shapes_then_waits_for_approval_without_a_terminal() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+fn proposes_then_waits_for_approval_without_a_terminal() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(
@@ -97,7 +97,7 @@ fn shapes_then_waits_for_approval_without_a_terminal() {
     );
     assert_eq!(
         types(&sandbox),
-        ["triaged", "started", "shaped", "pull_opened"]
+        ["triaged", "started", "proposed", "pull_opened"]
     );
     let pulls = pulls(&sandbox);
     assert_eq!(pulls[0]["isDraft"], true);
@@ -123,7 +123,7 @@ fn shapes_then_waits_for_approval_without_a_terminal() {
 fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe()
@@ -135,7 +135,7 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
         [
             "triaged",
             "started",
-            "shaped",
+            "proposed",
             "pull_opened",
             "approved",
             "checked",
@@ -151,7 +151,7 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
 fn skip_approval_approves_a_change_waiting_for_approval_and_carries_on() {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe()
@@ -175,7 +175,7 @@ fn skip_approval_approves_a_change_waiting_for_approval_and_carries_on() {
 
 #[test]
 fn yolo_refuses_when_the_issue_already_has_a_change() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     sandbox.fx(&["go", "12"]);
     let out = sandbox.fx(&["go", "12", "--yolo"]);
     assert_eq!(out.status.code(), Some(1));
@@ -208,7 +208,7 @@ fn a_finding_is_fixed_and_checked_again() {
     });
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(finding),
         fixer,
@@ -221,7 +221,7 @@ fn a_finding_is_fixed_and_checked_again() {
         [
             "triaged",
             "started",
-            "shaped",
+            "proposed",
             "pull_opened",
             "approved",
             "checked",
@@ -245,7 +245,7 @@ fn a_failing_check_gets_a_fix_before_review() {
     });
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         broken,
         fix,
         reviewer(json!([])),
@@ -258,7 +258,7 @@ fn a_failing_check_gets_a_fix_before_review() {
         [
             "triaged",
             "started",
-            "shaped",
+            "proposed",
             "pull_opened",
             "approved",
             "checked",
@@ -277,7 +277,7 @@ fn a_failing_check_gets_a_fix_before_review() {
 
 #[test]
 fn dropping_needs_a_terminal() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     sandbox.fx(&["go", "12"]);
     let out = sandbox.fx(&["drop", "12"]);
     assert_eq!(out.status.code(), Some(1));
@@ -300,10 +300,10 @@ fn yolo_builds_without_triage_or_a_proposal() {
     assert_eq!(types(&sandbox), ["started", "checked", "messaged"]);
 }
 
-fn shaped_change() -> Sandbox {
+fn proposed_change() -> Sandbox {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe()
@@ -337,7 +337,7 @@ fn calls(sandbox: &Sandbox, verb: &str) -> usize {
 fn merging_opens_and_merges_a_pull_request_and_catches_the_checkout_up() {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe()
@@ -379,7 +379,7 @@ fn merging_opens_and_merges_a_pull_request_and_catches_the_checkout_up() {
 
 #[test]
 fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     git(&sandbox.repo, &["checkout", "-q", "-b", "elsewhere"]);
     let out = merge(&sandbox, &[]);
     assert!(out.status.success(), "{}", text(&out));
@@ -392,7 +392,7 @@ fn merging_with_the_checkout_elsewhere_moves_only_the_branch() {
 
 #[test]
 fn merging_acts_on_the_open_pull_request_when_an_older_one_was_closed() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let mut store: Value =
         serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
     let mut open = store["pulls"][0].clone();
@@ -410,7 +410,7 @@ fn merging_acts_on_the_open_pull_request_when_an_older_one_was_closed() {
 
 #[test]
 fn a_refused_merge_leaves_the_change_ready_and_a_rerun_merges_it() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let out = merge(&sandbox, &[("FAKE_GH_REFUSE_MERGE", "1")]);
     let said = text(&out);
     assert_eq!(out.status.code(), Some(1), "{said}");
@@ -432,7 +432,7 @@ fn a_refused_merge_leaves_the_change_ready_and_a_rerun_merges_it() {
 
 #[test]
 fn a_transient_refusal_is_retried_and_the_change_merges() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let out = merge(
         &sandbox,
         &[
@@ -448,7 +448,7 @@ fn a_transient_refusal_is_retried_and_the_change_merges() {
 
 #[test]
 fn a_transient_refusal_that_persists_ends_after_the_retries_and_a_rerun_merges() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let out = merge(
         &sandbox,
         &[
@@ -468,7 +468,7 @@ fn a_transient_refusal_that_persists_ends_after_the_retries_and_a_rerun_merges()
 
 #[test]
 fn a_refusal_a_retry_cannot_fix_is_not_retried() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let out = merge(
         &sandbox,
         &[
@@ -482,7 +482,7 @@ fn a_refusal_a_retry_cannot_fix_is_not_retried() {
 
 #[test]
 fn a_pull_request_that_stays_open_is_not_recorded_as_merged() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let out = merge(&sandbox, &[("FAKE_GH_LEAVE_OPEN", "1")]);
     let said = text(&out);
     assert!(out.status.success(), "{said}");
@@ -496,7 +496,7 @@ fn a_pull_request_that_stays_open_is_not_recorded_as_merged() {
 
 #[test]
 fn a_pull_request_merged_meanwhile_is_recorded_without_opening_another() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     merge(&sandbox, &[("FAKE_GH_LEAVE_OPEN", "1")]);
     let store: Value =
         serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
@@ -530,7 +530,7 @@ fn a_pull_request_merged_meanwhile_is_recorded_without_opening_another() {
 
 #[test]
 fn a_gh_that_is_signed_out_says_how_to_sign_in_and_to_run_again() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let out = merge(&sandbox, &[("FAKE_GH_PR_FAILS", "1")]);
     let said = text(&out);
     assert_eq!(out.status.code(), Some(1), "{said}");
@@ -559,7 +559,7 @@ fn a_stuck_scribe_falls_back_to_the_title_rather_than_failing() {
 fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe()
@@ -583,7 +583,7 @@ fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
 fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe(),
@@ -600,7 +600,7 @@ fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
         [
             "triaged",
             "started",
-            "shaped",
+            "proposed",
             "pull_opened",
             "approved",
             "checked",
@@ -614,7 +614,7 @@ fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
 
 #[test]
 fn the_draft_follows_each_step_and_the_merge_prompt_links_to_it() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let branch = "fx/12-reminders-send-twice";
     let worktree = sandbox.home.join("test__app/worktrees/12");
     assert_eq!(
@@ -632,7 +632,7 @@ fn the_draft_follows_each_step_and_the_merge_prompt_links_to_it() {
 
 #[test]
 fn the_pull_request_stays_a_draft_until_the_change_reaches_merge() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx_typing(&["go", "12"], "l\n");
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(pulls(&sandbox)[0]["isDraft"], true);
@@ -641,7 +641,7 @@ fn the_pull_request_stays_a_draft_until_the_change_reaches_merge() {
 
 #[test]
 fn the_pull_request_is_ready_when_merge_is_asked_and_yes_only_merges_it() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     assert_eq!(pulls(&sandbox)[0]["isDraft"], false);
     assert_eq!(calls(&sandbox, "pr ready"), 1);
     assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
@@ -653,7 +653,7 @@ fn the_pull_request_is_ready_when_merge_is_asked_and_yes_only_merges_it() {
 
 #[test]
 fn a_draft_at_merge_is_marked_ready_before_it_is_merged() {
-    let sandbox = shaped_change();
+    let sandbox = proposed_change();
     let store: Value =
         serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
     let mut store = store;
@@ -675,7 +675,7 @@ fn revising_at_merge_makes_the_pull_request_a_draft_until_it_reaches_merge_again
     });
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe(),
@@ -708,7 +708,7 @@ fn the_leads_question_is_preceded_by_the_pull_request_link() {
     });
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         stuck,
         lead,
         builder(),
@@ -730,7 +730,7 @@ fn the_leads_question_is_preceded_by_the_pull_request_link() {
 fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_the_pull_request() {
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe()
@@ -751,7 +751,7 @@ fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_th
 
 #[test]
 fn diff_shows_the_commits_and_edits_of_a_change_piped_plain() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     let worktree = sandbox.home.join("test__app/worktrees/12");
@@ -776,7 +776,7 @@ fn diff_shows_the_commits_and_edits_of_a_change_piped_plain() {
 
 #[test]
 fn diff_needs_a_live_change() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["diff", "12"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
@@ -788,7 +788,7 @@ fn diff_needs_a_live_change() {
 
 #[test]
 fn path_prints_the_worktree_of_a_live_change_and_nothing_else() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     let worktree = sandbox.home.join("test__app/worktrees/12");
@@ -802,7 +802,7 @@ fn path_prints_the_worktree_of_a_live_change_and_nothing_else() {
 
 #[test]
 fn path_needs_a_live_change() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["path", "12"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(out.stdout.is_empty(), "{}", text(&out));
@@ -811,7 +811,7 @@ fn path_needs_a_live_change() {
 
 #[test]
 fn path_needs_the_worktree_to_exist() {
-    let sandbox = sandbox(json!([ready_bug(), shaper()]));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["go", "12"]);
     assert!(out.status.success(), "{}", text(&out));
     std::fs::remove_dir_all(sandbox.home.join("test__app/worktrees/12")).unwrap();
@@ -835,7 +835,7 @@ fn a_builder_that_finishes_a_conflicted_rebase_sends_the_change_back_to_be_check
     });
     let sandbox = sandbox(json!([
         ready_bug(),
-        shaper(),
+        proposer(),
         builder(),
         reviewer(json!([])),
         scribe(),
