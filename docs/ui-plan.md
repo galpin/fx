@@ -14,9 +14,9 @@ Every proposal carries, besides Why, What Changes and Impact: **Design reference
 | 6 | `add-ui-floor` | The canvas floor: one lane per stage derived from the change's next step, swarms, progress trails, needs-you depth and pulse, the label rule, the angled/overhead toggle, the queue card fly-in on `Started`, and the accessible list as the source of truth. |
 | 7 | `add-ui-agent-panel` | The agent panel, the morph between panel and workspace and dismiss, key `E`, and `POST /api/runs/:n/decide`: approve, revise, drop, go on, answer, merge and edit message, each shown only at its stop. |
 | 8 | `add-ui-workspace-spec` | The Spec tab: the run's OpenSpec change folder read from its worktree, tasks progress from `tasks.md`. |
-| 9 | `add-ui-workspace-changes` | The Changes tab: `git diff` and `--numstat` against the merge base, file list, follow agent, change summary in the header, refreshed while an attempt is open. |
-| 10 | `add-ui-workspace-terminal` | The Terminal tab: the run's transcripts, read-only, following as they grow. |
+| 9 | `add-ui-workspace-changes` | The Changes tab: `git diff` and `--numstat` against the merge base, file list following the last written file, change summary in the header, refreshed while an attempt is open. |
+| 10 | `add-ui-workspace-terminal` | The Terminal tab: a shell prompt in the change's worktree; each command runs to completion and prints its output. |
 | 11 | `add-ui-issue-editing` | Inline edit of title and description (`gh issue edit`), the comment composer. |
 | 12 | `add-ui-inbox-zero-cat` | The easter egg. Last and optional. |
 
-All twelve changes have landed on `feature/ui`. Left for later: queue reorder (issue-number order until a long queue needs it), an interactive terminal and pause (needs a PTY and a per-change cancel), request changes, chat with agents, and everything the inventory marks out of scope.
+All twelve changes have landed on `feature/ui`. Left for later: queue reorder (issue-number order until a long queue needs it), a PTY terminal and pause (the Terminal tab runs one command at a time to completion), request changes, chat with agents, and everything the inventory marks out of scope.

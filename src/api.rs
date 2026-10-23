@@ -43,7 +43,7 @@ pub fn handle(
         }
         (Method::Post, ["issues", n]) => {
             let n = number(n)?;
-            let body: Value = serde_json::from_str(body).unwrap_or_default();
+            let body = parse(body);
             if let Some(title) = body["title"]
                 .as_str()
                 .map(str::trim)
@@ -58,7 +58,7 @@ pub fn handle(
         }
         (Method::Post, ["issues", n, "comments"]) => {
             let n = number(n)?;
-            let body: Value = serde_json::from_str(body).unwrap_or_default();
+            let body = parse(body);
             let Some(text) = body["body"]
                 .as_str()
                 .map(str::trim)
@@ -72,14 +72,20 @@ pub fn handle(
         (Method::Get, ["runs"]) => runs(driver)?,
         (Method::Get, ["runs", n, "spec"]) => spec(ctx, number(n)?)?,
         (Method::Get, ["runs", n, "diff"]) => diff(ctx, number(n)?)?,
-        (Method::Get, ["runs", n, "transcript"]) => transcript(ctx, number(n)?)?,
+        (Method::Post, ["runs", n, "exec"]) => {
+            let body = parse(body);
+            let Some(command) = body["command"].as_str().filter(|c| !c.trim().is_empty()) else {
+                bail!("`command` is needed");
+            };
+            exec(ctx, number(n)?, command)?
+        }
         (Method::Post, ["runs", n, "resume"]) => {
             driver.start(number(n)?)?;
             json!({})
         }
         (Method::Post, ["runs", n, "decide"]) => {
             let n = number(n)?;
-            let body: Value = serde_json::from_str(body).unwrap_or_default();
+            let body = parse(body);
             let text = |key: &str| body[key].as_str().unwrap_or("").trim().to_string();
             let needs = |key: &str| -> Result<String> {
                 let value = text(key);
@@ -127,6 +133,10 @@ pub fn handle(
         _ => return Ok(None),
     };
     Ok(Some(value))
+}
+
+fn parse(body: &str) -> Value {
+    serde_json::from_str(body).unwrap_or_default()
 }
 
 fn number(text: &str) -> Result<u64> {
@@ -195,6 +205,7 @@ fn runs(driver: &Arc<Driver>) -> Result<Value> {
                 "stop": stop,
                 "detail": detail,
                 "driven": driver.driving(number),
+                "worktree": shown(&ctx.project.worktree(number)),
                 "attempts": attempts(&records[since..]),
                 "usd": usd,
             }),
@@ -260,40 +271,49 @@ fn diff(ctx: &Ctx, number: u64) -> Result<Value> {
     Ok(json!({ "diff": text, "recent": recent }))
 }
 
-fn transcript(ctx: &Ctx, number: u64) -> Result<Value> {
-    const MOST: u64 = 64 * 1024;
-    let dir = ctx.project.transcripts(number);
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Ok(json!({ "transcripts": [] }));
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".log"))
-        .collect();
-    names.sort_by_key(|n| {
-        let attempt = n.split('-').next().and_then(|a| a.parse::<u32>().ok());
-        (attempt.unwrap_or(u32::MAX), n.clone())
-    });
-    let transcripts: Vec<Value> = names
-        .iter()
-        .map(|name| {
-            let text = std::fs::File::open(dir.join(name))
-                .and_then(|mut file| {
-                    use std::io::{Read, Seek, SeekFrom};
-                    let length = file.metadata()?.len();
-                    if length > MOST {
-                        file.seek(SeekFrom::End(-(MOST as i64)))?;
-                    }
-                    let mut bytes = Vec::new();
-                    file.read_to_end(&mut bytes)?;
-                    Ok(String::from_utf8_lossy(&bytes).into_owned())
-                })
-                .unwrap_or_default();
-            json!({ "name": name.trim_end_matches(".log"), "text": drive::tail(&text, MOST as usize) })
-        })
-        .collect();
-    Ok(json!({ "transcripts": transcripts }))
+const MOST: u64 = 1 << 20;
+
+fn exec(ctx: &Ctx, number: u64, command: &str) -> Result<Value> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    fn cut(pipe: Option<impl Read>) -> String {
+        let mut bytes = Vec::new();
+        if let Some(pipe) = pipe {
+            let _ = pipe.take(MOST).read_to_end(&mut bytes);
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+    let (_, worktree) = drive::live_worktree(ctx, number, " to run in")?;
+    let mut child = Command::new("sh")
+        .args(["-c", command])
+        .current_dir(&worktree)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let stderr = child.stderr.take();
+    let err = std::thread::spawn(move || cut(stderr));
+    let out = cut(child.stdout.take());
+    // A command still writing past the cap is killed; the dropped pipe ends any child of its own.
+    // shortcut: a background child that keeps stderr open holds the reply until it ends; use a process group if that bites.
+    let _ = child.kill();
+    let status = child.wait()?;
+    let mut err = err.join().unwrap_or_default();
+    if out.len() as u64 >= MOST {
+        err.push_str("\noutput cut at 1 MiB; the command was killed\n");
+    }
+    Ok(json!({ "out": out, "err": err, "code": status.code() }))
+}
+
+// The path as a shell prompt would show it.
+fn shown(path: &std::path::Path) -> String {
+    match std::env::var("HOME")
+        .ok()
+        .and_then(|home| path.strip_prefix(home).ok())
+    {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
 }
 
 fn attempts(records: &[Record]) -> Vec<Value> {

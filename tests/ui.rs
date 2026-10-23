@@ -339,7 +339,7 @@ fn serves_the_proposal_folder_of_a_shaped_change() {
 }
 
 #[test]
-fn serves_the_diff_and_the_transcripts_of_a_change() {
+fn serves_the_diff_and_runs_commands_in_the_worktree() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
     sandbox.script(json!([]));
     let worktree = sandbox.home.join("test__app/worktrees/12");
@@ -359,10 +359,6 @@ fn serves_the_diff_and_the_transcripts_of_a_change() {
     sandbox::git(&worktree, &["add", "-A"]);
     sandbox::git(&worktree, &["commit", "-q", "-m", "feat: one"]);
     std::fs::write(worktree.join("README.md"), "# app\nmore\n").unwrap();
-    let transcripts = sandbox.home.join("test__app/transcripts/12");
-    std::fs::create_dir_all(&transcripts).unwrap();
-    std::fs::write(transcripts.join("2-shape.log"), "shaping").unwrap();
-    std::fs::write(transcripts.join("1-triage.log"), "triaging").unwrap();
     std::fs::write(
         sandbox.home.join("events.jsonl"),
         "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
@@ -374,16 +370,47 @@ fn serves_the_diff_and_the_transcripts_of_a_change() {
     assert_eq!(status, 200);
     assert!(diff["diff"].as_str().unwrap().contains("+more"), "{diff}");
     assert_eq!(diff["recent"], "README.md");
-    let (status, log) = call(&http, &base, &token, "GET", "/api/runs/12/transcript");
+    let (status, ran) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/exec",
+        r#"{"command":"git status --short; echo oops >&2; exit 3"}"#,
+    );
     assert_eq!(status, 200);
-    let names: Vec<&str> = log["transcripts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t["name"].as_str().unwrap())
-        .collect();
-    assert_eq!(names, ["1-triage", "2-shape"]);
-    assert_eq!(log["transcripts"][1]["text"], "shaping");
+    assert_eq!(ran["out"], " M README.md\n");
+    assert_eq!(ran["err"], "oops\n");
+    assert_eq!(ran["code"], 3);
+    let (status, _) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/exec",
+        r#"{"command":" "}"#,
+    );
+    assert_eq!(status, 500);
+    let (status, flood) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/exec",
+        r#"{"command":"yes"}"#,
+    );
+    assert_eq!(status, 200);
+    assert_eq!(flood["out"].as_str().unwrap().len(), 1 << 20);
+    assert!(flood["err"].as_str().unwrap().contains("cut at 1 MiB"));
+    let (status, _) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/7/exec",
+        r#"{"command":"ls"}"#,
+    );
+    assert_eq!(status, 500);
 }
 
 #[test]

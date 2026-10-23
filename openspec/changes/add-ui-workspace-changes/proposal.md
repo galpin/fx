@@ -4,8 +4,8 @@ Reviewing a change before merging it means reading its diff. The Changes tab sho
 
 ## What Changes
 
-- `GET /api/runs/:n/diff`: the unified diff of the live change against the merge base of its base branch, as `fx diff` runs it, plus the path of the changed file written most recently, for Follow agent.
-- The Changes tab: the file list (status letter, name, folder, counts), the chosen file's hunks with line numbers and the diff colours from the tokens, and a Follow agent switch that keeps the newest file in view. The workspace header shows the change summary: files, added and removed.
+- `GET /api/runs/:n/diff`: the unified diff of the live change against the merge base of its base branch, as `fx diff` runs it, plus the path of the changed file written most recently, which the tab follows.
+- The Changes tab: the file list (status letter, name, folder, counts), the chosen file's hunks with line numbers and the diff colours from the tokens, following the most recently written file until the person picks one. The workspace header shows the change summary: files, added and removed.
 - The diff refetches on events; while an attempt is open it also refetches every few seconds, since the builder edits between events.
 
 ## Capabilities
@@ -28,7 +28,7 @@ Reviewing a change before merging it means reading its diff. The Changes tab sho
 
 ## Fidelity
 
-Matches the prototype: the file list's three columns and status letter, the sticky path, hunk headers on the muted fill, the four-column line grid with old and new numbers and the sign, the diff tints, the Follow agent switch, the header summary. Adapted: the diff is real, so the status letter comes from the diff (new, deleted, renamed, modified) and untracked files do not show, as with `fx diff`. Follow agent picks the changed file whose modification time is latest, since the log does not record what a bot touched. Compare against: the Changes tab with a few files, Latte and Mocha.
+Matches the prototype: the file list's three columns and status letter, the sticky path, hunk headers on the muted fill, the four-column line grid with old and new numbers and the sign, the diff tints, the header summary. Adapted: the diff is real, so the status letter comes from the diff (new, deleted, renamed, modified) and untracked files do not show, as with `fx diff`. There is no Follow agent switch: the tab always follows the changed file whose modification time is latest, since the log does not record what a bot touched, and a pick holds until the next write. Compare against: the Changes tab with a few files, Latte and Mocha.
 
 ## Simplicity
 

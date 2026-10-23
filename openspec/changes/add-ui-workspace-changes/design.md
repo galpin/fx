@@ -12,7 +12,7 @@ See proposal.md. `fx diff` already finds the live change's worktree and fork poi
 
 - **Two `git` calls per request**, `diff` and `diff --name-only` against the same fork point, through the existing `git::git`. The page parses the diff once for the file list, the counts and the hunks; the server only adds which changed file was written last, from the worktree's modification times.
 - **`parse-diff` on the page** turns the unified diff into files, hunks and lines; the page renders them itself with the tokens, since a diff library's own stylesheet would carry its own colours. A tiny dependency replaces a parser we would write.
-- **Follow agent** picks the changed file with the latest modification time, since the log does not record what a bot touched. The switch turns off when the person picks a file, as in the prototype.
+- **The tab follows the bot**: it shows the changed file with the latest modification time, since the log does not record what a bot touched. A pick holds until the bot writes another file, then the tab follows again.
 - **Polling while driven**: a builder edits for minutes between events, so the workspace refetches the diff every three seconds while the run is driven and the workspace is open.
 
 ## Risks / Trade-offs
