@@ -36,11 +36,11 @@ export function mainAction(run: Run): { label: string; action: string } | null {
   return null
 }
 
-type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onExpand: () => void; onClose: () => void; children?: React.ReactNode }
+type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onExpand: () => void; onClose: () => void; action?: React.ReactNode; children?: React.ReactNode }
 
-export function PanelHeader({ run, issue, expanded, onExpand, onClose, children }: HeaderProps) {
+export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, children }: HeaderProps) {
   return (
-    <div className="flex min-h-14 items-center gap-2 border-b border-border py-2 pl-4 pr-3">
+    <div className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-3">
       <a
         href={issue?.url}
         target="_blank"
@@ -51,13 +51,15 @@ export function PanelHeader({ run, issue, expanded, onExpand, onClose, children 
         #{run.number}
       </a>
       {children}
-      <span className="flex-1" />
-      <Button variant="outline" size="icon" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className="border-input bg-transparent">
-        {expanded ? <Minimize2 strokeWidth={2} /> : <Maximize2 strokeWidth={2} />}
-      </Button>
-      <Button variant="outline" size="icon" onClick={onClose} aria-label="Close" title="Close (Esc)" className="border-input bg-transparent">
-        <X strokeWidth={2} />
-      </Button>
+      <span className="ml-auto flex items-center gap-2">
+        {action}
+        <Button variant="outline" size="icon" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className="border-input bg-transparent">
+          {expanded ? <Minimize2 strokeWidth={2} /> : <Maximize2 strokeWidth={2} />}
+        </Button>
+        <Button variant="outline" size="icon" onClick={onClose} aria-label="Close" title="Close (Esc)" className="border-input bg-transparent">
+          <X strokeWidth={2} />
+        </Button>
+      </span>
     </div>
   )
 }

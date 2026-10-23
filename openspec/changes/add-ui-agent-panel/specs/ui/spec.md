@@ -22,7 +22,7 @@ Selecting a change on the Agents view SHALL open a panel with the issue link, th
 
 ### Requirement: The workspace
 
-`E` or the panel's button SHALL morph the panel into a workspace that fills the floor, with a header carrying the issue link, title, status, the stop's main action when there is one, back to panel and close, and the tabs Spec, Changes and Terminal. The dismiss SHALL be the morph reversed. Under reduced motion the workspace SHALL appear and disappear at once.
+`E` or the panel's button SHALL morph the panel into a workspace that fills the floor, with a header and the tabs Spec, Changes and Terminal. The header SHALL carry the issue link, title and status at its start, and at its end the stop's main action, when there is one, then back to panel and close. On a narrow floor the header SHALL wrap rather than clip. The dismiss SHALL be the morph reversed. Under reduced motion the workspace SHALL appear and disappear at once.
 
 #### Scenario: Open and close
 - **WHEN** the panel is open and the person presses `E`, then `Esc`

@@ -20,7 +20,23 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }
   const summary = summarise(diff.files)
   return (
     <div role="dialog" aria-label="Workspace" className="flex h-full w-full flex-col overflow-hidden">
-      <PanelHeader run={run} issue={issue} expanded onExpand={onCollapse} onClose={onClose}>
+      <PanelHeader
+        run={run}
+        issue={issue}
+        expanded
+        onExpand={onCollapse}
+        onClose={onClose}
+        action={
+          action && (
+            <>
+              <Button onClick={() => (action.action === 'merge' ? onCollapse() : onDecide(action.action))} className="text-[13px]">
+                {action.label}
+              </Button>
+              <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
+            </>
+          )
+        }
+      >
         <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold">{issue?.title ?? run.branch}</h2>
         <span className="flex-[0_0_auto] text-muted-foreground">
           <Status run={run} />
@@ -32,15 +48,6 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }
               {summary.files} {summary.files === 1 ? 'file' : 'files'} <span className="text-diff-add-foreground">+{summary.adds}</span>
               <span className="text-diff-del-foreground">−{summary.dels}</span>
             </span>
-          </>
-        )}
-        {action && (
-          <>
-            <span className="flex-1" />
-            <Button onClick={() => (action.action === 'merge' ? onCollapse() : onDecide(action.action))} className="text-[13px]">
-              {action.label}
-            </Button>
-            <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
           </>
         )}
       </PanelHeader>
