@@ -1,11 +1,12 @@
 ## Why
 
-What a bot did is in its transcript. The Terminal tab shows the change's transcripts as they grow, so the person can watch an attempt without opening the file.
+A person reviewing a change wants to run commands in its worktree: run the tests, read a file, check `git status`. The Terminal tab is a shell prompt in the change's worktree.
 
 ## What Changes
 
-- `GET /api/runs/:n/transcript`: every transcript of the change's issue, oldest attempt first, each cut to its last 64 KiB.
-- The Terminal tab: the transcripts on the code surface in the mono face, each under its name, scrolled to the end as new text arrives; refetched on events and every few seconds while the run is driven.
+- `POST /api/runs/:n/exec` `{command}`: runs the command with `sh -c` in the live change's worktree, with no stdin, and returns its stdout, stderr and exit code once it ends, each cut at 1 MiB; a command writing past the cap is killed.
+- `GET /api/runs` carries each run's `worktree` path, with the home directory as `~`.
+- The Terminal tab: the worktree path and a ready/running status in the header, a scrollback of commands and their output on the code surface, a prompt line; Enter runs, up and down walk the history, `clear` or Ctrl-L clears.
 
 ## Capabilities
 
@@ -13,22 +14,22 @@ What a bot did is in its transcript. The Terminal tab shows the change's transcr
 
 ### Modified Capabilities
 
-- `ui`: the transcript route and the Terminal tab.
+- `ui`: the exec route and the Terminal tab.
 
 ## Impact
 
-- `src/api.rs`: the transcript route, reading `Project::transcript`'s directory.
+- `src/api.rs`: the exec route; `worktree` on each run.
 - `ui/src/components/Terminal.tsx`; `Workspace.tsx` mounts it.
 - `tests/ui.rs`: the route.
 
 ## Design references
 
-`docs/design/README.md`: Tokens (`--code`, `--code-foreground`), Type (mono), Layout reference (Workspace). Inventory: W5 (read-only).
+`docs/design/README.md`: Tokens (`--code`, `--code-foreground`), Type (mono), Layout reference (Workspace). Inventory: W5.
 
 ## Fidelity
 
-Matches the prototype: the code surface, the mono face at 12px with the prototype's line height, the log region that follows its end. Adapted: read-only, with no prompt line, no pause and no shell, since bots run as ACP sessions and a shell would need a PTY; the content is factory's transcripts (prompts, the bot's text, tool calls and their output). Compare against: the Terminal tab on a running change, Latte and Mocha.
+Matches the prototype: the code surface, the header with the worktree path and status, the mono face at 12px with the prototype's line height, the log region that follows its end, the `❯` prompt line and its keys. Adapted: no pause button, since bots run as ACP sessions with no per-change cancel; the agent's own lines are not interleaved, since the person's commands are the point. Compare against: the Terminal tab after a command, Latte and Mocha.
 
 ## Simplicity
 
-Left out: an interactive shell, pause, ANSI colours, search.
+Left out: a PTY, streaming output, cancelling a running command, ANSI colours, pause.

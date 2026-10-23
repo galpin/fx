@@ -10,8 +10,8 @@
 
 ### Requirement: The Changes tab
 
-The workspace's Changes tab SHALL list the changed files with a status letter, name, folder and counts, and SHALL show the chosen file's hunks with old and new line numbers, the sign, and the diff tints from the tokens. A Follow agent switch, on by default, SHALL keep the most recently written file chosen; picking a file SHALL turn it off. The workspace header SHALL show the number of files and the lines added and removed. The diff SHALL refetch on events and, while an attempt is open, every few seconds.
+The workspace's Changes tab SHALL list the changed files with a status letter, name, folder and counts, and SHALL show the chosen file's hunks with old and new line numbers, the sign, and the diff tints from the tokens. It SHALL show the most recently written file; a picked file SHALL stay shown until another file is written. The workspace header SHALL show the number of files and the lines added and removed. The diff SHALL refetch on events and, while an attempt is open, every few seconds.
 
 #### Scenario: Pick a file
 - **WHEN** the person picks a file in the list
-- **THEN** its hunks show, and Follow agent is off
+- **THEN** its hunks show until the bot writes another file

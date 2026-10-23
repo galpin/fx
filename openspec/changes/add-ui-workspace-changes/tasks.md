@@ -4,7 +4,7 @@
 
 ## 2. Page
 
-- [x] 2.1 `Changes.tsx`: the file list, the hunk renderer on `parse-diff`, Follow agent; `Workspace.tsx` mounts it, shows the summary in the header, and refetches on events and while driven.
+- [x] 2.1 `Changes.tsx`: the file list, the hunk renderer on `parse-diff`, following the last written file; `Workspace.tsx` mounts it, shows the summary in the header, and refetches on events and while driven.
 
 ## 3. Checks
 

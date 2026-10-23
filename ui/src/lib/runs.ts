@@ -28,6 +28,7 @@ export type Run = {
   stop: Stop | null
   detail: unknown
   driven: boolean
+  worktree: string
   attempts: Attempt[]
   usd: number
 }

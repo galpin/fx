@@ -1,17 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: The transcript route
+### Requirement: The exec route
 
-`GET /api/runs/:n/transcript` SHALL return every transcript file under the issue's transcripts directory, ordered by attempt, each with its name and its text cut to the last 64 KiB.
+`POST /api/runs/:n/exec` with `{command}` SHALL run the command with `sh -c` in the live change's worktree with no stdin and SHALL reply with its stdout, stderr and exit code when it ends, each cut at 1 MiB, killing a command that writes past the cap. It SHALL refuse an issue with no live worktree.
 
-#### Scenario: Two attempts
-- **WHEN** #12 has transcripts `1-triage.log` and `2-shape.log`
-- **THEN** the route lists them in that order with their text
+#### Scenario: A command with output on both streams
+- **WHEN** the body is `{"command":"git status --short; echo oops >&2; exit 3"}` for a change whose README is edited
+- **THEN** the reply has `out` ` M README.md`, `err` `oops` and `code` 3
 
 ### Requirement: The Terminal tab
 
-The workspace's Terminal tab SHALL show the transcripts on the code surface, each under its name, scrolled to the end, and SHALL refetch on events and every few seconds while the run is driven. It SHALL take no input.
+The workspace's Terminal tab SHALL show the worktree path, a prompt line and the commands run with their output on the code surface, scrolled to the end. Enter SHALL run the draft, up and down SHALL walk the history, and `clear` or Ctrl-L SHALL clear the scrollback. While a command runs the tab SHALL say so and take no other command.
 
-#### Scenario: A bot at work
-- **WHEN** the builder writes to its transcript
-- **THEN** the tab shows the new text within a few seconds
+#### Scenario: Run the tests
+- **WHEN** the person types `cargo test` and presses Enter
+- **THEN** the command and its output appear, with a non-zero exit shown in the deletion colour

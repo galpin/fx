@@ -196,4 +196,10 @@ The answer to the questions above: **use libraries where possible, minimum code.
 
 - The server is `tiny_http`, the browser opens through the `open` crate, and the token comes from `getrandom`. Each is pinned and each replaces code we would otherwise own.
 - Page: Vite, React, TypeScript, Tailwind v4, shadcn, `lucide-react`, `marked` + `dompurify` for Markdown, a diff-rendering library for the Changes tab, `xterm.js` only if the terminal becomes interactive.
+
 - Queue order, agent limit and scheduler are built as recommended: issue-number order, a `limit` setting, the server starts the next queued issue when a slot frees.
+
+## Decisions (2026-10-23)
+
+- The Terminal tab is a shell in the worktree, without a PTY. `POST /api/runs/:n/exec` runs one command to completion and returns its output. The transcripts route was removed.
+- The Changes tab always follows the last written file. The Follow agent switch was removed.

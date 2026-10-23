@@ -14,6 +14,7 @@ const run = (number: number, over: Partial<Run> = {}): Run => ({
   stop: null,
   detail: null,
   driven: true,
+  worktree: `/tmp/${number}`,
   attempts: [],
   usd: 0,
   ...over,

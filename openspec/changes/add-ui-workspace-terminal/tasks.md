@@ -1,10 +1,10 @@
 ## 1. Server
 
-- [x] 1.1 `src/api.rs`: `GET /api/runs/:n/transcript`; `tests/ui.rs` reads two transcripts in attempt order.
+- [x] 1.1 `src/api.rs`: `POST /api/runs/:n/exec` and `worktree` on each run; `tests/ui.rs` runs a command with output on both streams and a failing exit.
 
 ## 2. Page
 
-- [x] 2.1 `Terminal.tsx`: the transcripts on the code surface, following the end, polled while driven; `Workspace.tsx` mounts it.
+- [x] 2.1 `Terminal.tsx`: the header, scrollback, prompt line and keys; `Workspace.tsx` mounts it.
 
 ## 3. Checks
 

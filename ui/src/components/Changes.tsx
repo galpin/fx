@@ -33,19 +33,11 @@ const letter = (f: parseDiff.File) => (f.new ? 'A' : f.deleted ? 'D' : f.from !=
 
 export function Changes({ files, recent }: { files: parseDiff.File[]; recent: string | null }) {
   const [picked, setPicked] = useState<string | null>(null)
-  const [follow, setFollow] = useState(true)
-  const shown = (follow ? recent : picked) ?? pathOf(files[0])
+  useEffect(() => setPicked(null), [recent])
+  const shown = picked ?? recent ?? pathOf(files[0])
   const file = files.find((f) => pathOf(f) === shown)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-11 items-center justify-end border-b border-border px-4">
-        <button type="button" role="switch" aria-checked={follow} onClick={() => setFollow(!follow)} className="flex min-h-8 items-center gap-2 text-[13px] text-muted-foreground">
-          <span aria-hidden="true" className={`t-ui relative h-4 w-[26px] rounded-full transition-[background] ${follow ? 'bg-foreground' : 'bg-input'}`}>
-            <span className={`t-ui absolute left-[3px] top-[3px] size-2.5 rounded-full bg-card transition-transform ${follow ? 'translate-x-[10px]' : ''}`} />
-          </span>
-          Follow agent
-        </button>
-      </div>
       <div className="flex min-h-0 flex-1 flex-wrap">
         <nav aria-label="Changed files" className="flex min-w-0 max-w-[260px] flex-[1_1_220px] flex-col overflow-auto border-r border-border py-2">
           {files.map((f) => {
@@ -55,10 +47,7 @@ export function Changes({ files, recent }: { files: parseDiff.File[]; recent: st
               <button
                 key={path}
                 type="button"
-                onClick={() => {
-                  setFollow(false)
-                  setPicked(path)
-                }}
+                onClick={() => setPicked(path)}
                 aria-current={path === shown}
                 className={`t-micro grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 border-l-[3px] py-2 pl-[11px] pr-3.5 text-left transition-[background] hover:bg-muted ${
                   path === shown ? 'border-foreground bg-popover' : 'border-transparent'
