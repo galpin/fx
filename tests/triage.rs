@@ -41,7 +41,7 @@ fn a_clear_bug_is_rewritten_labelled_and_commented() {
     );
     let comment = issue["comments"][0].as_str().unwrap();
     assert!(
-        comment.contains("**This issue is ready to shape.** Kind: bug"),
+        comment.contains("**This issue is ready to propose.** Kind: bug"),
         "{comment}"
     );
     let events = sandbox.events();
@@ -93,7 +93,7 @@ fn several_issues_are_each_triaged_in_one_command() {
             issue["comments"][0]
                 .as_str()
                 .unwrap()
-                .contains("is ready to shape"),
+                .contains("is ready to propose"),
             "{issue}"
         );
     }
@@ -295,7 +295,7 @@ fn triage_needs_numbers_or_all() {
 }
 
 #[test]
-fn all_with_one_ready_issue_does_not_offer_to_shape() {
+fn all_with_one_ready_issue_does_not_offer_to_propose() {
     let sandbox = Sandbox::new(json!([{ "number": 1, "title": "One", "body": "a" }]));
     sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("bug") }]));
     let out = sandbox.fx_typing(&["triage", "--all"], "y\n");

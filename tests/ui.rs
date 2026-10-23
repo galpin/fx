@@ -242,7 +242,7 @@ fn drives_a_queued_issue_to_its_approval_stop() {
             }))
         },
         {
-            "when": "You are factory's shaper",
+            "when": "You are factory's proposer",
             "writes": [
                 { "path": "openspec/changes/send-once/proposal.md",
                   "content": "## Why\n\nA retry sends a reminder twice.\n\n## What Changes\n\n- Send each reminder once.\n" },
@@ -272,10 +272,10 @@ fn drives_a_queued_issue_to_its_approval_stop() {
         std::thread::sleep(std::time::Duration::from_millis(200));
     };
     assert_eq!(run["number"], 12);
-    assert_eq!(run["lane"], "shape");
+    assert_eq!(run["lane"], "propose");
     assert_eq!(run["detail"], "Send each reminder once.");
     assert_eq!(run["attempts"].as_array().unwrap().len(), 1);
-    assert_eq!(run["attempts"][0]["stage"], "shape");
+    assert_eq!(run["attempts"][0]["stage"], "propose");
     assert_eq!(run["attempts"][0]["outcome"], "done");
     let labels = sandbox.labels(12);
     assert!(
@@ -324,7 +324,7 @@ fn drives_a_queued_issue_to_its_approval_stop() {
 }
 
 #[test]
-fn serves_the_proposal_folder_of_a_shaped_change() {
+fn serves_the_proposal_folder_of_a_proposed_change() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
     sandbox.script(json!([]));
     let worktree = sandbox
@@ -338,7 +338,7 @@ fn serves_the_proposal_folder_of_a_shaped_change() {
         sandbox.home.join("events.jsonl"),
         concat!(
             "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
-            "{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"shaped\",\"proposal\":\"send-once\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}\n"
+            "{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"proposed\",\"proposal\":\"send-once\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}\n"
         ),
     )
     .unwrap();
