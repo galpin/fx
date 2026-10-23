@@ -203,7 +203,7 @@ impl Steps<'_> {
 }
 
 // Pushes the change's branch so the pull request on GitHub shows the work so far, and opens it as a
-// draft the first time, once the change is shaped. GitHub being out of reach never stops a change.
+// draft the first time, once the change is proposed. GitHub being out of reach never stops a change.
 pub(crate) fn publish(ctx: &Ctx, number: u64, title: &str) -> Result<()> {
     let events = ctx.log.events(number)?;
     let Some(change) =

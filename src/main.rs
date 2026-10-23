@@ -187,17 +187,17 @@ fn fold(results: Vec<(u64, Result<()>)>, interrupted: bool) -> Result<()> {
     Ok(())
 }
 
-fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_shape: bool) -> Result<()> {
+fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_propose: bool) -> Result<()> {
     let mut seen = HashSet::new();
     issues.retain(|issue| seen.insert(*issue));
     let single = issues.len() == 1;
-    let offer_shape = may_offer_shape && single;
+    let offer_propose = may_offer_propose && single;
     let mut failed = 0;
     for &issue in &issues {
         if out::interrupted() {
             break;
         }
-        match triage_one(ctx, issue, offer_shape) {
+        match triage_one(ctx, issue, offer_propose) {
             Ok(()) => {}
             Err(e) if single || out::interrupted() => return Err(e),
             Err(e) => {
@@ -212,9 +212,9 @@ fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_shape: bool) -> Result<
     Ok(())
 }
 
-fn triage_one(ctx: &Ctx, issue: u64, offer_shape: bool) -> Result<()> {
+fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
     let ready = triage::triage(ctx, issue)?.state == report::Triage::Ready;
-    if offer_shape && ready && out::choose("Start it now?", &["yes", "no"]) == Some('y') {
+    if offer_propose && ready && out::choose("Start it now?", &["yes", "no"]) == Some('y') {
         return drive::go(ctx, issue, false, false);
     }
     Ok(())

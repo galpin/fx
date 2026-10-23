@@ -16,7 +16,7 @@ End your reply with one fenced json block, your report:
   "kind": "bug" | "feature" | "performance" | "docs" | "chore" | "question",
   "summary": "<one sentence>",
   "questions": [{"question": "...", "options": ["..."], "recommended": "<one of the options>" | null}],
-  "notes": "<for the shaper; see triage-issue>",
+  "notes": "<for the proposer; see triage-issue>",
   "body": "<the issue in the issue format, starting with its marker line>" | null,
   "sub_issues": [{"title": "...", "covers": "..."}],
   "duplicate_of": <issue number> | null

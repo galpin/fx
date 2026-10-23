@@ -357,7 +357,7 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<Setup>
     }
     if missing.verify {
         out::detail(
-            "Without a verify skill your checks are the only proof a change works, and the shaper can't reproduce a bug in the real app.",
+            "Without a verify skill your checks are the only proof a change works, and the proposer can't reproduce a bug in the real app.",
         );
         accepted.verify = if out::choose("Have the verifier write a verify skill?", &["yes", "no"])
             == Some('y')
