@@ -1,97 +1,124 @@
-import { useRef, useState } from 'react'
-import { api } from '@/lib/api'
+import '@xterm/xterm/css/xterm.css'
+import { FitAddon } from '@xterm/addon-fit'
+import { Terminal as Xterm, type ITheme } from '@xterm/xterm'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { api, token } from '@/lib/api'
 
-type Line = { kind: 'cmd' | 'out' | 'err'; text: string }
-
-export function Terminal({ number, worktree }: { number: number; worktree: string }) {
-  const [lines, setLines] = useState<Line[]>([])
-  const [draft, setDraft] = useState('')
-  const [history, setHistory] = useState<string[]>([])
-  const [at, setAt] = useState<number | null>(null)
-  const [busy, setBusy] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-
-  const run = async (command: string) => {
-    const text = command.trim()
-    if (!text) return
-    setHistory((h) => [...h, text])
-    setAt(null)
-    setDraft('')
-    if (text === 'clear') {
-      setLines([])
-      return
-    }
-    setLines((l) => [...l, { kind: 'cmd', text }])
-    setBusy(true)
-    try {
-      const r = await api<{ out: string; err: string; code: number | null }>(`runs/${number}/exec`, 'POST', { command: text })
-      const more: Line[] = []
-      if (r.out) more.push({ kind: 'out', text: r.out.replace(/\n$/, '') })
-      if (r.err) more.push({ kind: 'err', text: r.err.replace(/\n$/, '') })
-      if (r.code !== 0) more.push({ kind: 'err', text: r.code === null ? 'killed by a signal' : `exit ${r.code}` })
-      setLines((l) => [...l, ...more])
-    } catch (e) {
-      setLines((l) => [...l, { kind: 'err', text: (e as Error).message }])
-    } finally {
-      setBusy(false)
-    }
+function theme(): ITheme {
+  const style = getComputedStyle(document.documentElement)
+  const read = (name: string) => style.getPropertyValue(name).trim()
+  const foreground = read('--code-foreground')
+  return {
+    background: read('--code'),
+    foreground,
+    cursor: foreground,
+    brightBlack: read('--muted-foreground'),
+    scrollbarSliderBackground: read('--border'),
+    scrollbarSliderHoverBackground: read('--muted-foreground'),
+    scrollbarSliderActiveBackground: read('--muted-foreground'),
   }
-  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      if (!busy) run(draft)
-    } else if (e.key === 'ArrowUp' && history.length) {
-      e.preventDefault()
-      const i = at === null ? history.length - 1 : Math.max(0, at - 1)
-      setAt(i)
-      setDraft(history[i])
-    } else if (e.key === 'ArrowDown' && at !== null) {
-      e.preventDefault()
-      const i = at + 1
-      setAt(i < history.length ? i : null)
-      setDraft(i < history.length ? history[i] : '')
-    } else if (e.key === 'l' && e.ctrlKey) {
-      e.preventDefault()
-      setLines([])
+}
+
+// One write at a time, or parallel requests arrive out of order.
+function sender(number: number) {
+  let typed = ''
+  let sending = false
+  const flush = () => {
+    if (sending || !typed) return
+    const data = typed
+    typed = ''
+    sending = true
+    api(`runs/${number}/shell/input`, 'POST', { data })
+      .catch(() => {})
+      .finally(() => {
+        sending = false
+        flush()
+      })
+  }
+  return (data: string) => {
+    typed += data
+    flush()
+  }
+}
+
+function connect(number: number, term: Xterm, onPath: (path: string) => void, onExit: (code: number) => void, onFail: (why: string) => void) {
+  let source: EventSource | undefined
+  api<{ path: string }>(`runs/${number}/shell`, 'POST')
+    .then((r) => {
+      onPath(r.path)
+      source = new EventSource(`/api/runs/${number}/shell?t=${token()}`)
+      source.addEventListener('data', (e) => term.write(JSON.parse(e.data) as string))
+      source.addEventListener('exited', (e) => {
+        onExit((JSON.parse(e.data) as { code: number }).code)
+        source?.close()
+      })
+      term.focus()
+    })
+    .catch((e: Error) => onFail(e.message))
+  return () => source?.close()
+}
+
+export function Terminal({ number }: { number: number }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [path, setPath] = useState('')
+  const [exit, setExit] = useState<number | null>(null)
+  const [shell, setShell] = useState(0)
+  const [failed, setFailed] = useState<string | null>(null)
+
+  useEffect(() => {
+    const element = host.current
+    if (!element) return
+    const term = new Xterm({ theme: theme(), fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 12, cursorBlink: true })
+    const fit = new FitAddon()
+    term.loadAddon(fit)
+    term.open(element)
+    const sizes = new ResizeObserver(() => {
+      if (element.clientWidth === 0) return
+      fit.fit()
+      api(`runs/${number}/shell/resize`, 'POST', { cols: term.cols, rows: term.rows }).catch(() => {})
+    })
+    const themes = new MutationObserver(() => (term.options.theme = theme()))
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    const input = term.onData(sender(number))
+    const close = connect(
+      number,
+      term,
+      (p) => {
+        setPath(p)
+        sizes.observe(element)
+      },
+      setExit,
+      setFailed,
+    )
+    return () => {
+      close()
+      sizes.disconnect()
+      themes.disconnect()
+      input.dispose()
+      term.dispose()
     }
+  }, [number, shell])
+
+  const again = () => {
+    setExit(null)
+    setFailed(null)
+    setShell((n) => n + 1)
   }
   return (
-    <div className="flex min-h-0 flex-1 cursor-text flex-col bg-code text-code-foreground" onClick={() => input.current?.focus({ preventScroll: true })}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border py-1.5 pl-4 pr-2 font-mono text-xs text-muted-foreground">
-        <span>{worktree}</span>
-        <span>{busy ? 'running' : 'ready'}</span>
+    <div className="flex min-h-0 flex-1 flex-col bg-code text-code-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
+        <span>{path}</span>
+        {(exit !== null || failed) && (
+          <span className="flex items-center gap-2">
+            {failed ?? `The shell ended (exit ${exit}).`}
+            <Button variant="outline" size="sm" onClick={again} className="h-7 border-input bg-transparent text-xs">
+              New shell
+            </Button>
+          </span>
+        )}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-auto px-4 pb-2 pt-3">
-        <div role="log" aria-label="Terminal output" className="flex flex-col font-mono text-xs leading-[1.8]">
-          {lines.map((line, i) => (
-            <div key={i} className={`grid grid-cols-[16px_minmax(0,1fr)] ${line.kind === 'err' ? 'text-diff-del-foreground' : ''} ${line.kind === 'cmd' ? 'font-medium' : ''}`}>
-              <span className="text-muted-foreground">{line.kind === 'cmd' ? '❯' : ''}</span>
-              <span className="whitespace-pre-wrap break-words">{line.text}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="grid grid-cols-[16px_minmax(0,1fr)] items-center border-t border-border px-4 pb-3 pt-1.5 font-mono text-xs">
-        <span aria-hidden="true">❯</span>
-        <label htmlFor="terminal-input" className="sr-only">
-          Run a command in the worktree
-        </label>
-        <input
-          id="terminal-input"
-          ref={input}
-          value={draft}
-          readOnly={busy}
-          onChange={(e) => {
-            setAt(null)
-            setDraft(e.target.value)
-          }}
-          onKeyDown={onKey}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="type a command · try git status"
-          className="min-h-8 min-w-0 border-0 bg-transparent p-0 font-[inherit] text-[inherit] text-code-foreground outline-none"
-        />
-      </div>
+      <div ref={host} className="min-h-0 flex-1 overflow-hidden px-2 pt-2" />
     </div>
   )
 }

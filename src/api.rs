@@ -72,12 +72,26 @@ pub fn handle(
         (Method::Get, ["runs"]) => runs(driver)?,
         (Method::Get, ["runs", n, "spec"]) => spec(ctx, number(n)?)?,
         (Method::Get, ["runs", n, "diff"]) => diff(ctx, number(n)?)?,
-        (Method::Post, ["runs", n, "exec"]) => {
+        (Method::Post, ["runs", n, "shell"]) => {
+            let n = number(n)?;
+            let (_, worktree) = drive::live_worktree(ctx, n, " to open a shell in")?;
+            driver.shells.open(n, &worktree)?;
+            json!({ "path": shown(&worktree) })
+        }
+        (Method::Post, ["runs", n, "shell", "input"]) => {
             let body = parse(body);
-            let Some(command) = body["command"].as_str().filter(|c| !c.trim().is_empty()) else {
-                bail!("`command` is needed");
+            let Some(data) = body["data"].as_str() else {
+                bail!("`data` is needed");
             };
-            exec(ctx, number(n)?, command)?
+            driver.shells.write(number(n)?, data)?;
+            json!({})
+        }
+        (Method::Post, ["runs", n, "shell", "resize"]) => {
+            let body = parse(body);
+            driver
+                .shells
+                .resize(number(n)?, size(&body, "cols")?, size(&body, "rows")?)?;
+            json!({})
         }
         (Method::Post, ["runs", n, "resume"]) => {
             driver.start(number(n)?)?;
@@ -137,6 +151,13 @@ pub fn handle(
 
 fn parse(body: &str) -> Value {
     serde_json::from_str(body).unwrap_or_default()
+}
+
+fn size(body: &Value, key: &str) -> Result<u16> {
+    match body[key].as_u64() {
+        Some(v) if (1..=u16::MAX as u64).contains(&v) => Ok(v as u16),
+        _ => bail!("`{key}` is needed"),
+    }
 }
 
 fn number(text: &str) -> Result<u64> {
@@ -205,7 +226,6 @@ fn runs(driver: &Arc<Driver>) -> Result<Value> {
                 "stop": stop,
                 "detail": detail,
                 "driven": driver.driving(number),
-                "worktree": shown(&ctx.project.worktree(number)),
                 "attempts": attempts(&records[since..]),
                 "usd": usd,
             }),
@@ -269,40 +289,6 @@ fn diff(ctx: &Ctx, number: u64) -> Result<Value> {
         .max()
         .map(|(_, path)| path);
     Ok(json!({ "diff": text, "recent": recent }))
-}
-
-const MOST: u64 = 1 << 20;
-
-fn exec(ctx: &Ctx, number: u64, command: &str) -> Result<Value> {
-    use std::io::Read;
-    use std::process::{Command, Stdio};
-    fn cut(pipe: Option<impl Read>) -> String {
-        let mut bytes = Vec::new();
-        if let Some(pipe) = pipe {
-            let _ = pipe.take(MOST).read_to_end(&mut bytes);
-        }
-        String::from_utf8_lossy(&bytes).into_owned()
-    }
-    let (_, worktree) = drive::live_worktree(ctx, number, " to run in")?;
-    let mut child = Command::new("sh")
-        .args(["-c", command])
-        .current_dir(&worktree)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let stderr = child.stderr.take();
-    let err = std::thread::spawn(move || cut(stderr));
-    let out = cut(child.stdout.take());
-    // A command still writing past the cap is killed; the dropped pipe ends any child of its own.
-    // shortcut: a background child that keeps stderr open holds the reply until it ends; use a process group if that bites.
-    let _ = child.kill();
-    let status = child.wait()?;
-    let mut err = err.join().unwrap_or_default();
-    if out.len() as u64 >= MOST {
-        err.push_str("\noutput cut at 1 MiB; the command was killed\n");
-    }
-    Ok(json!({ "out": out, "err": err, "code": status.code() }))
 }
 
 // The path as a shell prompt would show it.

@@ -201,5 +201,5 @@ The answer to the questions above: **use libraries where possible, minimum code.
 
 ## Decisions (2026-10-23)
 
-- The Terminal tab is a shell in the worktree, without a PTY. `POST /api/runs/:n/exec` runs one command to completion and returns its output. The transcripts route was removed.
+- The Terminal tab is a real shell in the worktree: xterm.js 6.0.0 with the fit addon on the page, as meks uses, and `portable-pty` on the server, streamed over SSE with POSTs for input and resize. The transcripts and exec routes were removed.
 - The Changes tab always follows the last written file. The Follow agent switch was removed.

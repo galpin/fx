@@ -13,6 +13,7 @@ mod out;
 mod project;
 mod report;
 mod settings;
+mod shell;
 mod skills;
 mod triage;
 mod ui;

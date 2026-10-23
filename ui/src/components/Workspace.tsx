@@ -13,6 +13,8 @@ type Props = { run: Run; issue: Issue | undefined; version: number; onCollapse: 
 
 export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Spec')
+  // The shell starts the first time the tab shows, not for every workspace opened.
+  const [shellSeen, setShellSeen] = useState(false)
   const action = run.driven ? null : mainAction(run)
   const diff = useDiff(run.number, version, run.driven)
   const summary = summarise(diff.files)
@@ -50,7 +52,10 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }
               role="tab"
               type="button"
               aria-selected={tab === t}
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setTab(t)
+                if (t === 'Terminal') setShellSeen(true)
+              }}
               className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-2.5 text-[13px] ${
                 tab === t ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground'
               }`}
@@ -63,9 +68,11 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }
       <div role="tabpanel" aria-label={tab} className="flex min-h-0 flex-1 flex-col overflow-auto bg-card">
         {tab === 'Spec' && <Spec number={run.number} version={version} />}
         {tab === 'Changes' && <Changes files={diff.files} recent={diff.recent} />}
-        <div className={tab === 'Terminal' ? 'contents' : 'hidden'}>
-          <Terminal number={run.number} worktree={run.worktree} />
-        </div>
+        {shellSeen && (
+          <div className={tab === 'Terminal' ? 'contents' : 'hidden'}>
+            <Terminal number={run.number} />
+          </div>
+        )}
       </div>
     </div>
   )
