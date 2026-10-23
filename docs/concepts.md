@@ -6,19 +6,19 @@ factory is opinionated. It ships one way of working, with its skills bundled, an
 
 ## The whole model
 
-A **person** puts **issues** on the **queue**. A queued issue is **shaped** into a **change**: a proposal, an estimate and a predicted footprint. The person **approves** it. A **bot** **builds** it, factory **verifies** it, other bots **review** it, and the person **merges** it as one commit.
+A **person** puts **issues** on the **queue**. A queued issue is **proposed** as a **change**: a proposal, an estimate and a predicted footprint. The person **approves** it. A **bot** **builds** it, factory **verifies** it, other bots **review** it, and the person **merges** it as one commit.
 
 ```
-issue ─▶ triage ─▶ queue ─▶ shape ─▶ approve ─▶ build ─▶ verify ─▶ review ─▶ verify ─▶ message ─▶ merge
-         triager   you      shaper   you        builder  factory,   reviewers factory,  scribe      you
-                                                         verifier            verifier
+issue ─▶ triage ─▶ queue ─▶ propose ─▶ approve ─▶ build ─▶ verify ─▶ review ─▶ verify ─▶ message ─▶ merge
+         triager   you      proposer   you        builder  factory,   reviewers factory,  scribe      you
+                                                           verifier            verifier
 ```
 
 ### A fixed process
 
-**The process is the product.** Every change goes through the same stages, in the same order, with the same rules: triage, queue, shape, approve, build, verify, review, verify, message, merge. Bots cannot skip a stage, reorder them, or grade their own work. factory runs the verification itself, and only a person approves and merges. This is what makes a change trustworthy, whoever or whatever built it. The one exception is **yolo**, which a person sets: it skips triage, the proposal and approval, but never verification, review or the merge.
+**The process is the product.** Every change goes through the same stages, in the same order, with the same rules: triage, queue, propose, approve, build, verify, review, verify, message, merge. Bots cannot skip a stage, reorder them, or grade their own work. factory runs the verification itself, and only a person approves and merges. This is what makes a change trustworthy, whoever or whatever built it. The one exception is **yolo**, which a person sets: it skips triage, the proposal and approval, but never verification, review or the merge.
 
-**The fixed process makes cost trackable.** Every change has the same stages, so the cost of each stage compares across changes. That history is what the estimate is worked out from, and it shows where money goes: shaping, building, fixes or review.
+**The fixed process makes cost trackable.** Every change has the same stages, so the cost of each stage compares across changes. That history is what the estimate is worked out from, and it shows where money goes: proposing, building, fixes or review.
 
 **factory doesn't plan the code.** A coding agent already plans well inside its own session, with the code in front of it. A plan written before anyone reads the code would be guessing, and each step boundary throws away the context the builder has built up. So one **builder** works through the proposal's tasks in one session, and plans the work itself. The proposal's `tasks.md` is the only plan.
 
@@ -43,7 +43,7 @@ You make three decisions, and each is a point where money is committed:
 
 | You decide | It costs |
 | --- | --- |
-| **Queue:** "work on this" | a little: shaping |
+| **Queue:** "work on this" | a little: proposing |
 | **Approve:** "build this design" | most of it: building |
 | **Merge:** "this lands" | nothing more |
 
@@ -77,10 +77,10 @@ An issue's **kind** and **stage** live on GitHub as labels, not inside factory. 
 | Stage | Label | Set when |
 | --- | --- | --- |
 | needs info | `fx: needs info` | triage asked the reporter questions |
-| split | `fx: split` | triage or shaping proposed sub-issues |
+| split | `fx: split` | triage or the proposer proposed sub-issues |
 | ready | `fx: ready` | triage found it clear |
 | queued | `fx: queued` | a person queued it |
-| shaping | `fx: shaping` | its change is being shaped |
+| proposing | `fx: proposing` | its change is being proposed |
 | proposed | `fx: proposed` | its proposal waits for approval |
 | building | `fx: building` | its change is being built |
 | ready to merge | `fx: ready to merge` | its change is ready |
@@ -98,7 +98,7 @@ How labels and factory's log relate:
   - adding `fx: queued` queues an issue;
   - removing `fx: ready` sends it back to triage;
   - changing `bug` to `enhancement` changes its kind.
-- **The log holds the detail behind the labels:** each verdict's basis and notes, the change's steps, attempts, findings and costs. The verdict comment on the issue repeats the notes, so another machine can shape from it.
+- **The log holds the detail behind the labels:** each verdict's basis and notes, the change's steps, attempts, findings and costs. The verdict comment on the issue repeats the notes, so another machine can propose from it.
 - **Labels move only between stages, never on every step.** The issue's timeline stays readable.
 - **`fx init` creates the labels** after asking, since creating labels writes to GitHub. It reuses any of GitHub's defaults the repository already has.
 
@@ -117,7 +117,7 @@ A verdict stands on a **basis**: the body and people's comments at the time of t
 
 ### Issue format
 
-factory owns one format for an issue's body, defined in the bundled triage skill. There are no issue templates: people write issues however they like, and triage rewrites every `ready` or `needs info` issue into the format. Because factory controls the format, everything after triage can rely on it: the shaper, the estimate, and `fx issues`.
+factory owns one format for an issue's body, defined in the bundled triage skill. There are no issue templates: people write issues however they like, and triage rewrites every `ready` or `needs info` issue into the format. Because factory controls the format, everything after triage can rely on it: the proposer, the estimate, and `fx issues`.
 
 | Kind | Sections |
 | --- | --- |
@@ -151,17 +151,17 @@ the reporter's text, exactly as written
 
 ### Queue
 
-The queue is the issues labelled `fx: queued`: the issues someone has chosen to work on. Queuing a ready issue means "shape this". A person can queue an issue from factory or by labelling it on GitHub. The queue lasts until an issue's change merges or is dropped, or until someone takes the label off.
+The queue is the issues labelled `fx: queued`: the issues someone has chosen to work on. Queuing a ready issue means "propose this". A person can queue an issue from factory or by labelling it on GitHub. The queue lasts until an issue's change merges or is dropped, or until someone takes the label off.
 
-### Shape
+### Propose
 
-Shaping turns a queued issue into a change a person can approve or turn down. It produces three things:
+Proposing turns a queued issue into a change a person can approve or turn down. It produces three things:
 
-- **Proposal:** an OpenSpec change, written by the **shaper**. It says why, the design, the tasks, and the spec deltas. For a bug, the shaper first **reproduces** it with the project's verify skill, when there is one. The shaper also picks the builder's tier.
+- **Proposal:** an OpenSpec change, written by the **proposer**. It says why, the design, the tasks, and the spec deltas. For a bug, the proposer first **reproduces** it with the project's verify skill, when there is one. The proposer also picks the builder's tier.
 - **Estimate:** a cost range that factory works out from the proposal's size, the tier and the project's past costs. No bot guesses it.
 - **Predicted footprint:** the requirements the deltas touch and the files the proposal names.
 
-Instead of a proposal, the shaper can propose a **split**, when one ask is too big for one change.
+Instead of a proposal, the proposer can propose a **split**, when one ask is too big for one change.
 
 ### Split
 
@@ -170,20 +170,20 @@ An issue that should become several issues is **split**. There are two reasons, 
 | Split because | Who sees it | When |
 | --- | --- | --- |
 | The issue holds several separate asks | the triager | at triage, before the queue |
-| One ask is too big for one change | the shaper | at shaping, before approval |
+| One ask is too big for one change | the proposer | at proposing, before approval |
 
-In both cases factory **leaves a message** on the issue. The message proposes the sub-issues, each with a title and what it covers. The shaper's split also gives the order to build them in. factory files nothing itself. A person splits the issue, ideally into GitHub sub-issues of the original, and each new issue is triaged like any other. The split issue stays off the queue until then.
+In both cases factory **leaves a message** on the issue. The message proposes the sub-issues, each with a title and what it covers. The proposer's split also gives the order to build them in. factory files nothing itself. A person splits the issue, ideally into GitHub sub-issues of the original, and each new issue is triaged like any other. The split issue stays off the queue until then.
 
-The triager can also leave a hint in its notes, such as "this looks larger than one change, because…". The hint only tells the shaper where to look; the shaper decides.
+The triager can also leave a hint in its notes, such as "this looks larger than one change, because…". The hint only tells the proposer where to look; the proposer decides.
 
 ### Approve
 
-Approval is a change's first **checkpoint**. The person reads its shape and decides:
+Approval is a change's first **checkpoint**. The person reads the proposal and decides:
 - **approve:** the build starts;
-- **revise**, with notes: the shaper revises it, and it comes back to be checked again;
+- **revise**, with notes: the proposer revises it, and it comes back to be checked again;
 - **turn down:** the change is dropped.
 
-A proposal stands on a basis, as a verdict does: the issue, and the specs it touches on the base branch. A stale proposal is shaped again before it can be approved.
+A proposal stands on a basis, as a verdict does: the issue, and the specs it touches on the base branch. A stale proposal is written again before it can be approved.
 
 ### Yolo
 
@@ -191,10 +191,10 @@ Yolo is a flag a person sets on a change to skip everything before the build: th
 
 ## The change
 
-A change is one attempt to turn one issue into one commit. It begins when shaping begins.
+A change is one attempt to turn one issue into one commit. It begins when proposing begins.
 
 - **Branch and worktree:** it has its own branch and worktree, made from a **base** branch. The proposal is the branch's first commit, and setup waits for approval.
-- **Status:** `shaping`, `proposed`, `building`, `ready`, `failed`, `merged` or `dropped`. `merged` and `dropped` are final.
+- **Status:** `proposing`, `proposed`, `building`, `ready`, `failed`, `merged` or `dropped`. `merged` and `dropped` are final.
 - **Holder:** who the change waits on: a bot, the person, or nobody. A `building` change can be waiting on the person at a checkpoint or a question.
 - **Stopped** is not a status. It means the holder is a bot but no process drives the change.
 
@@ -338,7 +338,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 - **Merge:**
   1. Rebase the change onto its base on `origin`.
   2. Run full verification again.
-  3. Push the change's branch to its pull request, which factory opened as a draft when the change was shaped, make sure it is ready for review (it has been since the change reached `Merge?`; a revise there turns it back into a draft), and squash-merge it on GitHub with the scribe's message and factory's trailers.
+  3. Push the change's branch to its pull request, which factory opened as a draft when the change was proposed, make sure it is ready for review (it has been since the change reached `Merge?`; a revise there turns it back into a draft), and squash-merge it on GitHub with the scribe's message and factory's trailers.
 - **Drop:** discard the change, its branch and its worktree.
 
 ## Commands
@@ -362,7 +362,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 
 ```
 $ fx go 12
-  shaping #12 … proposal written · estimate $1.20–$2.10
+  proposing #12 … proposal written · estimate $1.20–$2.10
   Approve? [y]es / [r]evise / [d]rop / [l]ater: y
   building #12 … builder done · checks pass · review: 2 findings
   ? The reviewer flags the retry delay as too short. Recommended: raise it to 5s.
@@ -386,7 +386,7 @@ What stopping leaves behind:
 | Stopped during | What's left | Carrying on |
 | --- | --- | --- |
 | triage | nothing: the verdict and labels are written only when triage finishes | `fx triage 12` triages afresh |
-| shaping | the partial proposal, in the change's worktree | `fx go 12` starts the shaper again, with that proposal in front of it |
+| proposing | the partial proposal, in the change's worktree | `fx go 12` starts the proposer again, with that proposal in front of it |
 | the build, a fix or review | the worktree as the bot left it, with `tasks.md` showing what's done | `fx go 12` reruns the interrupted step in the same worktree |
 | a merge | your branch untouched: a merge stops before the squash | `fx merge 12` starts again from the rebase |
 
@@ -407,14 +407,14 @@ The **specs** say what each capability requires. Each change writes exactly one 
 A footprint is what a change touches:
 - **Requirements**, from its deltas.
 - **Code**, in two forms:
-  - **predicted**, from shaping, from the files the proposal names;
+  - **predicted**, from proposing, from the files the proposal names;
   - **actual**, from building, from the diff against the merge-base, including uncommitted and new files.
 
 Two changes **overlap** when their footprints share a requirement or a file. They **conflict** when their branches would not merge. A predicted overlap shows before approval. A change that edits code its proposal never named **strays**, and the review shows it.
 
 ### Cost
 
-**Cost** is what bots actually spent, recorded for each attempt. The **estimate** is the range worked out at shaping.
+**Cost** is what bots actually spent, recorded for each attempt. The **estimate** is the range worked out at proposing.
 
 Both go in the **cost ledger**, `~/.factory/costs.jsonl`: one file for every project, one JSON object per line.
 
@@ -422,7 +422,7 @@ Both go in the **cost ledger**, `~/.factory/costs.jsonl`: one file for every pro
 {"at":"2026-10-20T14:02:11Z","project":"galpin/mekanoids","issue":12,"change":"c_7f3a","attempt":"a_91","stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","tokens":{"in":182000,"out":9400,"cache_read":640000},"usd":1.84,"secs":312,"outcome":"done"}
 ```
 
-- **A line per attempt,** written when the attempt ends. Shaping adds one more line, with the change's estimate, so the two can be compared.
+- **A line per attempt,** written when the attempt ends. Proposing adds one more line, with the change's estimate, so the two can be compared.
 - **Append only.** Money spent is a fact; a line is never edited or removed.
 - **Costs only.** The event log stays the source of truth. Each line points back to it by change and attempt id, and the ledger can be rebuilt from the log.
 - **One file, across projects,** so it is easy to copy and to analyse with `jq`, DuckDB or a spreadsheet, without factory. It also gives a new project a history to estimate from.
@@ -450,7 +450,7 @@ These are the **bundled** skills. A first pass, to check against each skill befo
 | Role | Its job | Bundled skills |
 | --- | --- | --- |
 | **triager** | judges whether an issue is clear | `triage-issue` (factory's own, see below), `how`, `principle-minimize-reader-load`, `unslop` |
-| **shaper** | writes the proposal and its tasks; reproduces a bug first | `openspec-explore`, `openspec-propose`, `blast-radius`, `sharpen`, `principle-sequence-verifiable-units`, the project's verify skill |
+| **proposer** | writes the proposal and its tasks; reproduces a bug first | `openspec-explore`, `openspec-propose`, `blast-radius`, `sharpen`, `principle-sequence-verifiable-units`, the project's verify skill |
 | **builder** | the build, fix steps, and a merge's conflicts | `openspec-apply-change`, `tdd`, `no-comments`, `principle-fix-root-causes`, `principle-subtract-before-you-add`, `fix-merge-conflicts` |
 | **verifier** | finds the project's checks at `fx init`; drives the real app; writes and maintains the verify skill | the project's verify skill, `control-ui`, `control-cli`, `openspec-verify-change`, `create-verification-skill`, `maintain-verification-skill` |
 | **reviewer** | reviews what it didn't write | `interrogate`, `ponytail-review`, `thermo-nuclear-code-quality-review`, `deslop`, `blast-radius`, `openspec-verify-change` |
@@ -467,14 +467,14 @@ Where the remaining skills go:
 
 ### The triage skill
 
-Triage decides what gets shaped, so it is worth a skill of factory's own: `triage-issue`, inspired by benny's `triage-issue-reports`. It stays cheap: it reads and it may search, but it never runs code or reproduces a bug. Reproducing is the shaper's job.
+Triage decides what gets proposed, so it is worth a skill of factory's own: `triage-issue`, inspired by benny's `triage-issue-reports`. It stays cheap: it reads and it may search, but it never runs code or reproduces a bug. Reproducing is the proposer's job.
 
 What it takes from benny:
 - **It reads the whole report** before deciding: the body, every comment and every attachment. That includes screenshots and logs. If an attachment can't be read, it says so and never guesses what it shows.
 - **It uses the evidence already there** before asking for more.
-- **It traces the cause, within a limit.** With `how`, it follows the path from the reported action to the result. It doesn't need the root cause. It needs enough to tell a bug from intended behaviour, and to tell the shaper where to look. It labels facts and guesses separately.
+- **It traces the cause, within a limit.** With `how`, it follows the path from the reported action to the result. It doesn't need the root cause. It needs enough to tell a bug from intended behaviour, and to tell the proposer where to look. It labels facts and guesses separately.
 - **It classifies:** bug, performance, feature, question or chore. When it can't tell a bug from a feature, it asks one focused question.
-- **It spots several asks in one issue.** It gives the verdict `split` and leaves a message proposing one sub-issue for each ask. It doesn't judge whether one ask is too big; that needs design, so it is left to the shaper, with at most a hint in the notes.
+- **It spots several asks in one issue.** It gives the verdict `split` and leaves a message proposing one sub-issue for each ask. It doesn't judge whether one ask is too big; that needs design, so it is left to the proposer, with at most a hint in the notes.
 - **It checks for duplicates:**
   - open issues that report the same thing;
   - merged commits and open PRs that already fix it;
@@ -487,12 +487,12 @@ What factory adds:
 - **Ready means buildable:** every section of the issue format for its kind is filled.
 - **Questions come with options**, and the one the triager recommends.
 - **Rewriting into the issue format** keeps every fact, including those from comments, and invents none, with the original kept in a collapsed section.
-- **Notes for the shaper:**
+- **Notes for the proposer:**
   - the traced path;
   - related issues and commits;
   - facts and guesses, kept apart.
 
-  These go in the verdict, so shaping starts where triage stopped.
+  These go in the verdict, so proposing starts where triage stopped.
 
 What it leaves out from benny: Slack thread rules, owner routing and pings, the tracker adapter, filing tickets, and the follow-up window.
 
@@ -545,7 +545,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 ## Rules that must hold
 
 1. One issue has at most one live change, and one change has one branch, one worktree and one commit.
-2. factory pushes only a change's own branch, after each step once the change is shaped, and never overwrites the person's edits.
+2. factory pushes only a change's own branch, after each step once the change is proposed, and never overwrites the person's edits.
 3. Only a person queues, approves, answers, goes on past a checkpoint, and merges.
 4. Nothing is built before a person approves a proposal that is not stale, unless the change is yolo.
 5. Bots report through structured results. The lead moves the work on, using only the tools the change's state offers it; other bots never chain themselves.
@@ -602,7 +602,7 @@ These are accidents of building fast, not concepts to carry over. The concepts a
 1. **Who drives a change.** The one `fx` process that holds the change's lock (see Commands), either `fx go` in a terminal or `fx ui`, which drives queued issues up to its `limit` and never prompts. Whether the CLI's commands become requests to the server is still open.
 2. **Log growth.** One file for every project grows without end, and every process folds all of it. When that gets slow: snapshots of the folded state, or one file per year.
 3. **Check freshness.** Fingerprint the worktree, so an unchanged tree doesn't rerun its checks.
-4. **Two machines, one issue.** Labels and the assignee show that someone is driving a change, but they don't lock it. Should factory refuse to shape an issue that is assigned to someone else?
+4. **Two machines, one issue.** Labels and the assignee show that someone is driving a change, but they don't lock it. Should factory refuse to propose an issue that is assigned to someone else?
 5. **The order of the queue.** Labels hold no order. Keep the order in the log, or use a GitHub Project board?
 6. **Estimates before history.** The ledger holds every project's costs, so a new project can borrow them. Still open: how much other projects' history should count, and when to show no estimate at all.
 7. **The product name.** The codename is "factory", with `fx` as its command, because it names the environment rather than a bot. The bots keep their name whatever the product is called. Notes for the search so far:
@@ -615,4 +615,4 @@ These are accidents of building fast, not concepts to carry over. The concepts a
      - Oz and the other Oz names, already used.
      - hq, already used by HyperQueue and others.
      - Any name that borrows a character, such as Marvin the Paranoid Android or Bob the Builder.
-8. **Extras.** Whether the shaper may switch on a few named extras for one change, such as a race between two builders or an extra reviewer skill. Add one only when a real change needed it.
+8. **Extras.** Whether the proposer may switch on a few named extras for one change, such as a race between two builders or an extra reviewer skill. Add one only when a real change needed it.
