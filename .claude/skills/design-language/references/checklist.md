@@ -5,6 +5,7 @@ Go through the items that apply to the change.
 ## Meaning
 - [ ] Primary fill is used only for the main action in its area.
 - [ ] Signal (Peach) appears only for "needs you" (has a question, ready for review), as a dot, ring, border or pulse — never as text.
+- [ ] Working (Teal) appears only on floor swarms and trails of changes an agent is working on.
 - [ ] Selection is shown with a muted fill and an outline, not a solid fill.
 - [ ] Red appears only in diffs and bug labels.
 

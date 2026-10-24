@@ -10,6 +10,7 @@
   --destructive: #d20f39;
   --ring: #7287fd;
   --signal: #fe640b; --signal-soft: rgba(254, 100, 11, .14);
+  --working: var(--cat-teal);
   --floor: #dce0e8; --code: #dce0e8; --code-foreground: #4c4f69;
   --diff-add: rgba(64, 160, 43, .14); --diff-add-foreground: #40a02b;
   --diff-del: rgba(210, 15, 57, .10); --diff-del-foreground: #d20f39;

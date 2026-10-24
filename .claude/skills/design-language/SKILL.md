@@ -30,7 +30,7 @@ Before writing UI code, read the relevant section of `docs/design/`. Use tokens 
 ## Principles to keep in mind
 
 - Calm by default; motion marks events; only "needs you" loops.
-- One meaning per treatment: primary fill = main action, signal = needs you (never text), selection = muted fill plus outline.
+- One meaning per treatment: primary fill = main action, signal = needs you (never text), working (Teal) = an agent is working on it, floor only, selection = muted fill plus outline.
 - Exits mirror entrances; use the 120ms timebase (micro, UI, spatial, scene).
 - Keep it simple: fewer controls, fewer words, fewer states.
 

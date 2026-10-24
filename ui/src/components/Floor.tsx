@@ -36,7 +36,7 @@ type Swarm = {
 }
 type Card = { num: number; title: string }
 type Arrival = { issue: Card; lane: number; needs: boolean; note: string | null; t: number }
-type Colours = CatColours & { ink: Rgb; sig: Rgb; panel: Rgb; bg: Rgb; raised: string }
+type Colours = CatColours & { ink: Rgb; sig: Rgb; work: Rgb; panel: Rgb; bg: Rgb; raised: string }
 type Cam = { tx: number; tz: number; pitch: number; dist: number; ax: number | null; ay: number | null }
 type Geo = { W: number; H: number; F: number; defAx: number; defAy: number; sp: number; cp: number; cy: number; cz: number }
 export type S = {
@@ -74,6 +74,7 @@ function colours(): Colours {
   return {
     ink: get('--foreground'),
     sig: get('--signal'),
+    work: get('--working'),
     panel: get('--card'),
     bg: get('--background'),
     sub: get('--muted-foreground'),
@@ -454,7 +455,7 @@ function drawTrails(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours) 
     const s0 = P(-HALF, w.z)
     const s1 = P(Math.min(w.x, HALF), w.z)
     const grad = ctx.createLinearGradient(s0.x, s0.y, s1.x, s1.y + 0.01)
-    const col = w.needs ? cfg.sig : cfg.ink
+    const col = w.needs ? cfg.sig : w.note === null ? cfg.work : cfg.ink
     grad.addColorStop(0, tint(col, 0))
     grad.addColorStop(1, tint(col, (w.needs ? 0.5 : 0.28) * fade * dim))
     ctx.strokeStyle = grad
@@ -481,14 +482,15 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
   const C = P(w.x, w.z, 0.32)
   const F0 = P(w.x, w.z, 0)
   const sc = C.s
-  const col = w.needs ? cfg.sig : cfg.ink
+  const working = w.note === null
+  const col = w.needs ? cfg.sig : working ? cfg.work : cfg.ink
   const focused = s.selected === w.num
   const dim = s.selected !== null && !focused ? 0.28 : 1
   const idle = w.note !== null && !w.needs
   const depthA = Math.min(1, 0.35 + 0.75 * sc) * dim
   const fade = w.status === 'leaving' ? Math.max(0, 1 - w.leaveT / 1.3) : 1
 
-  ctx.fillStyle = tint(col, 0.07 * depthA * fade)
+  ctx.fillStyle = tint(col, (working ? 0.16 : 0.07) * depthA * fade)
   ctx.beginPath()
   ctx.ellipse(F0.x, F0.y, 44 * sc, 12 * sc, 0, 0, Math.PI * 2)
   ctx.fill()
@@ -533,14 +535,14 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
     ctx.ellipse(F0.x, F0.y, 40 * sc * (1 + ph * 1.4), 11 * sc * (1 + ph * 1.4), 0, 0, Math.PI * 2)
     ctx.stroke()
   }
-  const br = still ? 0 : Math.sin(T * (idle ? 0.35 : 0.7) + w.num) * (idle ? 0.02 : 0.04)
+  const br = still ? 0 : Math.sin(T * (idle ? 0.35 : working ? 1.4 : 0.7) + w.num) * (idle ? 0.02 : working ? 0.08 : 0.04)
   ctx.lineCap = 'round'
   for (let i = 0; i < w.parts.length; i++) {
     const p = w.parts[i]
     let tx: number
     let ty: number
     if (w.status !== 'leaving') {
-      if (!still) p.a += p.sp * dt * ((idle ? 0.02 : 0.05) + bu * 1.6)
+      if (!still) p.a += p.sp * dt * ((idle ? 0.02 : working ? 0.14 : 0.05) + bu * 1.6)
       const R = w.needs ? (4 + p.r * 9) * sc * (1 + pulse * 0.6) : (6 + p.r * 14) * sc
       const scl = 1 + br + bu * 0.9
       tx = C.x + Math.cos(p.a) * R * 1.5 * scl

@@ -30,7 +30,11 @@ The next queued issue SHALL show as a card by the floor's deck. When a queued is
 
 ### Requirement: Accessible and calm
 
-The canvas SHALL be hidden from assistive technology; the Running list SHALL carry the same changes and states. A swarm whose change is stopped or has failed SHALL keep turning, slower and fainter than a driven one. Under reduced motion, swarms SHALL NOT move and state changes SHALL apply at once. Clicking a swarm SHALL select its change; clicking empty floor SHALL clear the selection.
+The canvas SHALL be hidden from assistive technology; the Running list SHALL carry the same changes and states. A swarm whose change an agent is working on SHALL show in the working colour and turn faster than any other swarm. A swarm whose change is stopped or has failed SHALL keep turning, slower and fainter than a driven one. Under reduced motion, swarms SHALL NOT move and state changes SHALL apply at once. Clicking a swarm SHALL select its change; clicking empty floor SHALL clear the selection.
+
+#### Scenario: A change being built
+- **WHEN** an agent is working on a change
+- **THEN** its swarm and trail show in the working colour and turn faster than any other swarm
 
 #### Scenario: A stopped change
 - **WHEN** a change is stopped or has failed
