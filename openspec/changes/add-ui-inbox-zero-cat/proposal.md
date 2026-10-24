@@ -1,6 +1,6 @@
 ## Why
 
-The prototype hides a sleeping cat in the floor's particles. This change ports it, but only on request. The kickoff's feature inventory listed it last and optional.
+The prototype hides a sleeping cat in the floor's particles. This change ports it, but only on request.
 
 ## What Changes
 

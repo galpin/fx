@@ -1,6 +1,6 @@
 # `fx ui`: the changes, in order
 
-The web UI for `fx`, built from the prototype under `docs/design/prototype/` one OpenSpec change at a time. Each change is one proposal with its own tests; order is by dependency.
+The web UI for `fx`, built from the prototype under `docs/design/prototype/` one OpenSpec change at a time. The `Inventory:` IDs in the proposals (A1, W5, …) refer to the kickoff's feature inventory, which is no longer in the tree; it is in git history before commit 34d1e57. Each change is one proposal with its own tests; order is by dependency.
 
 Every proposal carries, besides Why, What Changes and Impact: **Design references** (the `docs/design/README.md` sections and inventory IDs it covers), **Fidelity** (what matches the prototype exactly, what is adapted and why, and which prototype states to compare against) and **Simplicity** (what was left out). Every `tasks.md` ends with the design-language check, the Latte/Mocha comparison, and the reduced-motion and keyboard check.
 

@@ -1,8 +1,8 @@
 # Reading the prototype
 
-`floor.prototype.html` is the full prototype: markup at the top, then one script containing data, helpers and a `Component` class. It was built in a design tool's runtime (`support.js`, `{{…}}` bindings, `sc-if`/`sc-for`), so it won't run on its own; read it as reference code. `handoff.board.html` is the design-language board from the same canvas; `../handoff.md` is its Markdown version and the one to follow (installed as `docs/design/`).
+`floor.prototype.html` is the full prototype: markup at the top, then one script containing data, helpers and a `Component` class. It was built in a design tool's runtime (`support.js`, `{{…}}` bindings, `sc-if`/`sc-for`), so it won't run on its own; read it as reference code. `handoff.board.html` is the design-language board from the same canvas; its Markdown version is `docs/design/README.md`, and that is the one to follow.
 
-Treat all data in it as simulated (see `../feature-inventory.md`).
+Treat all data in it as simulated.
 
 ## Where to look
 
