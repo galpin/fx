@@ -1078,6 +1078,7 @@ mod tests {
             usd,
             secs: 1,
             outcome: Outcome::Done,
+            fx: String::new(),
         };
         log.end_attempt(
             Event::Checked {
