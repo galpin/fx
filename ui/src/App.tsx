@@ -6,6 +6,7 @@ import { Workspace } from '@/components/Workspace'
 import { Header } from '@/components/Header'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
+import { Terminal } from '@/components/Terminal'
 import { useEvents } from '@/lib/events'
 import { inBacklog, inQueue, useIssues } from '@/lib/issues'
 import { useKeys } from '@/lib/keys'
@@ -60,6 +61,16 @@ export function App() {
     if (!focused) setExpanded(false)
   }, [focused])
   const toggleWorkspace = () => setExpanded(!expanded)
+  const [shellOpen, setShellOpen] = useState(false)
+  const [shellStarted, setShellStarted] = useState(false)
+  const [shellUnseen, setShellUnseen] = useState(false)
+  const shellOpenNow = useRef(false)
+  shellOpenNow.current = shellOpen
+  const toggleShell = () => {
+    setShellOpen(!shellOpen)
+    setShellStarted(true)
+    setShellUnseen(false)
+  }
   const [cat, setCat] = useState(false)
   const zs = useRef<number[]>([])
   const closeFocus = () => {
@@ -76,6 +87,7 @@ export function App() {
     '1': () => setView('issues'),
     '2': () => setView('agents'),
     a: activity.toggle,
+    'Ctrl+`': toggleShell,
     j: () => view === 'issues' && move(1),
     k: () => view === 'issues' && move(-1),
     q: () => view === 'issues' && at >= 0 && selected !== null && queue(selected),
@@ -119,6 +131,9 @@ export function App() {
         activityOpen={activity.open}
         unseen={activity.unseen}
         onActivity={activity.toggle}
+        shellOpen={shellOpen}
+        shellUnseen={shellUnseen}
+        onShell={toggleShell}
       />
       {error && (
         <p role="alert" className="m-0 border-b border-input bg-muted px-5 py-2 text-[13px]">
@@ -192,6 +207,15 @@ export function App() {
               </aside>
             </div>
           </section>
+          {shellStarted && (
+            <section
+              aria-label="Terminal"
+              hidden={!shellOpen}
+              className="absolute inset-x-0 bottom-0 z-20 flex h-[40%] min-h-48 flex-col border-t border-input"
+            >
+              <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
+            </section>
+          )}
         </div>
         <Activity events={activity.events} titles={titles} open={activity.open} onClose={activity.toggle} />
       </div>

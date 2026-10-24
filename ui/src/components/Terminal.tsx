@@ -21,7 +21,7 @@ function theme(): ITheme {
 }
 
 // One write at a time, or parallel requests arrive out of order.
-function sender(number: number) {
+function sender(route: string) {
   let typed = ''
   let sending = false
   const flush = () => {
@@ -29,7 +29,7 @@ function sender(number: number) {
     const data = typed
     typed = ''
     sending = true
-    api(`runs/${number}/shell/input`, 'POST', { data })
+    api(`${route}/input`, 'POST', { data })
       .catch(() => {})
       .finally(() => {
         sending = false
@@ -42,15 +42,18 @@ function sender(number: number) {
   }
 }
 
-function connect(number: number, term: Xterm, onPath: (path: string) => void, onExit: (code: number) => void, onFail: (why: string) => void) {
+function connect(route: string, term: Xterm, onOutput: () => void, onPath: (path: string) => void, onExit: (code: number) => void, onFail: (why: string) => void) {
   let source: EventSource | undefined
   let closed = false
-  api<{ path: string }>(`runs/${number}/shell`, 'POST')
+  api<{ path: string }>(route, 'POST')
     .then((r) => {
       if (closed) return
       onPath(r.path)
-      source = new EventSource(`/api/runs/${number}/shell?t=${token()}`)
-      source.addEventListener('data', (e) => term.write(JSON.parse(e.data) as string))
+      source = new EventSource(`/api/${route}?t=${token()}`)
+      source.addEventListener('data', (e) => {
+        term.write(JSON.parse(e.data) as string)
+        onOutput()
+      })
       source.addEventListener('exited', (e) => {
         onExit((JSON.parse(e.data) as { code: number }).code)
         source?.close()
@@ -66,7 +69,12 @@ function connect(number: number, term: Xterm, onPath: (path: string) => void, on
   }
 }
 
-export function Terminal({ number }: { number: number }) {
+type Props = { route: string; onOutput?: () => void; active?: boolean }
+
+export function Terminal({ route, onOutput, active = true }: Props) {
+  const output = useRef(onOutput)
+  output.current = onOutput
+  const current = useRef<Xterm>(null)
   const host = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState('')
   const [exit, setExit] = useState<number | null>(null)
@@ -80,17 +88,20 @@ export function Terminal({ number }: { number: number }) {
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(element)
+    term.attachCustomKeyEventHandler((e) => !(e.ctrlKey && e.key === '`'))
+    current.current = term
     const sizes = new ResizeObserver(() => {
       if (element.clientWidth === 0) return
       fit.fit()
-      api(`runs/${number}/shell/resize`, 'POST', { cols: term.cols, rows: term.rows }).catch(() => {})
+      api(`${route}/resize`, 'POST', { cols: term.cols, rows: term.rows }).catch(() => {})
     })
     const themes = new MutationObserver(() => (term.options.theme = theme()))
     themes.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-    const input = term.onData(sender(number))
+    const input = term.onData(sender(route))
     const close = connect(
-      number,
+      route,
       term,
+      () => output.current?.(),
       (p) => {
         setPath(p)
         sizes.observe(element)
@@ -103,9 +114,14 @@ export function Terminal({ number }: { number: number }) {
       sizes.disconnect()
       themes.disconnect()
       input.dispose()
+      current.current = null
       term.dispose()
     }
-  }, [number, shell])
+  }, [route, shell])
+
+  useEffect(() => {
+    if (active) current.current?.focus()
+  }, [active])
 
   const again = () => {
     setExit(null)

@@ -19,9 +19,15 @@ const panel = (queueOpen: boolean, live = runs, queued = queue) => (
   <Running runs={live} queue={queued} titles={titles} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
 )
 
-export const HeaderBar = () => (
-  <Header repo="galpin/factory" view="issues" onView={nothing} needsYou={2} dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} />
+const header = (shellUnseen: boolean, shellOpen = false) => (
+  <Header repo="galpin/factory" view="issues" onView={nothing} needsYou={2} dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} shellOpen={shellOpen} shellUnseen={shellUnseen} onShell={nothing} />
 )
+
+export const HeaderBar = () => header(false)
+
+export const HeaderTerminalOutput = () => header(true)
+
+export const HeaderTerminalOpen = () => header(false, true)
 
 const diff = `diff --git a/src/cost.rs b/src/cost.rs
 index 1111111..2222222 100644
