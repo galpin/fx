@@ -70,7 +70,7 @@ export function AgentPanel({ run, issue, onExpand, onClose, onDecide, onResume }
   const lane = run.lane ? LANES.indexOf(run.lane) : -1
   const message = latestMessage(run)
   return (
-    <aside aria-label="Agent detail" className="flex h-full w-[360px] max-w-full flex-col overflow-y-auto overflow-x-hidden">
+    <aside aria-label="Agent detail" className="flex min-h-0 w-[360px] max-w-full flex-col overflow-y-auto overflow-x-hidden">
       <PanelHeader run={run} issue={issue} expanded={false} onExpand={onExpand} onClose={onClose} />
       <div className="flex flex-col gap-4 px-4 pb-5 pt-4">
         <div className="flex flex-col gap-2">
@@ -229,13 +229,13 @@ function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
       )}
       {mode === 'merge' && (
         <div className="flex flex-col gap-2 text-[13px]">
-          <pre className="m-0 whitespace-pre-wrap rounded-sm bg-code px-2.5 py-2 font-mono text-xs leading-[1.6] text-code-foreground">{String(run.detail ?? '')}</pre>
           <div className="flex items-center justify-between gap-2">
             <span>Merge as one commit?</span>
             <Button onClick={() => onDecide('merge')} className="text-[13px]">
               Merge
             </Button>
           </div>
+          <pre className="m-0 whitespace-pre-wrap rounded-sm bg-code px-2.5 py-2 font-mono text-xs leading-[1.6] text-code-foreground">{String(run.detail ?? '')}</pre>
         </div>
       )}
     </div>
