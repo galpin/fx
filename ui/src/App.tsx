@@ -125,7 +125,7 @@ export function App() {
         </p>
       )}
       <div className="relative flex min-h-0 flex-1">
-        <div className="stage relative flex min-w-0 flex-1 overflow-hidden">
+        <div className="stage relative flex min-w-0 flex-1 overflow-clip">
           <section aria-label="Agents" className={`layer layer-agents bg-floor ${view === 'agents' ? '' : 'is-away'}`}>
             <Agents
               runs={runs}

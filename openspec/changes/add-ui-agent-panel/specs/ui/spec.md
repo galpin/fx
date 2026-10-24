@@ -27,3 +27,7 @@ Selecting a change on the Agents view SHALL open a panel with the issue link, th
 #### Scenario: Open and close
 - **WHEN** the panel is open and the person presses `E`, then `Esc`
 - **THEN** the workspace opens, then closes back to the panel
+
+#### Scenario: Close from the workspace
+- **WHEN** the person closes the workspace with its close button
+- **THEN** the Agents view shows the floor again, in view and with nothing selected
