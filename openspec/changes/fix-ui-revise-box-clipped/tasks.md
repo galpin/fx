@@ -1,7 +1,7 @@
 ## 1. Fix the clip
 
-- [ ] 1.1 In `ui/src/App.tsx`, replace the layout effect that sets the clip rectangle with a `ResizeObserver` on the panel element. It sets the same `inset(...)` value from the panel's offset size, does nothing while expanded, and disconnects on cleanup.
-- [ ] 1.2 Update the comment above it to say why the rectangle is observed: the panel grows from state inside it, which does not render `App`.
+- [x] 1.1 In `ui/src/App.tsx`, replace the layout effect that sets the clip rectangle with a `ResizeObserver` on the panel element. It sets the same `inset(...)` value from the panel's offset size, does nothing while expanded, and disconnects on cleanup.
+- [x] 1.2 Update the comment above it to say why the rectangle is observed: the panel grows from state inside it, which does not render `App`.
 
 ## 2. Check
 
