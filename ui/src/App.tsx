@@ -1,11 +1,14 @@
+import { X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity } from '@/components/Activity'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Workspace } from '@/components/Workspace'
+import { Button } from '@/components/ui/button'
 import { Header } from '@/components/Header'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
+import { Terminal } from '@/components/Terminal'
 import { useEvents } from '@/lib/events'
 import { inBacklog, inQueue, useIssues } from '@/lib/issues'
 import { useKeys } from '@/lib/keys'
@@ -60,6 +63,16 @@ export function App() {
     if (!focused) setExpanded(false)
   }, [focused])
   const toggleWorkspace = () => setExpanded(!expanded)
+  const [shellOpen, setShellOpen] = useState(false)
+  const [shellStarted, setShellStarted] = useState(false)
+  const [shellUnseen, setShellUnseen] = useState(false)
+  const shellOpenNow = useRef(false)
+  shellOpenNow.current = shellOpen
+  const toggleShell = () => {
+    setShellOpen(!shellOpen)
+    setShellStarted(true)
+    setShellUnseen(false)
+  }
   const [cat, setCat] = useState(false)
   const zs = useRef<number[]>([])
   const closeFocus = () => {
@@ -76,6 +89,7 @@ export function App() {
     '1': () => setView('issues'),
     '2': () => setView('agents'),
     a: activity.toggle,
+    'Ctrl+`': toggleShell,
     j: () => view === 'issues' && move(1),
     k: () => view === 'issues' && move(-1),
     q: () => view === 'issues' && at >= 0 && selected !== null && queue(selected),
@@ -89,7 +103,7 @@ export function App() {
         setCat((c) => !c)
       }
     },
-    Escape: () => (expanded ? toggleWorkspace() : focused && closeFocus()),
+    Escape: () => (shellOpen ? toggleShell() : expanded ? toggleWorkspace() : focused && closeFocus()),
   })
 
   const panel = (queueOpen: boolean) => (
@@ -119,6 +133,9 @@ export function App() {
         activityOpen={activity.open}
         unseen={activity.unseen}
         onActivity={activity.toggle}
+        shellOpen={shellOpen}
+        shellUnseen={shellUnseen}
+        onShell={toggleShell}
       />
       {error && (
         <p role="alert" className="m-0 border-b border-input bg-muted px-5 py-2 text-[13px]">
@@ -192,6 +209,29 @@ export function App() {
               </aside>
             </div>
           </section>
+          {shellStarted && (
+            <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20">
+              <section
+                role="dialog"
+                aria-label="Terminal"
+                onKeyDownCapture={(e) => {
+                  if (e.key !== 'Escape') return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  toggleShell()
+                }}
+                className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
+              >
+                <div className="flex min-h-14 items-center justify-between border-b border-border py-2 pl-4 pr-3">
+                  <h2 className="m-0 text-base font-semibold">Terminal</h2>
+                  <Button variant="outline" size="icon" onClick={toggleShell} aria-label="Close" title="Close (Ctrl+`)" className="border-input bg-transparent">
+                    <X strokeWidth={2} />
+                  </Button>
+                </div>
+                <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
+              </section>
+            </div>
+          )}
         </div>
         <Activity events={activity.events} titles={titles} open={activity.open} onClose={activity.toggle} />
       </div>

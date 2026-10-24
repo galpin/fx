@@ -1,4 +1,4 @@
-import { Activity as ActivityIcon, Moon, Sun } from 'lucide-react'
+import { Activity as ActivityIcon, Moon, SquareTerminal, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { View } from '@/App'
@@ -13,9 +13,12 @@ type Props = {
   activityOpen: boolean
   unseen: number
   onActivity: () => void
+  shellOpen: boolean
+  shellUnseen: boolean
+  onShell: () => void
 }
 
-export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity }: Props) {
+export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity, shellOpen, shellUnseen, onShell }: Props) {
   const [replay, setReplay] = useState(0)
   const mark = useRef<SVGSVGElement>(null)
   const play = () => {
@@ -61,6 +64,23 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
       </div>
       <div className="flex-1" />
       <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon-lg"
+          onClick={onShell}
+          aria-pressed={shellOpen}
+          aria-label={shellUnseen ? 'Terminal, new output' : 'Terminal'}
+          title="Terminal (Ctrl+`)"
+          className={`relative ${shellOpen ? 'border-foreground bg-muted' : 'border-input bg-transparent'}`}
+        >
+          <SquareTerminal strokeWidth={2} />
+          {shellUnseen && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -top-1 box-border size-3 rounded-full bg-foreground shadow-[0_0_0_2px_var(--background)]"
+            />
+          )}
+        </Button>
         <Button
           variant="outline"
           size="icon-lg"

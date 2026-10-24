@@ -77,7 +77,7 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide }
         {tab === 'Changes' && <Changes files={diff.files} recent={diff.recent} />}
         {shellSeen && (
           <div className={tab === 'Terminal' ? 'contents' : 'hidden'}>
-            <Terminal number={run.number} />
+            <Terminal route={`runs/${run.number}/shell`} />
           </div>
         )}
       </div>

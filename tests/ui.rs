@@ -518,6 +518,112 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
 }
 
 #[test]
+fn serves_one_project_shell_that_outlives_its_stream() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([]));
+    let (mut fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let input = |data: &str| {
+        send(
+            &http,
+            &base,
+            &token,
+            "POST",
+            "/api/shell/input",
+            &json!({ "data": data }).to_string(),
+        )
+    };
+    let read_until = |next: &mut dyn FnMut() -> (String, String, String), want: &str| {
+        let mut seen = String::new();
+        while !seen.contains(want) {
+            let (event, data, _) = next();
+            assert_eq!(event, "data", "{data}");
+            seen.push_str(&serde_json::from_str::<String>(&data).unwrap());
+        }
+        seen
+    };
+    assert_eq!(input("ls\r").0, 500);
+    let (status, opened) = send(&http, &base, &token, "POST", "/api/shell", "{}");
+    assert_eq!(status, 200);
+    assert!(
+        opened["path"].as_str().unwrap().ends_with("/repo"),
+        "{opened}"
+    );
+    let mut first = sse(&base, &token, "/api/shell", None);
+    assert_eq!(
+        send(
+            &http,
+            &base,
+            &token,
+            "POST",
+            "/api/shell/resize",
+            r#"{"cols":120,"rows":40}"#
+        )
+        .0,
+        200
+    );
+    assert_eq!(input("pwd; echo fx-$((40+2))\r").0, 200);
+    let seen = read_until(&mut first, "fx-42\r\n");
+    assert!(seen.contains("/repo\r\n"), "{seen}");
+
+    assert_eq!(
+        send(&http, &base, &token, "POST", "/api/shell", "{}").0,
+        200
+    );
+    let mut second = sse(&base, &token, "/api/shell", None);
+    read_until(&mut second, "fx-42\r\n");
+
+    input("sleep 308 & echo started\r");
+    read_until(&mut second, "started\r\n");
+    drop(first);
+    drop(second);
+    let running = |name: &str| {
+        std::process::Command::new("pgrep")
+            .args(["-f", name])
+            .status()
+            .unwrap()
+            .success()
+    };
+    let mut reopened = sse(&base, &token, "/api/shell", None);
+    let seen = read_until(&mut reopened, "started\r\n");
+    assert!(seen.contains("sleep 308"), "{seen}");
+    assert!(running("sleep 308"));
+
+    input("sleep 309 & echo again\r");
+    read_until(&mut reopened, "again\r\n");
+    input("exit 7\r");
+    loop {
+        let (event, data, _) = reopened();
+        if event == "exited" {
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(&data).unwrap()["code"],
+                7
+            );
+            break;
+        }
+    }
+    assert_eq!(input("ls\r").0, 500);
+
+    send(&http, &base, &token, "POST", "/api/shell", "{}");
+    let mut fresh = sse(&base, &token, "/api/shell", None);
+    input("sleep 310 & echo started\r");
+    read_until(&mut fresh, "started\r\n");
+    unsafe { libc::kill(fx.0.id() as i32, libc::SIGINT) };
+    fx.0.wait().unwrap();
+    let hung_up = std::time::Instant::now();
+    while running("sleep 310") {
+        assert!(
+            hung_up.elapsed() < std::time::Duration::from_secs(3),
+            "a background job outlived fx"
+        );
+    }
+    std::process::Command::new("pkill")
+        .args(["-f", "sleep 30[89]"])
+        .status()
+        .ok();
+}
+
+#[test]
 fn edits_an_issue_and_comments_on_it() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "body": "old" }]));
     sandbox.script(json!([]));

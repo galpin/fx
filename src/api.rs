@@ -4,7 +4,7 @@ use crate::gh::Phase;
 use crate::git::git;
 use crate::log::{Event, Record};
 use crate::ui::Driver;
-use crate::{Ctx, drive, issues, log};
+use crate::{Ctx, drive, issues, log, shell};
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -72,6 +72,25 @@ pub fn handle(
         (Method::Get, ["runs"]) => runs(driver)?,
         (Method::Get, ["runs", n, "spec"]) => spec(ctx, number(n)?)?,
         (Method::Get, ["runs", n, "diff"]) => diff(ctx, number(n)?)?,
+        (Method::Post, ["shell"]) => {
+            driver.shells.open(shell::PROJECT, &ctx.project.root)?;
+            json!({ "path": shown(&ctx.project.root) })
+        }
+        (Method::Post, ["shell", "input"]) => {
+            let body = parse(body);
+            let Some(data) = body["data"].as_str() else {
+                bail!("`data` is needed");
+            };
+            driver.shells.write(shell::PROJECT, data)?;
+            json!({})
+        }
+        (Method::Post, ["shell", "resize"]) => {
+            let body = parse(body);
+            driver
+                .shells
+                .resize(shell::PROJECT, size(&body, "cols")?, size(&body, "rows")?)?;
+            json!({})
+        }
         (Method::Post, ["runs", n, "shell"]) => {
             let n = number(n)?;
             let (_, worktree) = drive::live_worktree(ctx, n, " to open a shell in")?;
