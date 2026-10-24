@@ -42,7 +42,7 @@ Every change goes through the same stages in the same order. No bot can skip a s
 
 It also makes cost trackable. factory records what each stage of each change spends, and because every change has the same stages, those costs compare across changes. That's where the estimate you approve against comes from, and it shows where your money goes: proposing, building, fixing or review.
 
-Every cost lands in one ledger, `~/.factory/costs.jsonl`, a line per attempt across all your projects, ready for `jq` or a spreadsheet.
+Every cost lands in one ledger, `~/.factory/costs.jsonl`, a line per attempt across all your projects, ready for `jq` or a spreadsheet. Each line carries the commit `fx` was built from, so a change in fx shows apart from a harder issue, and each change's start records the commit its worktree was made from.
 
 **Yolo** is the one exception, and only you can set it. It skips triage, the design and your approval, for a change too small to need them. Verification, review and your merge still apply.
 

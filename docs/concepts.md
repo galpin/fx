@@ -419,10 +419,11 @@ Two changes **overlap** when their footprints share a requirement or a file. The
 The **estimate** is the range worked out at proposing. It goes on the `proposed` event, not in the ledger: `low`, `high` and the method that made it, or an explicit record that there was no estimate yet. An older `proposed` event that predates this record has no estimate field, which is different from no estimate yet.
 
 ```json
-{"at":"2026-10-20T14:02:11Z","project":"galpin/mekanoids","issue":12,"change":"c_7f3a","attempt":"a_91","stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","tokens":{"in":182000,"out":9400,"cache_read":640000},"usd":1.84,"secs":312,"outcome":"done"}
+{"at":"2026-10-20T14:02:11Z","project":"galpin/mekanoids","issue":12,"change":"c_7f3a","attempt":"a_91","stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","tokens":{"in":182000,"out":9400,"cache_read":640000},"usd":1.84,"secs":312,"outcome":"done","fx":"3f9c1ab"}
 ```
 
 - **A line per attempt,** written when the attempt ends.
+- **The fx build is on every line.** `fx` is the commit the binary was built from, as a short SHA with `-dirty` appended when the tree had uncommitted changes, or the package version when built without git. Prompts and bundled skills ship inside the binary, so this tells a change in fx from a harder issue. It matches the commit `evals/results.tsv` records. The dirty marker is as of the last build, not of the tree now. An empty `fx` means the line was written before it was recorded.
 - **Append only.** Money spent is a fact; a line is never edited or removed.
 - **Costs only.** The event log stays the source of truth. Each line points back to it by change and attempt id, and the ledger can be rebuilt from the log.
 - **One file, across projects,** so it is easy to copy and to analyse with `jq`, DuckDB or a spreadsheet, without factory. It also gives a new project a history to estimate from.
@@ -435,7 +436,8 @@ Everything that happens is an **event**, appended to one log: `~/.factory/events
 - **Append only.** Events are never edited; a correction is a new event.
 - **Ids, not names.** Every event names its project and issue, and every change, attempt, step, call, question and finding has an id. Events refer to each other by these ids, never by name or position.
 - **Labels are written from it.** Labels show a person's decisions on GitHub. When factory reads a label a person changed, it records that as an event, so the log stays complete.
-- **The cost ledger is a view of it.** Every cost is an event too. The ledger repeats them in a flat shape that suits analysis, and can be rebuilt from the log.
+- **The cost ledger is a view of it.** Every cost is an event too. The ledger repeats them in a flat shape that suits analysis, and can be rebuilt from the log. The `attempt_ended` event carries the same `fx` build as its ledger line.
+- **A change records where it started.** The `started` event holds the base branch name and `base_sha`, the full commit the worktree was made from. The branch moves and the SHA does not. It is recorded once per change, not on cost lines, so the ledger joins back to the log for it. A change started before this was recorded has an empty `base_sha`.
 - **The pull request is in it.** The address of a change's draft pull request is an event, so any `fx` process can show it.
 - **Safe to share.** Several `fx` processes append to it at once, so each event is written as one line, under a file lock.
 
