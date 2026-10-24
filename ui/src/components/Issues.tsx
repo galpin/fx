@@ -84,7 +84,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
             onOpenAgents={onOpenAgents}
           />
         ) : (
-          <div className="px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
+          <div className="mx-auto max-w-[760px] px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
     </div>
@@ -135,7 +135,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
-    <div className="flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-7">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-7">
       <div className="flex flex-col gap-2 border-b border-input pb-6">
         <span className="text-[13px] text-muted-foreground">
           <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
