@@ -142,7 +142,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx path 12`](#fx-path) | print the path of #12's change worktree |
-| [`fx costs`](#fx-costs) | what bots spent on each attempt in this project, with each issue's total and the project total |
+| [`fx costs`](#fx-costs) | what bots spent on each attempt in this project, with each issue's total under its attempts and the project total |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
@@ -293,7 +293,7 @@ Prints the path of #12's change worktree, alone on one line, so you can `cd` or 
 fx costs
 ```
 
-Prints what bots spent on each attempt in this project, read from `~/.factory/costs.jsonl`: one line per attempt, newest last, then a total in US dollars for each issue, then the project total in US dollars. Each line shows the issue, attempt, stage, role, model, tier, cost, seconds and outcome. Estimates from proposing are not spending, so they are left out of the lines and the total. It writes nothing. With nothing recorded it says so and exits `0`.
+Prints what bots spent on each attempt in this project, read from `~/.factory/costs.jsonl`, grouped by issue: each issue's attempts, newest last, then that issue's total in US dollars in bold. The project total in US dollars comes last, also in bold. Each line shows the issue, attempt, stage, role, model, tier, cost, seconds and outcome. Estimates from proposing are not spending, so they are left out of the lines and the total. It writes nothing. With nothing recorded it says so and exits `0`.
 
 ### fx merge
 

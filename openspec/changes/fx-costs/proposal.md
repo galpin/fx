@@ -4,7 +4,7 @@ The cost ledger at `~/.factory/costs.jsonl` is the only record of what bots spen
 
 ## What Changes
 
-- New command `fx costs` prints one line per attempt recorded for the current project, newest last, then one line with each issue's total in US dollars, then a last line with the project total in US dollars.
+- New command `fx costs` prints the current project's attempts grouped by issue, newest last within each issue, with a bold total in US dollars under each issue's attempts, then a last line with the project total in US dollars.
 - Each line shows the issue, attempt, stage, role, model, tier, cost, seconds and outcome.
 - Estimate lines in the ledger are not spending and appear neither as lines nor in the total.
 - With nothing recorded, it prints that there are no costs and exits `0`.
