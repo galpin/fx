@@ -571,7 +571,7 @@ impl Steps<'_> {
             out::waiting(&format!("#{other} is also changing {}", files.join(", ")));
         }
         self.label(Phase::Proposed, true)?;
-        match out::choose("Approve?", &["yes", "revise", "drop", "later"]) {
+        match self.confirm("Approve?", &["yes", "revise", "drop", "later"]) {
             Some('y') => {
                 self.ctx
                     .log
@@ -717,7 +717,7 @@ impl Steps<'_> {
         out::heading(&format!("#{} is built and its checks pass", self.number));
         out::detail(&format!("look at it in {}", self.worktree().display()));
         self.show_pull();
-        match out::choose("Go on?", &["yes", "revise", "later"]) {
+        match self.confirm("Go on?", &["yes", "revise", "later"]) {
             Some('y') => {
                 let notes =
                     out::ask("Notes for the steps to come (enter for none):").unwrap_or_default();

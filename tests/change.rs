@@ -750,6 +750,73 @@ fn a_draft_that_cannot_be_opened_does_not_stop_the_change_and_the_merge_opens_th
 }
 
 #[test]
+fn choosing_open_at_merge_opens_the_pull_request_and_asks_again_without_a_state_change() {
+    let sandbox = proposed_change();
+    let before = types(&sandbox);
+    let out = sandbox.fx_typing(&["merge", "12"], "o\nl\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(text(&out).matches("Merge?").count(), 2, "{}", text(&out));
+    assert_eq!(
+        calls(
+            &sandbox,
+            "pr view https://github.com/test/app/pull/1 --repo test/app --web"
+        ),
+        1
+    );
+    assert_eq!(types(&sandbox), before);
+}
+
+#[test]
+fn a_pull_request_that_cannot_be_opened_is_reported_and_the_question_is_asked_again() {
+    let sandbox = proposed_change();
+    let out = sandbox.fx_typing_with(&["merge", "12"], "o\nl\n", &[("FAKE_GH_PR_FAILS", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("could not open the pull request"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(text(&out).matches("Merge?").count(), 2, "{}", text(&out));
+}
+
+#[test]
+fn approve_lists_open_second_when_the_change_has_a_pull_request() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    let out = sandbox.fx_typing(&["go", "12"], "l\n");
+    assert!(
+        text(&out).contains("Approve? [y]es / [o]pen / [r]evise / [d]rop / [l]ater"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn go_on_lists_open_second_when_the_change_has_a_pull_request() {
+    let sandbox = sandbox(json!([ready_bug(), proposer(), builder()]));
+    sandbox.settings(json!({
+        "checkpoints": "after build",
+        "checks": { "test": "test -f src/send.js" }
+    }));
+    let out = sandbox.fx_typing(&["go", "12", "--skip-approval"], "l\n");
+    assert!(
+        text(&out).contains("Go on? [y]es / [o]pen / [r]evise / [l]ater"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn a_confirmation_without_a_pull_request_does_not_offer_open() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    let out = sandbox.fx_typing_with(&["go", "12"], "l\n", &[("FAKE_GH_PR_FAILS", "1")]);
+    assert!(
+        text(&out).contains("Approve? [y]es / [r]evise / [d]rop / [l]ater"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
 fn diff_shows_the_commits_and_edits_of_a_change_piped_plain() {
     let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["go", "12"]);
