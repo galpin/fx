@@ -1,6 +1,9 @@
 use crate::Ctx;
 use crate::change::Next;
-use crate::drive::{Steps, commit, conventional, current, remove_worktree, shell, spent, tail};
+use crate::drive::{
+    CHECK_OUTPUT, Steps, append_transcript, commit, conventional, current, remove_worktree, shell,
+    spent, tail,
+};
 use crate::gh::Phase;
 use crate::git::git;
 use crate::log::Event;
@@ -88,8 +91,13 @@ impl Steps<'_> {
             out::waiting(&format!(
                 "the change conflicts with {base}; a builder resolves it"
             ));
+            let proposal = self
+                .change
+                .proposal
+                .as_deref()
+                .expect("a change ready to merge has its proposal");
             let goal = format!(
-                "Rebasing this branch onto `{base}` stopped on conflicts. Resolve each conflict keeping both sides' intent, `git add` the files, and run `git rebase --continue` until the rebase is done."
+                "Rebasing this branch onto `{base}` stopped on conflicts. Resolve each conflict keeping both sides' intent, `git add` the files, and run `git rebase --continue` until the rebase is done. If `{base}` changed a spec under `openspec/specs` that this change also modifies, refresh the delta under `openspec/changes/{proposal}/specs` so it carries the base's text and scenarios."
             );
             self.build(Some(&goal), self.change.tier)?;
             if rebase_in_progress(&worktree) {
@@ -115,9 +123,10 @@ impl Steps<'_> {
         if let Some(proposal) = &self.change.proposal
             && worktree.join("openspec/changes").join(proposal).is_dir()
         {
-            let (ok, output) = shell(&worktree, &format!("openspec archive '{proposal}' -y"))?;
-            if !ok {
-                bail!("archiving the proposal failed:\n{}", tail(&output, 2000));
+            let transcript = self.ctx.project.transcript(n, "checks")?;
+            if let Some(failed) = archive(&worktree, &transcript, proposal)? {
+                self.ctx.log.append(n, failed)?;
+                return Ok(true);
             }
             commit(&worktree, &format!("chore(openspec): archive {proposal}"))?;
         }
@@ -295,6 +304,17 @@ impl Steps<'_> {
     }
 }
 
+// A refused archive is a failed check, so a builder fixes the delta from openspec's output.
+fn archive(worktree: &Path, transcript: &Path, proposal: &str) -> Result<Option<Event>> {
+    let command = format!("openspec archive '{proposal}' -y");
+    let (ok, output) = shell(worktree, &command)?;
+    append_transcript(transcript, &command, &output)?;
+    Ok((!ok).then(|| Event::Checked {
+        failed: Some("archive".into()),
+        output: tail(&output, CHECK_OUTPUT),
+    }))
+}
+
 // Not REBASE_HEAD: git can leave that behind once a rebase has finished.
 fn rebase_in_progress(worktree: &Path) -> bool {
     ["rebase-merge", "rebase-apply"].iter().any(|name| {
@@ -335,4 +355,27 @@ fn edit(number: u64, message: &str) -> Result<Option<String>> {
     let edited = fs::read_to_string(&path)?;
     let _ = fs::remove_file(&path);
     Ok(status.success().then(|| edited.trim().to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_archive_is_a_failed_archive_check() {
+        let dir = std::env::temp_dir().join(format!("fx-merge-archive-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let transcript = dir.join("checks.log");
+        let event = archive(&dir, &transcript, "fix-x").unwrap();
+        assert!(
+            fs::read_to_string(&transcript)
+                .unwrap()
+                .starts_with("$ openspec archive")
+        );
+        assert!(matches!(
+            &event,
+            Some(Event::Checked { failed: Some(name), output })
+                if name.as_str() == "archive" && !output.is_empty()
+        ));
+    }
 }
