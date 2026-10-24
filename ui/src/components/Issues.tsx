@@ -28,11 +28,12 @@ const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
-  const issue = issues.find((i) => i.number === selected) ?? null
+  const current = composing ? null : selected
+  const issue = issues.find((i) => i.number === current) ?? null
   const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [selected])
+  }, [current])
   return (
     <div className="flex min-w-0 flex-[999_1_740px] flex-wrap items-stretch">
       {/* 740px is the backlog's 300px basis plus the issue's 440px. Change all three together. */}
@@ -54,9 +55,9 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
                   onCompose(false)
                   onSelect(i.number)
                 }}
-                aria-current={i.number === selected}
+                aria-current={i.number === current}
                 className={`t-micro grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 border-l-[3px] py-4 pl-[17px] pr-5 text-left transition-[background] hover:bg-muted ${
-                  i.number === selected ? 'border-foreground bg-popover' : 'border-transparent'
+                  i.number === current ? 'border-foreground bg-popover' : 'border-transparent'
                 }`}
               >
                 <span className="pt-[3px] font-mono text-xs text-muted-foreground">#{i.number}</span>
