@@ -10,8 +10,8 @@
 
 ## 3. Write it
 
-- [ ] 3.1 In src/bot.rs pass tokens and model id from the reply to `AttemptEnded` and `Cost`, and nothing when the agent failed before replying.
-- [ ] 3.2 In tests/triage.rs (or a sibling) cover: usage in one turn, usage summed over two turns, usage absent with no `tokens` field and no zeros in the line or the event, and the exact model next to the alias.
+- [x] 3.1 In src/bot.rs pass tokens and model id from the reply to `AttemptEnded` and `Cost`, and nothing when the agent failed before replying.
+- [x] 3.2 In tests/triage.rs (or a sibling) cover: usage in one turn, usage summed over two turns, usage absent with no `tokens` field and no zeros in the line or the event, and the exact model next to the alias.
 
 ## 4. Docs
 

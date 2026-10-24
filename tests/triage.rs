@@ -332,3 +332,73 @@ fn a_verdict_on_github_counts_on_a_computer_with_no_log() {
     assert!(sandbox.issue(13)["comments"].is_null());
     assert!(sandbox.labels(14).contains(&"fx: ready".into()));
 }
+
+fn ended_and_cost(sandbox: &Sandbox) -> (Value, Value) {
+    let ended = sandbox
+        .events()
+        .into_iter()
+        .find(|e| e["type"] == "attempt_ended")
+        .unwrap();
+    let costs = std::fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap();
+    (
+        ended,
+        serde_json::from_str(costs.lines().next().unwrap()).unwrap(),
+    )
+}
+
+#[test]
+fn an_attempt_records_the_tokens_and_model_its_agent_reports() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "Typo", "body": "teh" }]));
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #1",
+        "reply": ready("docs"),
+        "usage": { "totalTokens": 10, "inputTokens": 3, "outputTokens": 4, "cachedReadTokens": 2, "cachedWriteTokens": 1 },
+        "model": "claude-sonnet-4-5"
+    }]));
+    let out = sandbox.fx(&["triage", "1"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let tokens = json!({ "input": 3, "output": 4, "cache_read": 2, "cache_write": 1 });
+    let (ended, cost) = ended_and_cost(&sandbox);
+    for line in [&ended, &cost] {
+        assert_eq!(line["tokens"], tokens, "{line}");
+        assert_eq!(line["model_id"], "claude-sonnet-4-5", "{line}");
+    }
+    assert_eq!(cost["model"], "sonnet");
+}
+
+#[test]
+fn an_attempts_tokens_are_summed_over_its_turns() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "Typo", "body": "teh" }]));
+    sandbox.script(json!([
+        {
+            "when": "Triage GitHub issue #1",
+            "reply": "no report",
+            "usage": { "totalTokens": 10, "inputTokens": 3, "outputTokens": 4, "cachedReadTokens": 2, "cachedWriteTokens": 1 }
+        },
+        {
+            "when": "Your report was not accepted",
+            "reply": ready("docs"),
+            "usage": { "totalTokens": 30, "inputTokens": 20, "outputTokens": 10 }
+        }
+    ]));
+    let out = sandbox.fx(&["triage", "1"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let tokens = json!({ "input": 23, "output": 14, "cache_read": 2, "cache_write": 1 });
+    let (ended, cost) = ended_and_cost(&sandbox);
+    assert_eq!(ended["tokens"], tokens, "{ended}");
+    assert_eq!(cost["tokens"], tokens, "{cost}");
+}
+
+#[test]
+fn an_agent_that_reports_no_usage_leaves_tokens_out() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "Typo", "body": "teh" }]));
+    sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("docs") }]));
+    let out = sandbox.fx(&["triage", "1"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let (ended, cost) = ended_and_cost(&sandbox);
+    for line in [&ended, &cost] {
+        assert!(line.get("tokens").is_none(), "{line}");
+        assert!(line.get("model_id").is_none(), "{line}");
+        assert_eq!(line["usd"], 0.25, "{line}");
+    }
+}

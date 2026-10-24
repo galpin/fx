@@ -1,4 +1,4 @@
-use crate::acp::{self, Unavailable};
+use crate::acp::{self, Reply, Unavailable};
 use crate::log::{Cost, Event, FX, now};
 use crate::report::{Finding, Outcome, Resolution, Role, Stage};
 use crate::settings::{Agent, Tier};
@@ -103,7 +103,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
         )
     })?;
     let (agent_name, model_name) = model.split_once('/').unwrap_or_default();
-    let end = |ended: Ended, usd: f64| {
+    let end = |ended: Ended, spent: &Reply| {
         let secs = started.elapsed().as_secs();
         let outcome = ended.outcome;
         ctx.log.append(
@@ -120,13 +120,13 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                 attempt,
                 outcome,
                 summary: ended.summary,
-                usd,
+                usd: spent.cost,
                 secs,
                 fx: FX.to_string(),
                 findings: ended.findings,
                 resolutions: ended.resolutions,
-                tokens: None,
-                model_id: None,
+                tokens: spent.tokens,
+                model_id: spent.model_id.clone(),
             },
             Cost {
                 at: now(),
@@ -138,12 +138,12 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                 agent: agent_name.to_string(),
                 model: model_name.to_string(),
                 tier: job.tier,
-                usd,
+                usd: spent.cost,
                 secs,
                 outcome,
                 fx: FX.to_string(),
-                tokens: None,
-                model_id: None,
+                tokens: spent.tokens,
+                model_id: spent.model_id.clone(),
             },
         )
     };
@@ -159,31 +159,28 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
         Err(e) => {
             end(
                 Ended::plain(Outcome::Stuck, format!("the agent failed: {e:#}")),
-                0.0,
+                &Reply::default(),
             )?;
             return Ok(stuck(format!("the agent failed: {e:#}")));
         }
     };
     if out::interrupted() {
-        end(
-            Ended::plain(Outcome::Interrupted, "interrupted"),
-            reply.cost,
-        )?;
+        end(Ended::plain(Outcome::Interrupted, "interrupted"), &reply)?;
         bail!("interrupted");
     }
-    if let Some(reason) = reply.stopped {
+    if let Some(reason) = &reply.stopped {
         let reason = format!("the agent stopped: {reason}");
-        end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
+        end(Ended::plain(Outcome::Stuck, reason.clone()), &reply)?;
         return Ok(stuck(reason));
     }
     match accept::<T>(&reply.text) {
         Ok(report) => {
-            end(report.ended(), reply.cost)?;
+            end(report.ended(), &reply)?;
             Ok(Ok(report))
         }
         Err(error) => {
             let reason = format!("no valid report: {error}");
-            end(Ended::plain(Outcome::Stuck, reason.clone()), reply.cost)?;
+            end(Ended::plain(Outcome::Stuck, reason.clone()), &reply)?;
             Ok(stuck(reason))
         }
     }
