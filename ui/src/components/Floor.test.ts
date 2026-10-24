@@ -1,25 +1,9 @@
 import { expect, test } from 'vitest'
 import { step, sync, type S } from '@/components/Floor'
-import type { Issue } from '@/lib/issues'
+import { issue as sample, run } from '@/lib/fixtures'
 import type { Run } from '@/lib/runs'
 
-const run = (number: number, over: Partial<Run> = {}): Run => ({
-  number,
-  branch: `fx/${number}`,
-  proposal: null,
-  summary: '',
-  pull: null,
-  step: 'propose',
-  lane: 'propose',
-  stop: null,
-  detail: null,
-  driven: true,
-  attempts: [],
-  usd: 0,
-  ...over,
-})
-
-const issue = (number: number) => ({ number, title: `#${number}`, phase: 'queued', live: false }) as Issue
+const issue = (number: number) => sample(number, { title: `#${number}`, phase: 'queued' })
 
 const state = (): S => ({
   swarms: [],

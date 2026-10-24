@@ -5,7 +5,7 @@ description: Keeps every change to the fx ui front end consistent with its desig
 
 # Design language check
 
-The rules live in `docs/design/` (start with `docs/design/README.md` or `handoff.md`) and the tokens in the tokens CSS file named in `check.config.json`. The prototype in `docs/design/prototype/` is the visual reference.
+The rules live in `docs/design/` (start with `docs/design/README.md` or `handoff.md`) and the tokens in the tokens CSS file named in `check.config.json`. The prototype in `docs/design/prototype/` is the visual reference, and `just ui-gallery` shows the live tokens, controls and views. Add a story in `ui/src/stories/` for each new control or view, using the sample data in `ui/src/lib/fixtures.ts`.
 
 ## When working on UI
 

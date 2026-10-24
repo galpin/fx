@@ -17,6 +17,10 @@ ui-install:
 ui:
     npm run build --prefix ui
 
+# Ladle gallery of the tokens, controls and views, in light and dark
+ui-gallery:
+    npm run gallery --prefix ui
+
 # The page's unit tests
 ui-test:
     npm test --prefix ui
