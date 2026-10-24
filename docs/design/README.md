@@ -43,7 +43,7 @@ Label tones (tinted chip, foreground text): bug Red, feature Blue, chore Overlay
 
 - **Primary fill** = the main action in its area. Never a label, never a selection.
 - **Selection** = muted fill plus a foreground or input outline.
-- **Signal** = needs you, only. Dots, rings, borders, the floor pulse. Never text.
+- **Signal** = needs you, only. Dots, rings, borders, the floor pulse. Never text, and never the header mark, which uses only `--foreground`.
 - Red belongs to diffs and bug labels only.
 - **Working** = an agent is working on the change, only. Floor swarms and trails, status dots, and the Running row's current-stage segment.
 
@@ -82,7 +82,7 @@ One timebase of 120ms.
 | Scene | 480ms | same as spatial | Issues ⇄ Agents |
 
 - Exits are the entrance keyframes played in reverse. Spatial curves are symmetric, so reverse is exact.
-- Four things move at rest. "Needs you" pulses every 2.2s. In the Running list, a change an agent is working on shows its current-stage segment as a faint Teal track. A solid Teal band sweeps across it left to right every 1920ms (four scene steps). Under reduced motion the band is gone and the track stays. Every 40s the header mark's dots gather and settle once, over 960ms (two scene steps), while its signal dot stays still. Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
+- Four things move at rest. "Needs you" pulses every 2.2s. In the Running list, a change an agent is working on shows its current-stage segment as a faint Teal track. A solid Teal band sweeps across it left to right every 1920ms (four scene steps). Under reduced motion the band is gone and the track stays. Every 40s the header mark's four dots gather and settle once, over 960ms (two scene steps). Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
 - Reduced motion: no movement; state changes instantly.
 
 ## Glossary (enforced)

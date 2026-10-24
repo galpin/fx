@@ -30,11 +30,10 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
     <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
       <div onMouseEnter={play} className="flex items-center gap-2">
         <svg ref={mark} key={replay} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className={replay ? 'mark-stir' : undefined}>
-          <circle cx="7" cy="13" r="2.4" fill="var(--foreground)" />
-          <circle cx="12" cy="8" r="1.6" fill="var(--foreground)" />
-          <circle cx="16.5" cy="14" r="2" fill="var(--foreground)" />
-          <circle cx="12" cy="17.5" r="1.2" fill="var(--foreground)" />
-          <circle cx="19.5" cy="9" r="1.1" fill="var(--signal)" />
+          <circle cx="7.5" cy="13.5" r="3.4" fill="var(--foreground)" />
+          <circle cx="13" cy="7.5" r="2.6" fill="var(--foreground)" />
+          <circle cx="16.5" cy="14.5" r="3" fill="var(--foreground)" />
+          <circle cx="11.5" cy="18" r="2" fill="var(--foreground)" />
         </svg>
         <span className="font-mono text-xs">{repo}</span>
       </div>

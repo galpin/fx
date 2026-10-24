@@ -86,7 +86,7 @@
 .t-ui { transition-duration: var(--dur-ui); transition-timing-function: var(--ease-ui); }
 .t-spatial { transition-duration: var(--dur-spatial); transition-timing-function: var(--ease-spatial); }
 
-.mark-stir circle:not(:last-child) { transform-box: fill-box; transform-origin: center; animation: mark-stir calc(var(--dur-scene) * 2) var(--ease-spatial); }
+.mark-stir circle { transform-box: fill-box; transform-origin: center; animation: mark-stir calc(var(--dur-scene) * 2) var(--ease-spatial); }
 .mark-stir circle:nth-child(1) { --to: translate(2px, 0); }
 .mark-stir circle:nth-child(2) { --to: translate(0, 2px); }
 .mark-stir circle:nth-child(3) { --to: translate(-2px, -0.5px); }
