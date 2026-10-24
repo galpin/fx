@@ -60,11 +60,17 @@ export function App() {
   const [expanded, setExpanded] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const [clip, setClip] = useState('')
-  // Measured every render while collapsed, so the clip-path transition has a start rect when expanding.
+  const panelOpen = focused !== null
+  // Observed, not measured in render: the panel grows from state inside it, which does not render App.
   useLayoutEffect(() => {
     const el = panelRef.current
-    if (!expanded && el) setClip(`inset(0 0 calc(100% - ${el.offsetHeight}px) calc(100% - ${el.offsetWidth}px) round 12px)`)
-  })
+    if (expanded || !el) return
+    const measure = () => setClip(`inset(0 0 calc(100% - ${el.offsetHeight}px) calc(100% - ${el.offsetWidth}px) round 12px)`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [expanded, panelOpen])
   useEffect(() => {
     if (!focused) setExpanded(false)
   }, [focused])
