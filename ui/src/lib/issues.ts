@@ -20,6 +20,23 @@ export type Issue = {
 export const inQueue = (i: Issue) => i.phase === 'queued' && !i.live
 export const inBacklog = (i: Issue) => !inQueue(i) && !i.live
 
+// Resolves with whether the write worked. The reload clears the error, so a failure is set after it.
+export async function write(
+  send: () => Promise<unknown>,
+  reload: () => Promise<unknown>,
+  setError: (message: string) => void,
+): Promise<boolean> {
+  let failure = ''
+  try {
+    await send()
+  } catch (e) {
+    failure = (e as Error).message
+  }
+  await reload()
+  setError(failure)
+  return !failure
+}
+
 export function useIssues() {
   const [repo, setRepo] = useState('')
   const [issues, setIssues] = useState<Issue[]>([])
@@ -40,20 +57,9 @@ export function useIssues() {
   useEffect(() => {
     reload()
   }, [reload])
-  // Resolves with whether the write worked; the error line shows why it did not.
   const act = useCallback(
-    async (path: string, method: string, body?: unknown) => {
-      let ok = true
-      try {
-        await api(path, method, body)
-        setError('')
-      } catch (e) {
-        setError((e as Error).message)
-        ok = false
-      }
-      await reload()
-      return ok
-    },
+    (path: string, method: string, body?: unknown) =>
+      write(() => api(path, method, body), reload, setError),
     [reload],
   )
   return { repo, issues, loaded, error, reload, act }

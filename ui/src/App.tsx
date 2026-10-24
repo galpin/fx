@@ -44,6 +44,12 @@ export function App() {
 
   const queue = (n: number) => act(`issues/${n}/queue`, 'POST')
   const unqueue = (n: number) => act(`issues/${n}/queue`, 'DELETE')
+  const [triaging, setTriaging] = useState<number[]>([])
+  const triage = async (n: number) => {
+    setTriaging((t) => [...t, n])
+    await act(`issues/${n}/triage`, 'POST')
+    setTriaging((t) => t.filter((m) => m !== n))
+  }
   const resume = (n: number) => act(`runs/${n}/resume`, 'POST').then(reloadRuns)
   const setLimit = (n: number) => act(`limit/${n}`, 'POST').then(reloadRuns)
   const decide = (n: number) => (action: string, fields: Record<string, string> = {}) =>
@@ -92,7 +98,7 @@ export function App() {
     'Ctrl+`': toggleShell,
     j: () => view === 'issues' && move(1),
     k: () => view === 'issues' && move(-1),
-    q: () => view === 'issues' && at >= 0 && selected !== null && queue(selected),
+    q: () => view === 'issues' && at >= 0 && selected !== null && !triaging.includes(selected) && queue(selected),
     e: () => focused && toggleWorkspace(),
     z: () => {
       if (view !== 'agents') return
@@ -197,6 +203,8 @@ export function App() {
                 onSelect={setPicked}
                 onQueue={queue}
                 onUnqueue={unqueue}
+                triaging={triaging}
+                onTriage={triage}
                 onOpenAgents={() => setView('agents')}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}

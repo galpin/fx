@@ -654,3 +654,55 @@ fn edits_an_issue_and_comments_on_it() {
     );
     assert_eq!(sandbox.issue(12)["comments"][0], "Seen on prod too.");
 }
+
+#[test]
+fn triages_an_issue_without_queuing_it() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Reminders send twice", "body": "after a retry" }
+    ]));
+    sandbox.script(json!([{
+        "when": "You are factory's triager",
+        "reply": report(json!({
+            "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+            "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
+        }))
+    }]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    let (status, error) = call(&http, &base, &token, "POST", "/api/issues/12/triage");
+    assert_eq!(status, 200, "{error}");
+    let labels = sandbox.labels(12);
+    assert!(
+        labels.contains(&"fx: ready".into()) && labels.contains(&"bug".into()),
+        "{labels:?}"
+    );
+    assert!(!labels.contains(&"fx: queued".into()), "{labels:?}");
+    assert_eq!(sandbox.issue(12)["comments"].as_array().unwrap().len(), 1);
+    let events = sandbox.events();
+    assert!(events.iter().all(|e| e["type"] != "started"), "{events:?}");
+}
+
+#[test]
+fn refuses_to_triage_an_issue_with_a_live_change() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Twice", "labels": ["bug"] }
+    ]));
+    sandbox.script(json!([]));
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
+    )
+    .unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    let (status, error) = call(&http, &base, &token, "POST", "/api/issues/12/triage");
+    assert_eq!(status, 500);
+    assert!(
+        error["error"].as_str().unwrap().contains("fx go 12"),
+        "{error}"
+    );
+    assert_eq!(sandbox.labels(12), ["bug"]);
+    assert!(sandbox.issue(12)["comments"].is_null());
+}

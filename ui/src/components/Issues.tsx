@@ -13,6 +13,8 @@ type Props = {
   onSelect: (n: number) => void
   onQueue: (n: number) => void
   onUnqueue: (n: number) => void
+  triaging: number[]
+  onTriage: (n: number) => void
   onOpenAgents: () => void
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
@@ -20,7 +22,7 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, onOpenAgents, onEdit, onComment }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const issue = issues.find((i) => i.number === selected) ?? null
@@ -81,6 +83,8 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
             queueLength={queue.length}
             onQueue={onQueue}
             onUnqueue={onUnqueue}
+            triaging={triaging.includes(issue.number)}
+            onTriage={onTriage}
             onOpenAgents={onOpenAgents}
           />
         ) : (
@@ -98,12 +102,14 @@ type ReaderProps = {
   queueLength: number
   onQueue: (n: number) => void
   onUnqueue: (n: number) => void
+  triaging: boolean
+  onTriage: (n: number) => void
   onOpenAgents: () => void
   onEdit: Props['onEdit']
   onComment: Props['onComment']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, onOpenAgents, onEdit, onComment }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment }: ReaderProps) {
   const [editing, setEditing] = useState<'title' | 'body' | null>(null)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
@@ -173,11 +179,22 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!issue.live && !queued && !merged && (
-              <Button size="lg" onClick={() => onQueue(issue.number)} title="Queue (Q)" className="px-4 text-sm">
-                Queue
-              </Button>
-            )}
+            {!issue.live && !queued && !merged &&
+              (triaging ? (
+                <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-foreground" />
+                  Triaging…
+                </span>
+              ) : (
+                <>
+                  <Button size="lg" onClick={() => onQueue(issue.number)} title="Queue (Q)" className="px-4 text-sm">
+                    Queue
+                  </Button>
+                  <Button variant="outline" size="lg" onClick={() => onTriage(issue.number)} className="border-input bg-transparent px-4 text-[13px]">
+                    Triage
+                  </Button>
+                </>
+              ))}
             {issue.live && (
               <>
                 <span className="mr-1 flex items-center gap-2 text-[13px] text-muted-foreground">
