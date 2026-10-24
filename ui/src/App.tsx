@@ -103,7 +103,7 @@ export function App() {
         setCat((c) => !c)
       }
     },
-    Escape: () => (expanded ? toggleWorkspace() : focused && closeFocus()),
+    Escape: () => (shellOpen ? toggleShell() : expanded ? toggleWorkspace() : focused && closeFocus()),
   })
 
   const panel = (queueOpen: boolean) => (
@@ -214,6 +214,12 @@ export function App() {
               <section
                 role="dialog"
                 aria-label="Terminal"
+                onKeyDownCapture={(e) => {
+                  if (e.key !== 'Escape') return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  toggleShell()
+                }}
                 className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
               >
                 <div className="flex min-h-14 items-center justify-between border-b border-border py-2 pl-4 pr-3">
