@@ -41,6 +41,28 @@ new file mode 100644
 @@ -0,0 +1,2 @@
 +# Costs
 +fx records an estimate with each proposal.
+diff --git a/ui/src/lib/cost.ts b/ui/src/lib/cost.ts
+index 3333333..4444444 100644
+--- a/ui/src/lib/cost.ts
++++ b/ui/src/lib/cost.ts
+@@ -1,6 +1,9 @@
+ import { api } from './api'
+-/* Dollars per issue. */
+-export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
++/* Dollars per issue,
++   summed across attempts
++   and rounded to cents. */
++export const total = (xs: number[]): number => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100
++export const label = (usd: number) => "$" + usd.toFixed(2)
+ export const none = null
+diff --git a/notes.xyz b/notes.xyz
+index 5555555..6666666 100644
+--- a/notes.xyz
++++ b/notes.xyz
+@@ -1,2 +1,2 @@
+ fn plain() { "not highlighted" }
+-// old note
++// new note
 `
 
 export const ChangesTab = () => (
