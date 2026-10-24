@@ -130,6 +130,44 @@ fn costs_lists_this_projects_attempts_newest_last_with_the_total() {
 }
 
 #[test]
+fn costs_totals_each_issue_before_the_project_total() {
+    let sandbox = Sandbox::new(json!([]));
+    std::fs::write(
+        sandbox.home.join("costs.jsonl"),
+        [
+            r#"{"at":30,"project":"test/app","issue":7,"attempt":2,"stage":"build","role":"builder","agent":"claude","model":"standard","tier":"standard","usd":1.25,"secs":120,"outcome":"done"}"#,
+            r#"{"at":10,"project":"test/app","issue":7,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"cheap","tier":"cheap","usd":0.5,"secs":30,"outcome":"done"}"#,
+            r#"{"at":20,"project":"test/app","issue":9,"attempt":1,"stage":"review","role":"reviewer","agent":"claude","model":"strong","tier":"strong","usd":0.25,"secs":45,"outcome":"findings"}"#,
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    let out = sandbox.fx(&["costs"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    let lines: Vec<Vec<&str>> = shown
+        .lines()
+        .map(|line| line.split_whitespace().collect())
+        .collect();
+    let issue_total = |issue: &str| {
+        lines
+            .iter()
+            .position(|cells| cells.first() == Some(&issue) && cells.get(1) == Some(&"total"))
+            .unwrap_or_else(|| panic!("issue {issue} total in {shown}"))
+    };
+    let seven = issue_total("7");
+    let nine = issue_total("9");
+    assert_eq!(lines[seven], ["7", "total", "$1.75"], "{shown}");
+    assert_eq!(lines[nine], ["9", "total", "$0.25"], "{shown}");
+    assert!(
+        seven < lines.len() - 1 && nine < lines.len() - 1,
+        "issue totals come before the project total: {shown}"
+    );
+    assert_eq!(lines.last().unwrap(), &["total", "$2.00"], "{shown}");
+}
+
+#[test]
 fn costs_with_nothing_recorded_says_so_and_exits_successfully() {
     let sandbox = Sandbox::new(json!([]));
     let out = sandbox.fx(&["costs"]);
