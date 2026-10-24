@@ -5,6 +5,6 @@
 
 ## 2. Check
 
-- [ ] 2.1 Run `just ui-test` and `just design-check`, and fix what they report.
-- [ ] 2.2 In the running app (`just ui-dev` against `fx ui --no-open --port 7777`), select a run at `Approve?` and click Revise. Confirm the box and both buttons show whole, with a tall window and with a short one. Repeat for Edit message, then resize the window with the box open.
-- [ ] 2.3 With the box open, expand to the workspace and collapse again. Confirm the transition still runs both ways.
+- [x] 2.1 Run `just ui-test` and `just design-check`, and fix what they report.
+- [x] 2.2 In the running app (`just ui-dev` against `fx ui --no-open --port 7777`), select a run at `Approve?` and click Revise. Confirm the box and both buttons show whole, with a tall window and with a short one. Repeat for Edit message, then resize the window with the box open.
+- [x] 2.3 With the box open, expand to the workspace and collapse again. Confirm the transition still runs both ways.

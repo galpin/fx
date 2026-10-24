@@ -60,6 +60,7 @@ export function App() {
   const [expanded, setExpanded] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const [clip, setClip] = useState('')
+  const panelOpen = focused !== null
   // Observed, not measured in render: the panel grows from state inside it, which does not render App.
   useLayoutEffect(() => {
     const el = panelRef.current
@@ -69,7 +70,7 @@ export function App() {
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [expanded])
+  }, [expanded, panelOpen])
   useEffect(() => {
     if (!focused) setExpanded(false)
   }, [focused])
