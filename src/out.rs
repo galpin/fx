@@ -87,12 +87,21 @@ pub fn setting(key: &str, value: &Value, from: &str, overrides: bool) {
     println!("  {DIM}{from}{DIM:#}{note}");
 }
 
-pub fn row(cells: &[String], widths: &[usize], status: &str, waiting: bool) {
+fn padded(cells: &[String], widths: &[usize]) -> String {
     let mut line = String::new();
     for (text, width) in cells.iter().zip(widths) {
         let shown: String = text.chars().take(*width).collect();
         line.push_str(&format!("{shown:<width$}  "));
     }
+    line
+}
+
+pub fn total(cells: &[String], widths: &[usize]) {
+    println!("{BOLD}{}{BOLD:#}", padded(cells, widths));
+}
+
+pub fn row(cells: &[String], widths: &[usize], status: &str, waiting: bool) {
+    let line = padded(cells, widths);
     if waiting {
         println!("{line}{WAITING}{status}{WAITING:#}");
     } else {

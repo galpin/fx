@@ -112,7 +112,7 @@ fn costs_lists_this_projects_attempts_newest_last_with_the_total() {
     assert!(out.status.success(), "{shown}");
     let at = |n: &str| shown.find(n).unwrap_or_else(|| panic!("{n} in {shown}"));
     assert!(
-        at("triage") < at("review") && at("review") < at("builder"),
+        at("triage") < at("builder") && at("builder") < at("review"),
         "{shown}"
     );
     assert!(
@@ -130,7 +130,7 @@ fn costs_lists_this_projects_attempts_newest_last_with_the_total() {
 }
 
 #[test]
-fn costs_totals_each_issue_before_the_project_total() {
+fn costs_puts_each_issues_total_under_its_attempts() {
     let sandbox = Sandbox::new(json!([]));
     std::fs::write(
         sandbox.home.join("costs.jsonl"),
@@ -159,11 +159,10 @@ fn costs_totals_each_issue_before_the_project_total() {
     let seven = issue_total("7");
     let nine = issue_total("9");
     assert_eq!(lines[seven], ["7", "total", "$1.75"], "{shown}");
+    assert_eq!(lines[seven - 1][..2], ["7", "2"], "{shown}");
     assert_eq!(lines[nine], ["9", "total", "$0.25"], "{shown}");
-    assert!(
-        seven < lines.len() - 1 && nine < lines.len() - 1,
-        "issue totals come before the project total: {shown}"
-    );
+    assert_eq!(lines[nine - 1][..2], ["9", "1"], "{shown}");
+    assert!(seven < nine, "issues in number order: {shown}");
     assert_eq!(lines.last().unwrap(), &["total", "$2.00"], "{shown}");
 }
 

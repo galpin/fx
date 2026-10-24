@@ -17,33 +17,19 @@ pub fn show(ctx: &Ctx) -> Result<()> {
     costs.sort_by_key(|cost| cost.at);
     let widths = widths(&costs);
     out::row(&HEADER.map(String::from), &widths, "", false);
-    let mut total = 0.0;
-    let mut per_issue: BTreeMap<u64, f64> = BTreeMap::new();
+    let mut by_issue: BTreeMap<u64, Vec<&Cost>> = BTreeMap::new();
     for cost in &costs {
-        total += cost.usd;
-        *per_issue.entry(cost.issue).or_default() += cost.usd;
-        let cells = [
-            cost.issue.to_string(),
-            cost.attempt.to_string(),
-            name(&cost.stage),
-            name(&cost.role),
-            cost.model.clone(),
-            cost.tier.name().to_string(),
-            format!("${:.2}", cost.usd),
-            cost.secs.to_string(),
-            name(&cost.outcome),
-        ];
-        out::row(&cells, &widths, "", false);
+        by_issue.entry(cost.issue).or_default().push(cost);
     }
-    for (issue, usd) in &per_issue {
-        out::row(
-            &total_row(&issue.to_string(), "total", *usd),
-            &widths,
-            "",
-            false,
-        );
+    for (issue, attempts) in &by_issue {
+        for cost in attempts {
+            out::row(&attempt(cost), &widths, "", false);
+        }
+        let usd: f64 = attempts.iter().map(|cost| cost.usd).sum();
+        out::total(&total_row(&issue.to_string(), "total", usd), &widths);
     }
-    out::row(&total_row("total", "", total), &widths, "", false);
+    let usd: f64 = costs.iter().map(|cost| cost.usd).sum();
+    out::total(&total_row("total", "", usd), &widths);
     Ok(())
 }
 
@@ -53,6 +39,20 @@ fn widths(costs: &[Cost]) -> [usize; 9] {
         .map(|cost| cost.model.chars().count())
         .fold(HEADER[4].len(), usize::max);
     [6, 8, 9, 9, model, 8, 8, 6, 12]
+}
+
+fn attempt(cost: &Cost) -> [String; 9] {
+    [
+        cost.issue.to_string(),
+        cost.attempt.to_string(),
+        name(&cost.stage),
+        name(&cost.role),
+        cost.model.clone(),
+        cost.tier.name().to_string(),
+        format!("${:.2}", cost.usd),
+        cost.secs.to_string(),
+        name(&cost.outcome),
+    ]
 }
 
 fn total_row(first: &str, second: &str, usd: f64) -> [String; 9] {
