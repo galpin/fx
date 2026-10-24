@@ -17,6 +17,16 @@ pub struct Record {
     pub event: Event,
 }
 
+pub const ESTIMATE_METHOD: &str = "median of last 10 merged";
+
+// What proposing estimated. A `proposed` event with no estimate at all predates the record.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Estimate {
+    Range { low: f64, high: f64, method: String },
+    Unavailable { method: String },
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
@@ -36,6 +46,8 @@ pub enum Event {
         summary: String,
         tier: Tier,
         files: Vec<String>,
+        #[serde(default)]
+        estimate: Option<Estimate>,
     },
     Approved {
         automatic: bool,
@@ -313,6 +325,53 @@ mod tests {
         ));
         let cost = &log.costs().unwrap()[0];
         assert_eq!((cost.stage, cost.role), (Stage::Propose, Role::Proposer));
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    fn proposed_with(estimate: Option<Estimate>) -> Event {
+        Event::Proposed {
+            proposal: "p".into(),
+            summary: "s".into(),
+            tier: Tier::Standard,
+            files: vec![],
+            estimate,
+        }
+    }
+
+    #[test]
+    fn proposed_events_round_trip_both_estimates() {
+        let home = home("estimates");
+        let log = Log::new(&home, "o/a");
+        let range = Estimate::Range {
+            low: 0.5,
+            high: 1.5,
+            method: ESTIMATE_METHOD.into(),
+        };
+        let none = Estimate::Unavailable {
+            method: ESTIMATE_METHOD.into(),
+        };
+        log.append(1, proposed_with(Some(range.clone()))).unwrap();
+        log.append(2, proposed_with(Some(none.clone()))).unwrap();
+        assert_eq!(log.events(1).unwrap(), [proposed_with(Some(range))]);
+        assert_eq!(log.events(2).unwrap(), [proposed_with(Some(none))]);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn old_proposed_and_shaped_events_have_no_estimate_recorded() {
+        let home = home("no-estimate-field");
+        let line = |kind: &str| {
+            format!(
+                "{{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"type\":\"{kind}\",\"proposal\":\"p\",\"summary\":\"s\",\"tier\":\"standard\",\"files\":[]}}\n"
+            )
+        };
+        fs::write(
+            home.join("events.jsonl"),
+            format!("{}{}", line("shaped"), line("proposed")),
+        )
+        .unwrap();
+        let events = Log::new(&home, "o/a").events(1).unwrap();
+        assert_eq!(events, [proposed_with(None), proposed_with(None)]);
         fs::remove_dir_all(home).unwrap();
     }
 
