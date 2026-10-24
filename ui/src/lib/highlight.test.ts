@@ -13,6 +13,11 @@ test('a recognised file gets one coloured line per input line', () => {
   expect(out![1]).not.toContain('hljs-string')
 })
 
+test('a C# file is coloured', () => {
+  const out = highlightHunk('Program.cs', lines('+public class Foo { }'))!
+  expect(out[0]).toContain('<span class="hljs-keyword">class</span>')
+})
+
 test('an unknown extension is plain', () => {
   expect(highlightHunk('notes.xyz', lines('+hello'))).toBeNull()
   expect(highlightHunk('Makefile', lines('+all:'))).toBeNull()

@@ -1,5 +1,6 @@
 import hljs from 'highlight.js/lib/core'
 import bash from 'highlight.js/lib/languages/bash'
+import csharp from 'highlight.js/lib/languages/csharp'
 import css from 'highlight.js/lib/languages/css'
 import diff from 'highlight.js/lib/languages/diff'
 import go from 'highlight.js/lib/languages/go'
@@ -14,7 +15,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
 
-const languages = { bash, css, diff, go, ini, javascript, json, markdown, python, rust, sql, typescript, xml, yaml }
+const languages = { bash, csharp, css, diff, go, ini, javascript, json, markdown, python, rust, sql, typescript, xml, yaml }
 for (const [name, language] of Object.entries(languages)) hljs.registerLanguage(name, language)
 
 const byExtension: Record<string, keyof typeof languages> = {
@@ -39,6 +40,8 @@ const byExtension: Record<string, keyof typeof languages> = {
   bash: 'bash',
   py: 'python',
   go: 'go',
+  cs: 'csharp',
+  csx: 'csharp',
   sql: 'sql',
   diff: 'diff',
   patch: 'diff',
