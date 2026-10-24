@@ -16,7 +16,7 @@ const VERIFIER: &str = include_str!("../briefs/verifier.md");
 const REVIEWER: &str = include_str!("../briefs/reviewer.md");
 const LEAD: &str = include_str!("../briefs/lead.md");
 const SCRIBE: &str = include_str!("../briefs/scribe.md");
-const CHECK_OUTPUT: usize = 4000;
+pub(crate) const CHECK_OUTPUT: usize = 4000;
 const INVALID: &str = "`openspec validate --strict` fails on the proposal:";
 
 impl Report for reports::Propose {
@@ -679,16 +679,10 @@ impl Steps<'_> {
     // checks transcript; the event keeps its tail.
     pub(crate) fn run_checks(&self) -> Result<Event> {
         let worktree = self.worktree();
-        let mut transcript = std::fs::File::options()
-            .create(true)
-            .append(true)
-            .open(self.ctx.project.transcript(self.number, "checks")?)?;
+        let transcript = self.ctx.project.transcript(self.number, "checks")?;
         for (name, command) in self.ctx.settings.settings.checks() {
             let (ok, text) = shell(&worktree, command)?;
-            std::io::Write::write_all(
-                &mut transcript,
-                format!("$ {command}\n{text}\n").as_bytes(),
-            )?;
+            append_transcript(&transcript, command, &text)?;
             if out::interrupted() {
                 bail!("interrupted");
             }
@@ -1011,6 +1005,15 @@ pub fn commit_paths(dir: &std::path::Path, message: &str, paths: &[&str]) -> Res
     if git(dir, &["diff", "--cached", "--quiet"]).is_err() {
         git(dir, &["commit", "-q", "--no-verify", "-m", message])?;
     }
+    Ok(())
+}
+
+pub(crate) fn append_transcript(path: &std::path::Path, command: &str, text: &str) -> Result<()> {
+    let mut file = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(path)?;
+    std::io::Write::write_all(&mut file, format!("$ {command}\n{text}\n").as_bytes())?;
     Ok(())
 }
 
