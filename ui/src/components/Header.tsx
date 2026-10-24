@@ -17,10 +17,9 @@ type Props = {
 
 export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity }: Props) {
   const [replay, setReplay] = useState(0)
-  const playing = useRef(false)
+  const mark = useRef<SVGSVGElement>(null)
   const play = () => {
-    if (playing.current) return
-    playing.current = true
+    if (mark.current?.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) return
     setReplay((n) => n + 1)
   }
   useEffect(() => {
@@ -30,7 +29,7 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
       <div onMouseEnter={play} className="flex items-center gap-2">
-        <svg key={replay} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className={replay ? 'mark-stir' : undefined} onAnimationEnd={() => (playing.current = false)}>
+        <svg ref={mark} key={replay} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className={replay ? 'mark-stir' : undefined}>
           <circle cx="7" cy="13" r="2.4" fill="var(--foreground)" />
           <circle cx="12" cy="8" r="1.6" fill="var(--foreground)" />
           <circle cx="16.5" cy="14" r="2" fill="var(--foreground)" />

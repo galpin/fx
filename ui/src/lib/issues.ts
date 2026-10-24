@@ -24,12 +24,14 @@ export function useIssues() {
   const [repo, setRepo] = useState('')
   const [issues, setIssues] = useState<Issue[]>([])
   const [error, setError] = useState('')
+  const [loaded, setLoaded] = useState(false)
   const reload = useCallback(
     () =>
       api<{ repo: string; issues: Issue[] }>('issues')
         .then((r) => {
           setRepo(r.repo)
           setIssues(r.issues)
+          setLoaded(true)
           setError('')
         })
         .catch((e: Error) => setError(e.message)),
@@ -54,7 +56,7 @@ export function useIssues() {
     },
     [reload],
   )
-  return { repo, issues, error, reload, act }
+  return { repo, issues, loaded, error, reload, act }
 }
 
 export function ago(iso: string): string {

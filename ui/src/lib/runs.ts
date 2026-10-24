@@ -34,6 +34,7 @@ export type Run = {
 
 export const needsYou = (r: Run) => r.stop !== null
 export const working = (r: Run) => r.driven && !needsYou(r) && r.step !== 'failed'
+export const dot = (r: Run) => (needsYou(r) ? 'bg-signal' : working(r) ? 'bg-working' : 'bg-foreground')
 
 const doing: Record<string, string> = {
   propose: 'proposing',
@@ -55,11 +56,11 @@ export function stateOf(r: Run): string {
 }
 
 export function useRuns() {
-  const [state, setState] = useState({ limit: 0, running: 0, runs: [] as Run[], loaded: false })
+  const [state, setState] = useState({ limit: 0, running: 0, runs: [] as Run[], loaded: false, error: '' })
   const reload = useCallback(() => {
-    api<typeof state>('runs')
-      .then((d) => setState({ ...d, loaded: true }))
-      .catch(() => {})
+    api<{ limit: number; running: number; runs: Run[] }>('runs')
+      .then((d) => setState({ ...d, loaded: true, error: '' }))
+      .catch((e: Error) => setState((st) => ({ ...st, error: e.message })))
   }, [])
   useEffect(reload, [reload])
   return { ...state, reload }

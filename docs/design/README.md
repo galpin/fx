@@ -29,7 +29,7 @@ Defined once in `tokens.css` (`:root` = Latte, `.dark` = Mocha). Names follow sh
 | `--ring` | `#7287fd` | `#b4befe` | Focus ring (Lavender) |
 | `--signal` | `#fe640b` | `#fab387` | Needs you (Peach). Dots, rings, borders. **Never text.** |
 | `--signal-soft` | Peach 14% | Peach 16% | Needs-you badge fill |
-| `--working` | `#179299` | `#94e2d5` | An agent is working on the change (Teal). Floor swarms and trails; the Running row's dot and current-stage segment. |
+| `--working` | `#179299` | `#94e2d5` | An agent is working on the change (Teal). Floor swarms and trails, status dots, the Running row's current-stage segment. |
 | `--floor` | `#dce0e8` | `#11111b` | The agents floor surface |
 | `--code`, `--code-foreground` | Crust / Text | Crust / Text | Code blocks, terminal |
 | `--diff-add`, `--diff-add-foreground` | Green tint / Green | Green tint / Green | Added lines, `+` |
@@ -45,7 +45,7 @@ Label tones (tinted chip, foreground text): bug Red, feature Blue, chore Overlay
 - **Selection** = muted fill plus a foreground or input outline.
 - **Signal** = needs you, only. Dots, rings, borders, the floor pulse. Never text.
 - Red belongs to diffs and bug labels only.
-- **Working** = an agent is working on the change, only. Floor swarms and trails, and the Running row's dot and current-stage segment.
+- **Working** = an agent is working on the change, only. Floor swarms and trails, status dots, and the Running row's current-stage segment.
 
 ## Type
 

@@ -4,7 +4,7 @@ import { Label } from '@/components/Label'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { ago, inBacklog, inQueue, type Issue } from '@/lib/issues'
-import { needsYou, stateOf, type Run } from '@/lib/runs'
+import { dot, stateOf, type Run } from '@/lib/runs'
 
 type Props = {
   issues: Issue[]
@@ -131,7 +131,6 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
   }
   const queued = queuePosition >= 0
   const merged = issue.phase === 'merged'
-  const signal = run ? needsYou(run) : false
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
@@ -182,7 +181,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
             {issue.live && (
               <>
                 <span className="mr-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${signal ? 'bg-signal' : 'bg-foreground'}`} />
+                  <span aria-hidden="true" className={`size-2 rounded-full ${run ? dot(run) : 'bg-foreground'}`} />
                   {runText}
                 </span>
                 <Button size="lg" onClick={onOpenAgents} className="px-4 text-sm">

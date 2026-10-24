@@ -1,5 +1,5 @@
 import { LayoutGrid, Pyramid } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Floor } from '@/components/Floor'
 import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
@@ -22,17 +22,15 @@ type Props = {
 export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSelect, empty, onOpenIssues, panel }: Props) {
   const [choice, setChoice] = useState<boolean | null>(null)
   const overhead = choice ?? runs.length > 12
+  const busy = useRef(false)
+  const afterLeave = busy.current
+  useEffect(() => {
+    busy.current = runs.length > 0
+  })
   return (
     <>
       <Floor runs={runs} queue={queue} titles={titles} selected={selected} overhead={overhead} active={active} cat={cat} onCat={onCat} onSelect={onSelect} />
-      {empty && !cat && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
-          <p className="m-0 text-muted-foreground">Queue an issue to start an agent.</p>
-          <Button variant="outline" onClick={onOpenIssues} className="pointer-events-auto">
-            Go to Issues
-          </Button>
-        </div>
-      )}
+      {empty && !cat && <EmptyFloor afterLeave={afterLeave} onOpenIssues={onOpenIssues} />}
       <div role="group" aria-label="Camera" className="seg absolute bottom-5 left-6 flex gap-0.5 rounded-md border border-input bg-muted p-[3px]">
         {[
           { over: false, label: 'Angled view', icon: <Pyramid size={16} strokeWidth={2} aria-hidden="true" /> },
@@ -60,5 +58,17 @@ export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSe
         {panel}
       </nav>
     </>
+  )
+}
+
+function EmptyFloor({ afterLeave, onOpenIssues }: { afterLeave: boolean; onOpenIssues: () => void }) {
+  const [delayed] = useState(afterLeave)
+  return (
+    <div className={`${delayed ? 'after-leave ' : ''}pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3`}>
+      <p className="m-0 text-muted-foreground">Queue an issue to start an agent.</p>
+      <Button variant="outline" onClick={onOpenIssues} className="pointer-events-auto">
+        Go to Issues
+      </Button>
+    </div>
   )
 }

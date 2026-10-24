@@ -2,7 +2,7 @@ import { Maximize2, Minimize2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
-import { LANES, needsYou, stateOf, type Run } from '@/lib/runs'
+import { dot, LANES, stateOf, type Run } from '@/lib/runs'
 
 export type Decide = (action: string, fields?: Record<string, string>) => void
 
@@ -23,7 +23,7 @@ export function latestMessage(run: Run): string {
 export function Status({ run }: { run: Run }) {
   return (
     <span className="flex items-center gap-2 text-[13px]">
-      <span aria-hidden="true" className={`size-2 rounded-full ${needsYou(run) ? 'bg-signal' : 'bg-foreground'}`} />
+      <span aria-hidden="true" className={`size-2 rounded-full ${dot(run)}`} />
       {stateOf(run)}
     </span>
   )

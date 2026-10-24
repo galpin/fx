@@ -24,6 +24,7 @@ type Swarm = {
   title: string
   lane: number
   needs: boolean
+  working: boolean
   note: string | null
   status: 'working' | 'leaving'
   x: number
@@ -35,7 +36,7 @@ type Swarm = {
   spawn: { cx: number; cy: number; w: number; h: number } | null
 }
 type Card = { num: number; title: string }
-type Arrival = { issue: Card; lane: number; needs: boolean; note: string | null; t: number }
+type Arrival = { issue: Card; lane: number; needs: boolean; working: boolean; note: string | null; t: number }
 type Colours = CatColours & { ink: Rgb; sig: Rgb; work: Rgb; panel: Rgb; bg: Rgb; raised: string }
 type Cam = { tx: number; tz: number; pitch: number; dist: number; ax: number | null; ay: number | null }
 type Geo = { W: number; H: number; F: number; defAx: number; defAy: number; sp: number; cp: number; cy: number; cz: number }
@@ -174,15 +175,16 @@ export function sync(s: S, runs: Run[], queue: Issue[], titles: Map<number, stri
     if (existing) {
       existing.lane = lane
       existing.needs = needsYou(run)
+      existing.working = working(run)
       existing.note = note(run)
       existing.title = titles.get(run.number) ?? existing.title
       continue
     }
     const issue = { num: run.number, title: titles.get(run.number) ?? run.branch }
     if (s.queued.includes(run.number) && !s.entering && !s.reduced) {
-      s.entering = { issue, lane, needs: needsYou(run), note: note(run), t: 0 }
+      s.entering = { issue, lane, needs: needsYou(run), working: working(run), note: note(run), t: 0 }
     } else {
-      s.swarms.push(swarm(issue, lane, needsYou(run), note(run), null))
+      s.swarms.push(swarm(issue, lane, needsYou(run), working(run), note(run), null))
     }
   }
   for (const w of s.swarms) {
@@ -199,12 +201,13 @@ export function sync(s: S, runs: Run[], queue: Issue[], titles: Map<number, stri
 // What the sub-label says under the number, when the swarm is not simply running.
 const note = (run: Run) => (working(run) ? null : needsYou(run) ? 'needs you' : run.step === 'failed' ? 'failed' : 'stopped')
 
-export function swarm(issue: Card, lane: number, needs: boolean, note: string | null, spawn: Swarm['spawn']): Swarm {
+export function swarm(issue: Card, lane: number, needs: boolean, working: boolean, note: string | null, spawn: Swarm['spawn']): Swarm {
   return {
     num: issue.num,
     title: issue.title,
     lane,
     needs,
+    working,
     note,
     status: 'working',
     x: spawn ? LANDING.x : flowX(lane, PROGRESS),
@@ -293,7 +296,7 @@ export function step(s: S, dt: number) {
       tz = w.z
     } else if (w.needs) {
       tx = flowX(w.lane, PROGRESS)
-      tz = 0.55 + w.row * needGap
+      tz = 0.55 + w.row * ((s.band - 0.25) / Math.max(1, needRows))
     } else {
       tx = flowX(w.lane, PROGRESS)
       tz = front + w.row * gap
@@ -433,7 +436,7 @@ function drawFloor(ctx: CanvasRenderingContext2D, P: Proj, cfg: Colours, depth: 
   ctx.fillText('merged →', mp.x + 10, mp.y + 22)
   const rows: [number, string, boolean][] = [
     [0.55, 'Needs you', true],
-    [depth + 2.45, 'Running', false],
+    [depth + 0.95, 'Running', false],
   ]
   for (const [z, label, strong] of rows) {
     const rp = P(-HALF, z)
@@ -452,7 +455,7 @@ function drawTrails(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours) 
     const s0 = P(-HALF, w.z)
     const s1 = P(Math.min(w.x, HALF), w.z)
     const grad = ctx.createLinearGradient(s0.x, s0.y, s1.x, s1.y + 0.01)
-    const col = w.needs ? cfg.sig : w.note === null ? cfg.work : cfg.ink
+    const col = w.needs ? cfg.sig : w.working ? cfg.work : cfg.ink
     grad.addColorStop(0, tint(col, 0))
     grad.addColorStop(1, tint(col, (w.needs ? 0.5 : 0.28) * fade * dim))
     ctx.strokeStyle = grad
@@ -479,11 +482,11 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
   const C = P(w.x, w.z, 0.32)
   const F0 = P(w.x, w.z, 0)
   const sc = C.s
-  const working = w.note === null
+  const { working } = w
   const col = w.needs ? cfg.sig : working ? cfg.work : cfg.ink
   const focused = s.selected === w.num
   const dim = s.selected !== null && !focused ? 0.28 : 1
-  const idle = w.note !== null && !w.needs
+  const idle = !working && !w.needs
   const depthA = Math.min(1, 0.35 + 0.75 * sc) * dim
   const fade = w.status === 'leaving' ? Math.max(0, 1 - w.leaveT / 1.3) : 1
 
@@ -646,7 +649,7 @@ function drawDeck(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, dt
   const y = from.y + (to.y - from.y) * k - Math.sin(u * Math.PI) * 34
   drawCard(ctx, cfg, x, y, from.s * (1 - 0.55 * k), e.issue, u < 0.8 ? 1 : (1 - u) / 0.2)
   if (e.t >= 1) {
-    s.swarms.push(swarm(e.issue, e.lane, e.needs, e.note, { cx: to.x, cy: to.y, w: 64 * to.s, h: 14 }))
+    s.swarms.push(swarm(e.issue, e.lane, e.needs, e.working, e.note, { cx: to.x, cy: to.y, w: 64 * to.s, h: 14 }))
     s.entering = null
   }
 }

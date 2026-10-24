@@ -17,8 +17,9 @@ export type View = 'issues' | 'agents'
 export function App() {
   const [view, setView] = useState<View>('issues')
   const [dark, toggleTheme] = useTheme()
-  const { repo, issues, error, reload, act } = useIssues()
-  const { limit, running, runs, loaded, reload: reloadRuns } = useRuns()
+  const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act } = useIssues()
+  const { limit, running, runs, loaded: runsLoaded, error: runsError, reload: reloadRuns } = useRuns()
+  const error = issuesError || runsError
   const refetch = useCallback(() => {
     reload()
     reloadRuns()
@@ -136,7 +137,7 @@ export function App() {
               cat={cat}
               onCat={() => setCat((c) => !c)}
               onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
-              empty={loaded && runs.length === 0 && queued.length === 0}
+              empty={issuesLoaded && runsLoaded && runs.length === 0 && queued.length === 0}
               onOpenIssues={() => setView('issues')}
               panel={panel(false)}
             />
