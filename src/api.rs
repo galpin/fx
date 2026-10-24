@@ -4,7 +4,7 @@ use crate::gh::Phase;
 use crate::git::git;
 use crate::log::{Event, Record};
 use crate::ui::Driver;
-use crate::{Ctx, drive, issues, log, shell};
+use crate::{Ctx, drive, issues, log, shell, triage};
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -28,6 +28,10 @@ pub fn handle(
             }
             ctx.gh.label(n, Some(Phase::Queued), false, &[], &[])?;
             driver.requeue(n);
+            json!({})
+        }
+        (Method::Post, ["issues", n, "triage"]) => {
+            triage::triage(ctx, number(n)?)?;
             json!({})
         }
         (Method::Delete, ["issues", n, "queue"]) => {

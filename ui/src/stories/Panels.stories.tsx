@@ -112,6 +112,26 @@ export const IssueReader = () => (
       onSelect={nothing}
       onQueue={nothing}
       onUnqueue={nothing}
+      triaging={[]}
+      onTriage={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+    />
+  </div>
+)
+
+export const IssueReaderTriaging = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31) }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true }))]}
+      runs={runs}
+      selected={31}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      triaging={[31]}
+      onTriage={nothing}
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
