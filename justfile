@@ -13,7 +13,7 @@ release:
 ui-install:
     npm ci --prefix ui
 
-# Build the page into ui/dist, which fx embeds; commit the result
+# Build the page into ui/dist, which fx embeds; cargo build also does this
 ui:
     npm run build --prefix ui
 
@@ -39,8 +39,8 @@ fmt:
     cargo fmt
 
 # Everything CI would run: format, lint, tests, the page and its design check, and the OpenSpec changes
-check: ui ui-test
-    git diff --exit-code --stat ui/dist
+check: ui-test
+    npm run typecheck --prefix ui
     just design-check --all
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings

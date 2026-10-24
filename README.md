@@ -108,7 +108,7 @@ factory does the supervision. You make three decisions per change: **what to wor
 
 ## Getting started
 
-You need [`gh`](https://cli.github.com/) and a coding agent with an [ACP](#agents-over-acp) adapter, such as Claude Code or Codex, both signed in.
+Installing from source needs Rust and [Node.js](https://nodejs.org/), which builds the web page. To run, you need [`gh`](https://cli.github.com/) and a coding agent with an [ACP](#agents-over-acp) adapter, such as Claude Code or Codex, both signed in.
 
 ```sh
 uv tool install git+https://github.com/galpin/factory   # installs `fx`; or: cargo install --path .

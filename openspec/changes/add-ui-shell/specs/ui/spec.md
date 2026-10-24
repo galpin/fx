@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
-### Requirement: The page is built in and needs only Rust to build
+### Requirement: The page is built in
 
-The page's source SHALL live under `ui/` and its build output under `ui/dist/`, committed, so building or installing `fx` from source needs no JavaScript toolchain. `fx ui` SHALL serve that build. The page SHALL load no fonts, scripts or styles from the network.
+The page's source SHALL live under `ui/` and its build output under `ui/dist/`, which is not committed. Building `fx` SHALL build the page, so building or installing from source needs Node.js. `fx ui` SHALL serve that build. The page SHALL load no fonts, scripts or styles from the network.
 
 #### Scenario: Build from a clean clone
-- **WHEN** a person runs `cargo build` without node installed
-- **THEN** the build succeeds and `fx ui` serves the page
+- **WHEN** a person runs `cargo build` in a clean clone with Node.js installed
+- **THEN** the build installs the page's dependencies, builds the page, and `fx ui` serves it
 
 ### Requirement: Theme
 

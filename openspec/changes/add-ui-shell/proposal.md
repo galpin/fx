@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- A front end under `ui/`: Vite, React, TypeScript, Tailwind v4 and shadcn, built to `ui/dist/`, which we commit so `cargo build` and `cargo install` need only Rust. The page is still served from the binary, nothing else.
+- A front end under `ui/`: Vite, React, TypeScript, Tailwind v4 and shadcn, built to `ui/dist/` by `cargo build` and not committed. The page is still served from the binary, nothing else.
 - The design tokens from `ui/src/styles/tokens.css`, bundled fonts (Instrument Sans, JetBrains Mono), and a theme that follows the system by default and can be toggled between Latte and Mocha, remembered in the browser.
 - The header: repository name, the Issues/Agents segmented switch, the theme toggle.
 - The Issues and Agents views as empty shells, and the scene transition between them: 480ms, symmetric, no movement under reduced motion.

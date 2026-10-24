@@ -10,7 +10,7 @@ See proposal.md. The server embeds `ui/dist/` with `rust-embed`; `/assets/*` is 
 
 ## Decisions
 
-- **Committed `ui/dist` with fixed file names.** Vite's hashed names would churn the diff; `assets/index.js`, `assets/index.css` and the font files keep it to a few files that change only when the page does. `just check` rebuilds and fails on a stale `ui/dist`, so a commit cannot ship a page that differs from its source.
+- **`ui/dist` is built, not committed.** `build.rs` runs `npm ci` when `ui/node_modules` is missing or older than `ui/package-lock.json` and `vite build` whenever the page's source is newer than the build, leaving type checks to `just check`, so the binary embeds a page built from the current source. Committing the build would rewrite a large minified file on every page change and conflict between branches. The cost is that building `fx` needs Node.js.
 - **Tailwind v4 over hand-written CSS.** The tokens are exposed to utilities through `@theme inline`, as the tokens file already sketches, so `bg-card`, `text-muted-foreground`, `rounded-md` and the rest resolve to tokens and the design check sees no raw values. The few things utilities express badly (the scene transition, the segmented switch) are CSS classes beside the tokens.
 - **shadcn components as copied source**, added by its CLI as each change needs one. This change adds `button`.
 - **Scene transition as a CSS transition** on two absolutely positioned layers in a stage with perspective, the transforms taken from the prototype's `stepView`. `--dur-scene` and `--ease-spatial` drive it, and reduced motion sets the duration to zero through the tokens file, so nothing moves.
@@ -21,5 +21,5 @@ See proposal.md. The server embeds `ui/dist/` with `rust-embed`; `/assets/*` is 
 
 ## Risks / Trade-offs
 
-- [A contributor forgets to rebuild `ui/dist`] → `just check` fails on the diff.
+- [A build machine without Node.js] → the build fails with a message naming npm; a prebuilt release would let users install without Node.js.
 - [Vite's chunking produces extra files] → one entry, no manual chunks; fonts are the only other assets.
