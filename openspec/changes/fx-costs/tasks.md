@@ -5,9 +5,9 @@
 
 ## 2. Tests
 
-- [ ] 2.1 In `tests/foundation.rs`, seed a ledger with attempts for two projects, out of order, and an estimate line; assert only this project's attempts print, newest last, the total is their sum, and no escape codes appear.
-- [ ] 2.2 Assert an empty ledger prints that there are no costs and exits `0`.
-- [ ] 2.3 Assert `fx --help` lists `costs`.
+- [x] 2.1 In `tests/foundation.rs`, seed a ledger with attempts for two projects, out of order, and an estimate line; assert only this project's attempts print, newest last, the total is their sum, and no escape codes appear.
+- [x] 2.2 Assert an empty ledger prints that there are no costs and exits `0`.
+- [x] 2.3 Assert `fx --help` lists `costs`.
 
 ## 3. Docs
 
