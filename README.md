@@ -137,7 +137,7 @@ fx go 12         # start or continue #12 until it needs you
 | Command | What it does |
 | --- | --- |
 | [`fx init`](#fx-init) | sets factory up in this repository |
-| [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same |
+| [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same. `--closed` lists closed issues instead |
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
@@ -180,9 +180,10 @@ Sets factory up in this repository. Run it again at any time; it offers only wha
 
 ```
 fx issues
+fx issues --closed
 ```
 
-Lists the repository's open issues and where each stands. It writes nothing. Running `fx` with no command does the same.
+Lists the repository's open issues and where each stands. It writes nothing. Running `fx` with no command does the same. `--closed` lists the closed issues instead, most recently closed first, in the same table; it shows no action for them, and like the open list it stops at 200.
 
 ```
  #   KIND         STAGE            TITLE                              COST

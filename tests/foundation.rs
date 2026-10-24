@@ -29,6 +29,45 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
 }
 
 #[test]
+fn closed_lists_closed_issues_most_recently_closed_first_in_place_of_open() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 5, "title": "Shipped last week", "state": "closed", "closedAt": "2026-10-17T09:00:00Z" },
+        { "number": 3, "title": "Shipped yesterday", "state": "closed", "closedAt": "2026-10-23T09:00:00Z" },
+        { "number": 7, "title": "Still open" },
+    ]));
+    let out = sandbox.fx(&["issues", "--closed"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    let at = |n: &str| {
+        shown
+            .find(&format!("\n{n} "))
+            .unwrap_or_else(|| panic!("{n} in {shown}"))
+    };
+    assert!(at("3") < at("5"), "{shown}");
+    assert!(!shown.contains("\n7 "), "{shown}");
+    let open = text(&sandbox.fx(&["issues"]));
+    assert!(open.contains("\n7 ") && !open.contains("\n3 "), "{open}");
+}
+
+#[test]
+fn a_closed_issue_shows_no_action_even_without_a_verdict() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 4, "title": "Done", "state": "closed", "closedAt": "2026-10-20T09:00:00Z" },
+    ]));
+    let shown = text(&sandbox.fx(&["issues", "--closed"]));
+    assert!(shown.contains("Done"), "{shown}");
+    assert!(!shown.contains("not triaged"), "{shown}");
+    assert!(!shown.contains("fx "), "{shown}");
+}
+
+#[test]
+fn the_closed_option_is_in_the_help() {
+    let sandbox = Sandbox::new(json!([]));
+    let shown = text(&sandbox.fx(&["issues", "--help"]));
+    assert!(shown.contains("--closed"), "{shown}");
+}
+
+#[test]
 fn bare_fx_lists_issues_like_fx_issues() {
     let sandbox = Sandbox::new(json!([
         { "number": 12, "title": "Reminders send twice", "labels": ["bug", "fx: needs you"] },

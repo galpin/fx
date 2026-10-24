@@ -279,6 +279,17 @@ fn all_with_nothing_to_triage_says_so() {
 }
 
 #[test]
+fn all_skips_a_closed_issue_with_no_verdict() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 4, "title": "Done", "body": "b", "state": "closed", "closedAt": "2026-10-20T09:00:00Z" },
+    ]));
+    let out = sandbox.fx(&["triage", "--all"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("Nothing to triage"), "{}", text(&out));
+    assert!(sandbox.issue(4)["comments"].is_null());
+}
+
+#[test]
 fn all_cannot_be_combined_with_numbers() {
     let sandbox = Sandbox::new(json!([{ "number": 1, "title": "One", "body": "a" }]));
     let out = sandbox.fx(&["triage", "--all", "1"]);

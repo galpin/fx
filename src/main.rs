@@ -35,8 +35,12 @@ struct Cli {
 enum Command {
     /// Set factory up in this repository
     Init,
-    /// List open issues and where each stands
-    Issues,
+    /// List open issues and where each stands. `--closed` lists the closed ones instead
+    Issues {
+        /// List closed issues, most recently closed first
+        #[arg(long)]
+        closed: bool,
+    },
     /// Check each issue is clear enough to work on, e.g. `fx triage 1 2 3`
     #[command(group(ArgGroup::new("target").required(true).args(["issues", "all"])))]
     Triage {
@@ -95,7 +99,7 @@ impl Ctx {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     out::catch_interrupts();
-    match run(cli.command.unwrap_or(Command::Issues)) {
+    match run(cli.command.unwrap_or(Command::Issues { closed: false })) {
         Ok(()) if out::interrupted() => ExitCode::from(130),
         Ok(()) => ExitCode::SUCCESS,
         Err(_) if out::interrupted() => ExitCode::from(130),
@@ -110,7 +114,7 @@ fn run(command: Command) -> Result<()> {
     let ctx = Ctx::load()?;
     match command {
         Command::Init => init::init(&ctx),
-        Command::Issues => issues::list(&ctx),
+        Command::Issues { closed } => issues::list(&ctx, closed),
         Command::Triage { issues, all: false } => triage_all(&ctx, issues, true),
         Command::Triage { all: true, .. } => {
             let issues = issues::untriaged(&ctx)?;
