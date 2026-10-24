@@ -10,7 +10,7 @@ name = "fx"
 path = "src/main.rs"
 
 [dependencies]
-agent-client-protocol = { version = "=3.4.0", features = ["process"] }
+agent-client-protocol = { version = "=3.4.0", features = ["process", "unstable_end_turn_token_usage"] }
 anstream = "=1.0.0"
 anstyle = "=1.0.14"
 anyhow = "=1.0.104"
@@ -20,7 +20,7 @@ jsonc-parser = { version = "=0.34.0", features = ["serde", "cst"] }
 rust-embed = "=8.13.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = { version = "=1.0.154", features = ["preserve_order"] }
-tokio = { version = "=1.54.0", features = ["rt", "macros", "time"] }
+tokio = { version = "=1.54.0", features = ["rt", "macros", "sync", "time"] }
 
 [dev-dependencies]
 libc = "=0.2.191"

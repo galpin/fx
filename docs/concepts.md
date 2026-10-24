@@ -343,7 +343,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 
 ## Commands
 
-**A change is named by its issue number, in every command.** One issue has at most one live change, so `12` is enough. Change ids exist only inside the log and the ledger; you never type one.
+**A change is named by its issue number, in every command.** One issue has at most one live change, so `12` is enough. There is no change id to type.
 
 | Command | What it does |
 | --- | --- |
@@ -419,13 +419,16 @@ Two changes **overlap** when their footprints share a requirement or a file. The
 The **estimate** is the range worked out at proposing. It goes on the `proposed` event, not in the ledger: `low`, `high` and the method that made it, or an explicit record that there was no estimate yet. An older `proposed` event that predates this record has no estimate field, which is different from no estimate yet.
 
 ```json
-{"at":"2026-10-20T14:02:11Z","project":"galpin/mekanoids","issue":12,"change":"c_7f3a","attempt":"a_91","stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","tokens":{"in":182000,"out":9400,"cache_read":640000},"usd":1.84,"secs":312,"outcome":"done","fx":"3f9c1ab"}
+{"at":1792504931000,"project":"galpin/mekanoids","issue":12,"attempt":3,"stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","usd":1.84,"secs":312,"outcome":"done","fx":"3f9c1ab","tokens":{"input":182000,"output":9400,"cache_read":640000,"cache_write":21000},"model_id":"claude-opus-4-5"}
 ```
 
 - **A line per attempt,** written when the attempt ends.
 - **The fx build is on every line.** `fx` is the commit the binary was built from, as a short SHA with `-dirty` appended when the tree had uncommitted changes, or the package version when built without git. Prompts and bundled skills ship inside the binary, so this tells a change in fx from a harder issue. It matches the commit `evals/results.tsv` records. The dirty marker is as of the last build, not of the tree now. An empty `fx` means the line was written before it was recorded.
 - **Append only.** Money spent is a fact; a line is never edited or removed.
-- **Costs only.** The event log stays the source of truth. Each line points back to it by change and attempt id, and the ledger can be rebuilt from the log.
+- **Costs only.** The event log stays the source of truth. Each line points back to it by project, issue and attempt number, and the ledger can be rebuilt from the log. A dropped and restarted issue keeps its attempt numbers counting up, so its two changes' lines stay apart.
+- **Time** is `at`, milliseconds since the Unix epoch.
+- **Tokens** are what the agent reported for each turn of the attempt, summed. A line has no `tokens` when the agent reported none, rather than zeros. Unlike `usd`, they stay comparable after a price change.
+- **The model** is the alias factory asked for, such as `opus`. `model_id` is the exact model the agent ran, recorded only when the agent reports it: `claude-agent-acp` does, on its usage updates. Lines written before `tokens` and `model_id` existed have neither, and still read.
 - **One file, across projects,** so it is easy to copy and to analyse with `jq`, DuckDB or a spreadsheet, without factory. It also gives a new project a history to estimate from.
 
 ### Event log

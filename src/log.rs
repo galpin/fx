@@ -79,6 +79,10 @@ pub enum Event {
         findings: Vec<Finding>,
         #[serde(default)]
         resolutions: Vec<Resolution>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tokens: Option<Tokens>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model_id: Option<String>,
     },
     // The tail of a failed check's output; the whole of it is in the transcript.
     Checked {
@@ -129,6 +133,19 @@ pub struct Cost {
     pub outcome: Outcome,
     #[serde(default)]
     pub fx: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<Tokens>,
+    // The exact model the agent ran, when it says; `model` is the alias asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tokens {
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
 }
 
 pub struct Log {
@@ -427,6 +444,8 @@ mod tests {
             secs: 1,
             outcome: Outcome::Done,
             fx: FX.into(),
+            tokens: None,
+            model_id: None,
         };
         let ended = Event::AttemptEnded {
             attempt: 1,
@@ -435,6 +454,8 @@ mod tests {
             usd: 0.5,
             secs: 1,
             fx: FX.into(),
+            tokens: None,
+            model_id: None,
             findings: Vec::new(),
             resolutions: Vec::new(),
         };
@@ -443,6 +464,34 @@ mod tests {
         let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
         assert!(!FX.is_empty());
         assert_eq!(line["fx"], FX);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn reads_lines_written_before_tokens() {
+        let home = home("old-tokens");
+        fs::write(
+            home.join("events.jsonl"),
+            "{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"type\":\"attempt_ended\",\"attempt\":1,\"outcome\":\"done\",\"summary\":\"s\",\"usd\":0.5,\"secs\":1}\n",
+        )
+        .unwrap();
+        fs::write(
+            home.join("costs.jsonl"),
+            "{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"attempt\":1,\"stage\":\"build\",\"role\":\"builder\",\"agent\":\"a\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":0.5,\"secs\":1,\"outcome\":\"done\"}\n",
+        )
+        .unwrap();
+        let log = Log::new(&home, "o/a");
+        assert!(matches!(
+            log.events(1).unwrap()[0],
+            Event::AttemptEnded {
+                tokens: None,
+                model_id: None,
+                ..
+            }
+        ));
+        let cost = &log.costs().unwrap()[0];
+        assert_eq!((cost.tokens, cost.model_id.as_deref()), (None, None));
+        assert_eq!(cost.usd, 0.5);
         fs::remove_dir_all(home).unwrap();
     }
 
