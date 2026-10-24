@@ -2,11 +2,16 @@
 
 ### Requirement: The cost ledger
 
-Every attempt's cost SHALL also be appended, as a flat line, to `~/.factory/costs.jsonl`: time, project, issue, attempt, stage, role, agent, model, tier, US dollars, seconds and outcome. When the agent reports them, the line SHALL also hold `tokens`, the input, output, cache read and cache write tokens summed over every turn of the attempt, and `model_id`, the exact model the agent ran, next to `model`, the alias asked for. When the agent reports no usage the line SHALL have no `tokens` field, and SHALL NOT hold zeros in its place. When it reports no exact model the line SHALL have no `model_id`. The matching `AttemptEnded` event SHALL hold the same `tokens` and `model_id`. The ledger SHALL be append-only and SHALL be rebuildable from the event log.
+Every attempt's cost SHALL also be appended, as a flat line, to `~/.factory/costs.jsonl`: time, project, issue, attempt, stage, role, agent, model, tier, US dollars, seconds, outcome and the fx build. The fx build SHALL be the commit `fx` was built from, as a short SHA with `-dirty` appended when the tree had uncommitted changes, or the package version when built without git. The same fx build SHALL be recorded on the attempt's `attempt_ended` event. When the agent reports them, the line SHALL also hold `tokens`, the input, output, cache read and cache write tokens summed over every turn of the attempt, and `model_id`, the exact model the agent ran, next to `model`, the alias asked for. When the agent reports no usage the line SHALL have no `tokens` field, and SHALL NOT hold zeros in its place. When it reports no exact model the line SHALL have no `model_id`. The matching `AttemptEnded` event SHALL hold the same `tokens` and `model_id`. The ledger SHALL be append-only and SHALL be rebuildable from the event log.
 
 #### Scenario: An attempt ends
 - **WHEN** a bot's attempt ends
-- **THEN** one line with its cost is appended to the ledger
+- **THEN** one line with its cost and the fx build is appended to the ledger
+- **AND** the attempt's `attempt_ended` event carries the same fx build
+
+#### Scenario: Built without git
+- **WHEN** `fx` is built from a source tree with no `.git`
+- **THEN** its fx build is the package version
 
 #### Scenario: An agent reports usage
 - **WHEN** an attempt ends and its agent reported usage
