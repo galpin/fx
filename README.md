@@ -233,7 +233,8 @@ Starts or continues #12's change until it needs you, asking you at each stop. Wi
 1. **Triages first** when #12 has no fresh `ready` verdict. Any other verdict ends the command there.
 2. **Queues** #12 by labelling it `fx: queued`, and makes its change, a branch and a worktree from your current branch. factory never touches your own checkout.
 3. **Proposes** it, labelled `fx: proposing`. The proposer reproduces a bug first, then writes the OpenSpec proposal. factory works out the estimate from past costs, and predicts the files and requirements the change will touch. It warns you about any other change in flight that touches the same ones.
-4. **Asks** `Approve? [y]es / [r]evise / [d]rop / [l]ater`, after printing the proposal's summary, its estimate and its overlaps, and the pull request's link. The issue is labelled `fx: proposed` and `fx: needs you` while it waits.
+4. **Asks** `Approve? [y]es / [o]pen / [r]evise / [d]rop / [l]ater`, after printing the proposal's summary, its estimate and its overlaps, and the pull request's link. The issue is labelled `fx: proposed` and `fx: needs you` while it waits.
+   - **open** opens the pull request in your browser and asks again;
    - **revise** asks for your notes, proposes again, and asks again;
    - **drop** does what `fx drop 12` does;
    - **yes** assigns the issue to you and carries on.
@@ -246,11 +247,11 @@ The rest of the process, in order:
 1. **Build**, labelled `fx: building`. One builder works through the proposal's tasks in the change's worktree.
 2. **Checks.** factory runs your checks itself. A failure gets up to two fix steps, the second on a stronger tier, before the lead decides.
 3. **Verify.** When the change alters behaviour, the verifier drives your app with the verify skill.
-4. **Checkpoint**, when `checkpoints` is `after build`: `Go on? [y]es / [r]evise / [l]ater`, after printing the pull request's link. Revise asks for notes and adds a step that makes them.
+4. **Checkpoint**, when `checkpoints` is `after build`: `Go on? [y]es / [o]pen / [r]evise / [l]ater`, after printing the pull request's link. **Open** opens the pull request in your browser and asks again. Revise asks for notes and adds a step that makes them.
 5. **Review.** Reviewers that didn't write the change read it. A builder fixes their findings, or the lead waives them with a reason.
 6. **Checks and verify again**, after the fixes.
 7. **Message.** The scribe writes the Conventional Commit message.
-8. **Asks** `Merge? [y]es / [e]dit message / [r]evise / [l]ater`. At that moment factory marks the pull request ready for review, prints its link, and labels the issue `fx: ready to merge` and `fx: needs you`. **Revise** asks for your notes, turns the pull request back into a draft and adds a step that makes them; it is marked ready again when the change reaches `Merge?` again. Yes carries on as `fx merge 12`.
+8. **Asks** `Merge? [y]es / [o]pen / [e]dit message / [r]evise / [l]ater`. **Open** opens the pull request in your browser and asks again. At that moment factory marks the pull request ready for review, prints its link, and labels the issue `fx: ready to merge` and `fx: needs you`. **Revise** asks for your notes, turns the pull request back into a draft and adds a step that makes them; it is marked ready again when the change reaches `Merge?` again. Yes carries on as `fx merge 12`.
 
 Along the way:
 - **Questions.** When the lead needs you, it prints the pull request's link, then asks with numbered options and its recommendation marked, or you answer in your own words.
@@ -293,7 +294,7 @@ fx merge 12
 
 Lands #12's change, once it's ready.
 
-1. **Shows the commit message** and asks `Merge? [y]es / [e]dit message / [r]evise / [l]ater`. An edited message must still be a Conventional Commit, and is kept. **Revise** asks for your notes, turns the pull request back into a draft and makes them as a builder step, then runs verify, review and the message again before it asks you once more. A revision here is never merged under the old message.
+1. **Shows the commit message** and asks `Merge? [y]es / [o]pen / [e]dit message / [r]evise / [l]ater`. **Open** opens the pull request in your browser and asks again. An edited message must still be a Conventional Commit, and is kept. **Revise** asks for your notes, turns the pull request back into a draft and makes them as a builder step, then runs verify, review and the message again before it asks you once more. A revision here is never merged under the old message.
 2. **Rebases** the change onto the base branch's current tip on `origin`. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
 3. **Runs the checks again** on the rebased change.
 4. **Updates the pull request.** The change and its archived proposal are pushed on the change's own branch, to the draft pull request opened when the change was proposed (or to a new one, if there is none), which is already ready for review from the moment `Merge?` was asked (factory marks it ready first if it is somehow a draft). `fx` prints the pull request's address when it shows you the proposal, the checkpoint and `Merge?`; it keeps the address in the event log.
