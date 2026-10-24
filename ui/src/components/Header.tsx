@@ -1,5 +1,5 @@
 import { Activity as ActivityIcon, Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { View } from '@/App'
 
@@ -17,14 +17,20 @@ type Props = {
 
 export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity }: Props) {
   const [replay, setReplay] = useState(0)
+  const playing = useRef(false)
+  const play = () => {
+    if (playing.current) return
+    playing.current = true
+    setReplay((n) => n + 1)
+  }
   useEffect(() => {
-    const id = setInterval(() => setReplay((n) => n + 1), 40_000)
+    const id = setInterval(play, 40_000)
     return () => clearInterval(id)
   }, [])
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
-      <div className="flex items-center gap-2">
-        <svg key={replay} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className={replay ? 'mark-stir' : undefined}>
+      <div onMouseEnter={play} className="flex items-center gap-2">
+        <svg key={replay} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className={replay ? 'mark-stir' : undefined} onAnimationEnd={() => (playing.current = false)}>
           <circle cx="7" cy="13" r="2.4" fill="var(--foreground)" />
           <circle cx="12" cy="8" r="1.6" fill="var(--foreground)" />
           <circle cx="16.5" cy="14" r="2" fill="var(--foreground)" />
