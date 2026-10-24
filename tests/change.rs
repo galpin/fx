@@ -120,6 +120,33 @@ fn proposes_then_waits_for_approval_without_a_terminal() {
 }
 
 #[test]
+fn records_the_base_commit_and_the_fx_build() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    let base = git(&sandbox.repo, &["rev-parse", "main"]);
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let events = sandbox.events();
+    let started = events.iter().find(|e| e["type"] == "started").unwrap();
+    assert_eq!(started["base"], "main");
+    assert_eq!(started["base_sha"], base);
+    let ended: Vec<&str> = events
+        .iter()
+        .filter(|e| e["type"] == "attempt_ended")
+        .map(|e| e["fx"].as_str().unwrap())
+        .collect();
+    let costs = std::fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap();
+    let ledger: Vec<Value> = costs
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert!(!ended[0].is_empty());
+    assert_eq!(ledger.len(), ended.len());
+    for (line, fx) in ledger.iter().zip(&ended) {
+        assert_eq!(line["fx"], *fx);
+    }
+}
+
+#[test]
 fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
     let sandbox = sandbox(json!([
         ready_bug(),

@@ -65,7 +65,10 @@ impl Change {
 // The change the events describe, from its `Started` on. `verify` and `checkpoint` are whether the
 // settings ask for a verify step and a checkpoint after the build.
 pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> {
-    let Some(Event::Started { branch, base, yolo }) = events.first() else {
+    let Some(Event::Started {
+        branch, base, yolo, ..
+    }) = events.first()
+    else {
         return None;
     };
     let mut change = Change {
@@ -327,6 +330,7 @@ mod tests {
         Event::Started {
             branch: "fx/12-x".into(),
             base: "main".into(),
+            base_sha: String::new(),
             yolo,
         }
     }
@@ -345,6 +349,7 @@ mod tests {
                 summary: "s".into(),
                 usd: 0.0,
                 secs: 0,
+                fx: String::new(),
                 findings,
                 resolutions: Vec::new(),
             },
