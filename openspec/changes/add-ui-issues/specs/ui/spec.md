@@ -30,7 +30,7 @@ The Issues view SHALL show the backlog (open issues not queued and without a liv
 
 #### Scenario: A long backlog
 - **WHEN** the backlog sits beside the reader, is longer than the window, and the person scrolls it
-- **THEN** only the backlog moves; scrolling the reader leaves the backlog where it is
+- **THEN** only the backlog moves, and scrolling past its end does not scroll the reader; scrolling the reader leaves the backlog where it is
 
 #### Scenario: Untrusted body
 - **WHEN** an issue's body holds a script tag

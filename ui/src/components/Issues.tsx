@@ -36,7 +36,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
           <span className="text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
         </div>
-        <ol ref={list} className="m-0 flex-1 list-none overflow-auto border-t border-input p-0">
+        <ol ref={list} className="m-0 flex-1 list-none overflow-auto overscroll-contain border-t border-input p-0">
           {backlog.map((i) => (
             <li key={i.number} className="border-b border-border">
               <button
