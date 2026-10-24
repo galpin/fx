@@ -168,6 +168,24 @@ fn costs_totals_each_issue_before_the_project_total() {
 }
 
 #[test]
+fn costs_prints_a_long_model_name_whole() {
+    let sandbox = Sandbox::new(json!([]));
+    std::fs::write(
+        sandbox.home.join("costs.jsonl"),
+        r#"{"at":10,"project":"test/app","issue":7,"attempt":1,"stage":"build","role":"builder","agent":"claude","model":"claude-fable-5-1-extended-thinking","tier":"strong","usd":0.5,"secs":30,"outcome":"done"}"#.to_string()
+            + "\n",
+    )
+    .unwrap();
+    let out = sandbox.fx(&["costs"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    assert!(
+        shown.contains("claude-fable-5-1-extended-thinking "),
+        "{shown}"
+    );
+}
+
+#[test]
 fn costs_with_nothing_recorded_says_so_and_exits_successfully() {
     let sandbox = Sandbox::new(json!([]));
     let out = sandbox.fx(&["costs"]);
