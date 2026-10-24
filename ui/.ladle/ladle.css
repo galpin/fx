@@ -1,4 +1,3 @@
 @import "../src/styles/index.css";
 @source "../src";
-@source "../src/stories";
 .ladle-main { background: var(--background); }

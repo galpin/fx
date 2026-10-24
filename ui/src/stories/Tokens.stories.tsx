@@ -1,6 +1,7 @@
 import type { StoryDefault } from '@ladle/react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import tokens from '@/styles/tokens.css?raw'
 
 export default { title: 'Design language' } satisfies StoryDefault
 
@@ -24,15 +25,38 @@ const colours: [string, string][] = [
   ['diff-del-foreground', 'Removed lines'],
 ]
 
+const values = (selector: string) => {
+  const start = tokens.indexOf(`${selector} {`)
+  if (start < 0) throw new Error(`tokens.css has no "${selector} {" block`)
+  const block = tokens.slice(start, tokens.indexOf('}', start))
+  return new Map([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+}
+const latte = values(':root')
+const mocha = new Map([...latte, ...values('.dark')])
+const resolve = (theme: Map<string, string>, name: string): string => {
+  const value = theme.get(name) ?? ''
+  const ref = /^var\(--([\w-]+)\)$/.exec(value)
+  return ref ? resolve(theme, ref[1]) : value
+}
+
+const Swatch = ({ value, label }: { value: string; label: string }) => (
+  <span className="flex flex-col items-center gap-1">
+    <span className="h-10 w-20 rounded-md border border-border" style={{ background: value }} />
+    <span className="font-mono text-xs text-muted-foreground">{label}</span>
+    <span className="font-mono text-xs">{value}</span>
+  </span>
+)
+
 export const Colours = () => (
-  <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+  <div className="flex flex-col gap-4">
     {colours.map(([name, use]) => (
-      <div key={name} className="flex items-center gap-3">
-        <span className="size-10 shrink-0 rounded-md border border-border" style={{ background: `var(--${name})` }} />
-        <span className="flex min-w-0 flex-col">
+      <div key={name} className="flex items-center gap-6">
+        <span className="flex w-[240px] shrink-0 flex-col">
           <span className="font-mono text-xs">--{name}</span>
           <span className="text-[13px] text-muted-foreground">{use}</span>
         </span>
+        <Swatch value={resolve(latte, name)} label="Latte" />
+        <Swatch value={resolve(mocha, name)} label="Mocha" />
       </div>
     ))}
   </div>

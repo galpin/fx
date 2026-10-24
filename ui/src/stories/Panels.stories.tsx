@@ -15,8 +15,8 @@ export default { title: 'Views' } satisfies StoryDefault
 const nothing = () => {}
 const ok = async () => true
 
-const panel = (queueOpen: boolean) => (
-  <Running runs={runs} queue={queue} titles={titles} limit={2} running={1} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
+const panel = (queueOpen: boolean, live = runs, queued = queue) => (
+  <Running runs={live} queue={queued} titles={titles} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
 )
 
 export const HeaderBar = () => (
@@ -99,7 +99,7 @@ export const AgentsView = () => (
 
 export const EmptyAgentsView = () => (
   <div className="relative h-[480px] overflow-hidden rounded-lg border border-input bg-floor">
-    <Agents runs={[]} queue={[]} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty onOpenIssues={nothing} panel={null} />
+    <Agents runs={[]} queue={[]} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty onOpenIssues={nothing} panel={panel(false, [], [])} />
   </div>
 )
 
