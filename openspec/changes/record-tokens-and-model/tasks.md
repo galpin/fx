@@ -15,5 +15,5 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Fix the ledger example and the bullets under it in docs/concepts.md: new token names, no `change`, numeric `attempt` and `at`, `model_id`, and a note that the exact model is recorded only when the agent reports it.
-- [ ] 4.2 Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test` and `openspec validate record-tokens-and-model --strict`.
+- [x] 4.1 Fix the ledger example and the bullets under it in docs/concepts.md: new token names, no `change`, numeric `attempt` and `at`, `model_id`, and a note that the exact model is recorded only when the agent reports it.
+- [x] 4.2 Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test` and `openspec validate record-tokens-and-model --strict`.

@@ -140,7 +140,6 @@ pub struct Cost {
     pub model_id: Option<String>,
 }
 
-// What an attempt's turns used, summed, as the agent reported it.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tokens {
     pub input: u64,

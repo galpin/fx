@@ -17,7 +17,7 @@ Checked in `claude-agent-acp` 0.89.1 (dist/acp-agent.js):
 
 **Name of the model field.** `model` stays the requested alias, so existing readers and `jq` queries keep working. `model_id` is new.
 
-**`bot.rs`.** The `end` closure takes a small `Spent { usd, tokens, model_id }` built from the `Reply` instead of a bare `usd`. The path where the agent fails before replying passes the default, so those lines carry no tokens.
+**`bot.rs`.** The `end` closure takes the `Reply` instead of a bare `usd`, and reads `cost`, `tokens` and `model_id` from it. The path where the agent fails before replying passes `Reply::default()`, so those lines carry no tokens.
 
 **`change` id.** Dropped from the docs. Nothing in the code keys on a change id, and a restart is already visible in the log as `Dropped` followed by a new `AttemptStarted`. Writing one would need a new id scheme that no reader uses.
 

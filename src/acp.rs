@@ -151,23 +151,20 @@ pub fn converse(
                                 // An agent that ignores the cancel is left behind.
                                 () = tokio::time::sleep(Duration::from_secs(5)), if cancelled => break,
                             };
-                            match message {
-                                SessionMessage::SessionMessage(dispatch) => {
-                                    MatchDispatch::new(dispatch)
-                                        .if_request(
-                                            async |request: RequestPermissionRequest, responder| {
-                                                responder.respond(permit(&request, read_only))
-                                            },
-                                        )
-                                        .await
-                                        .if_notification(async |n: SessionNotification| {
-                                            record(&mut reply, &mut tools, n.update, &log);
-                                            Ok(())
-                                        })
-                                        .await
-                                        .otherwise_ignore()?
-                                }
-                                _ => {}
+                            if let SessionMessage::SessionMessage(dispatch) = message {
+                                MatchDispatch::new(dispatch)
+                                    .if_request(
+                                        async |request: RequestPermissionRequest, responder| {
+                                            responder.respond(permit(&request, read_only))
+                                        },
+                                    )
+                                    .await
+                                    .if_notification(async |n: SessionNotification| {
+                                        record(&mut reply, &mut tools, n.update, &log);
+                                        Ok(())
+                                    })
+                                    .await
+                                    .otherwise_ignore()?
                             }
                         }
                         if reply.stopped.is_some() || cancelled {
