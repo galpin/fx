@@ -148,6 +148,37 @@ pub struct Tokens {
     pub cache_write: u64,
 }
 
+// The other kind of line in `costs.jsonl`: the range proposing estimated. It is not spending.
+#[derive(Serialize, Deserialize)]
+struct EstimateLine {
+    at: u64,
+    project: String,
+    issue: u64,
+    estimate: Range,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Range {
+    low: f64,
+    high: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Line {
+    Estimate(EstimateLine),
+    Cost(Cost),
+}
+
+impl Line {
+    fn project(&self) -> &str {
+        match self {
+            Line::Estimate(e) => &e.project,
+            Line::Cost(c) => &c.project,
+        }
+    }
+}
+
 pub struct Log {
     events: PathBuf,
     costs: PathBuf,
@@ -181,6 +212,30 @@ impl Log {
         append_line(&self.costs, &cost)
     }
 
+    // The proposal and, when it has an estimate, its ledger line, together.
+    pub fn propose(&self, issue: u64, event: Event) -> Result<()> {
+        let range = match &event {
+            Event::Proposed {
+                estimate: Some(Estimate::Range { low, high, .. }),
+                ..
+            } => Some((*low, *high)),
+            _ => None,
+        };
+        self.append(issue, event)?;
+        let Some((low, high)) = range else {
+            return Ok(());
+        };
+        append_line(
+            &self.costs,
+            &EstimateLine {
+                at: now(),
+                project: self.project.clone(),
+                issue,
+                estimate: Range { low, high },
+            },
+        )
+    }
+
     pub fn records(&self) -> Result<Vec<Record>> {
         read_lines(&self.events, |r: &Record| r.project == self.project)
     }
@@ -195,7 +250,14 @@ impl Log {
     }
 
     pub fn costs(&self) -> Result<Vec<Cost>> {
-        read_lines(&self.costs, |c: &Cost| c.project == self.project)
+        let lines = read_lines(&self.costs, |l: &Line| l.project() == self.project)?;
+        Ok(lines
+            .into_iter()
+            .filter_map(|line| match line {
+                Line::Cost(cost) => Some(cost),
+                Line::Estimate(_) => None,
+            })
+            .collect())
     }
 
     pub fn project(&self) -> &str {
@@ -363,6 +425,73 @@ mod tests {
             files: vec![],
             estimate,
         }
+    }
+
+    fn range(low: f64, high: f64) -> Estimate {
+        Estimate::Range {
+            low,
+            high,
+            method: ESTIMATE_METHOD.into(),
+        }
+    }
+
+    fn ledger(home: &Path) -> Vec<serde_json::Value> {
+        fs::read_to_string(home.join("costs.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_proposal_with_an_estimate_adds_a_ledger_line() {
+        let home = home("estimate");
+        let log = Log::new(&home, "o/a");
+        log.propose(7, proposed_with(Some(range(1.0, 3.0))))
+            .unwrap();
+        let lines = ledger(&home);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["project"], "o/a");
+        assert_eq!(lines[0]["issue"], 7);
+        assert_eq!(lines[0]["estimate"]["low"], 1.0);
+        assert_eq!(lines[0]["estimate"]["high"], 3.0);
+        assert!(lines[0]["at"].is_u64());
+        assert_eq!(
+            log.events(7).unwrap(),
+            [proposed_with(Some(range(1.0, 3.0)))]
+        );
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn a_proposal_without_an_estimate_adds_no_ledger_line() {
+        let home = home("no-estimate");
+        let log = Log::new(&home, "o/a");
+        let none = Estimate::Unavailable {
+            method: ESTIMATE_METHOD.into(),
+        };
+        log.propose(7, proposed_with(Some(none))).unwrap();
+        log.propose(8, proposed_with(None)).unwrap();
+        assert!(ledger(&home).is_empty());
+        assert_eq!(log.events(7).unwrap().len(), 1);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn costs_skip_estimate_lines() {
+        let home = home("skip-estimate");
+        let attempt = "{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"attempt\":1,\"stage\":\"propose\",\"role\":\"proposer\",\"agent\":\"a\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":0.5,\"secs\":1,\"outcome\":\"done\"}\n";
+        let estimate =
+            "{\"at\":2,\"project\":\"o/a\",\"issue\":1,\"estimate\":{\"low\":1.0,\"high\":3.0}}\n";
+        fs::write(
+            home.join("costs.jsonl"),
+            format!("{attempt}{estimate}{attempt}"),
+        )
+        .unwrap();
+        let costs = Log::new(&home, "o/a").costs().unwrap();
+        assert_eq!(costs.len(), 2);
+        assert!(Log::new(&home, "o/b").costs().unwrap().is_empty());
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]
