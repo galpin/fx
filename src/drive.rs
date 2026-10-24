@@ -2,7 +2,7 @@ use crate::bot::{self, Ended, Job, Report};
 use crate::change::{self, BUDGET, Change, Next};
 use crate::gh::{Issue, Phase};
 use crate::git::{self, git};
-use crate::log::{self, Event};
+use crate::log::{self, ESTIMATE_METHOD, Estimate, Event, Log};
 use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
 use crate::settings::{Checkpoints, Tier};
 use crate::{Ctx, merge, out, triage};
@@ -532,17 +532,16 @@ impl Steps<'_> {
                 summary: propose.summary.clone(),
                 tier: propose.tier,
                 files: propose.files.clone(),
+                estimate: Some(estimate(&self.ctx.log)?),
             },
         )?;
         Ok(true)
     }
 
-    fn show_estimate(&self) -> Result<()> {
-        match estimate(self.ctx)? {
-            Some((low, high)) => out::detail(&format!("estimate ${low:.2} to ${high:.2}")),
-            None => out::detail("no estimate yet: it needs five merged changes in this project"),
+    fn show_estimate(&self) {
+        if let Some(line) = self.change.estimate.as_ref().map(estimate_line) {
+            out::detail(&line);
         }
-        Ok(())
     }
 
     fn approve(&self, skip_approval: bool) -> Result<bool> {
@@ -552,7 +551,7 @@ impl Steps<'_> {
                 .log
                 .append(self.number, Event::Approved { automatic: true })?;
             out::done(&format!("proposed #{}: {}", self.number, change.summary));
-            self.show_estimate()?;
+            self.show_estimate();
             return Ok(true);
         }
         out::heading(&format!("#{} {}", self.number, self.issue.title));
@@ -567,7 +566,7 @@ impl Steps<'_> {
             ));
         }
         self.show_pull();
-        self.show_estimate()?;
+        self.show_estimate();
         for (other, files) in overlaps(self.ctx, self.number, &change.files)? {
             out::waiting(&format!("#{other} is also changing {}", files.join(", ")));
         }
@@ -926,18 +925,18 @@ pub(crate) fn spent(ctx: &Ctx, number: u64) -> Result<f64> {
 
 // Half to one and a half times the median cost of the project's last ten merged changes, once five
 // have merged.
-fn estimate(ctx: &Ctx) -> Result<Option<(f64, f64)>> {
-    let merged: Vec<u64> = ctx
-        .log
+fn estimate(log: &Log) -> Result<Estimate> {
+    let method = ESTIMATE_METHOD.to_string();
+    let merged: Vec<u64> = log
         .records()?
         .iter()
         .filter(|r| matches!(r.event, Event::Merged { .. }))
         .map(|r| r.issue)
         .collect();
     if merged.len() < 5 {
-        return Ok(None);
+        return Ok(Estimate::Unavailable { method });
     }
-    let costs = ctx.log.costs()?;
+    let costs = log.costs()?;
     let mut totals: Vec<f64> = merged
         .iter()
         .rev()
@@ -952,7 +951,20 @@ fn estimate(ctx: &Ctx) -> Result<Option<(f64, f64)>> {
         .collect();
     totals.sort_by(f64::total_cmp);
     let median = totals[totals.len() / 2];
-    Ok(Some((median * 0.5, median * 1.5)))
+    Ok(Estimate::Range {
+        low: median * 0.5,
+        high: median * 1.5,
+        method,
+    })
+}
+
+fn estimate_line(estimate: &Estimate) -> String {
+    match estimate {
+        Estimate::Range { low, high, .. } => format!("estimate ${low:.2} to ${high:.2}"),
+        Estimate::Unavailable { .. } => {
+            "no estimate yet: it needs five merged changes in this project".into()
+        }
+    }
 }
 
 // The other live changes that touch any of `files`, with the files they share.
@@ -1046,6 +1058,81 @@ mod tests {
         assert!(conventional("fixes: the bug").is_err());
         assert!(conventional("fix(): x").is_err());
         assert!(conventional(&format!("fix: {}", "x".repeat(80))).is_err());
+    }
+
+    fn merge_with_cost(log: &Log, issue: u64, usd: f64) {
+        log.append(issue, Event::Merged { commit: "c".into() })
+            .unwrap();
+        let cost = log::Cost {
+            at: 0,
+            project: "o/a".into(),
+            issue,
+            attempt: 1,
+            stage: Stage::Build,
+            role: Role::Builder,
+            agent: "a".into(),
+            model: "m".into(),
+            tier: Tier::Standard,
+            usd,
+            secs: 1,
+            outcome: Outcome::Done,
+        };
+        log.end_attempt(
+            Event::Checked {
+                failed: None,
+                output: String::new(),
+            },
+            cost,
+        )
+        .unwrap();
+    }
+
+    fn log_in(name: &str) -> (std::path::PathBuf, Log) {
+        let home = std::env::temp_dir().join(format!("fx-drive-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let log = Log::new(&home, "o/a");
+        (home, log)
+    }
+
+    #[test]
+    fn records_a_range_from_the_median_of_merged_costs() {
+        let (home, log) = log_in("range");
+        for issue in 1..=5 {
+            merge_with_cost(&log, issue, 2.0);
+        }
+        let method = ESTIMATE_METHOD.to_string();
+        let recorded = estimate(&log).unwrap();
+        assert_eq!(
+            recorded,
+            Estimate::Range {
+                low: 1.0,
+                high: 3.0,
+                method: method.clone()
+            }
+        );
+        for issue in 6..=15 {
+            merge_with_cost(&log, issue, 4.0);
+        }
+        assert_ne!(estimate(&log).unwrap(), recorded);
+        assert_eq!(estimate_line(&recorded), "estimate $1.00 to $3.00");
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn records_that_there_was_no_estimate_yet() {
+        let (home, log) = log_in("none");
+        for issue in 1..=4 {
+            merge_with_cost(&log, issue, 2.0);
+        }
+        let recorded = estimate(&log).unwrap();
+        assert_eq!(
+            recorded,
+            Estimate::Unavailable {
+                method: ESTIMATE_METHOD.into()
+            }
+        );
+        assert!(estimate_line(&recorded).starts_with("no estimate yet"));
+        std::fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

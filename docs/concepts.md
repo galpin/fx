@@ -414,15 +414,15 @@ Two changes **overlap** when their footprints share a requirement or a file. The
 
 ### Cost
 
-**Cost** is what bots actually spent, recorded for each attempt. The **estimate** is the range worked out at proposing.
+**Cost** is what bots actually spent, recorded for each attempt in the **cost ledger**, `~/.factory/costs.jsonl`: one file for every project, one JSON object per line.
 
-Both go in the **cost ledger**, `~/.factory/costs.jsonl`: one file for every project, one JSON object per line.
+The **estimate** is the range worked out at proposing. It goes on the `proposed` event, not in the ledger: `low`, `high` and the method that made it, or an explicit record that there was no estimate yet. An older `proposed` event that predates this record has no estimate field, which is different from no estimate yet.
 
 ```json
 {"at":"2026-10-20T14:02:11Z","project":"galpin/mekanoids","issue":12,"change":"c_7f3a","attempt":"a_91","stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","tokens":{"in":182000,"out":9400,"cache_read":640000},"usd":1.84,"secs":312,"outcome":"done"}
 ```
 
-- **A line per attempt,** written when the attempt ends. Proposing adds one more line, with the change's estimate, so the two can be compared.
+- **A line per attempt,** written when the attempt ends.
 - **Append only.** Money spent is a fact; a line is never edited or removed.
 - **Costs only.** The event log stays the source of truth. Each line points back to it by change and attempt id, and the ledger can be rebuilt from the log.
 - **One file, across projects,** so it is easy to copy and to analyse with `jq`, DuckDB or a spreadsheet, without factory. It also gives a new project a history to estimate from.

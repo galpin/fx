@@ -1,4 +1,4 @@
-use crate::log::Event;
+use crate::log::{Estimate, Event};
 use crate::report::{Finding, LeadCall, Outcome, Question, Resolution, Stage};
 use crate::settings::Tier;
 use std::collections::{HashMap, HashSet};
@@ -35,6 +35,7 @@ pub struct Change {
     pub summary: String,
     pub tier: Tier,
     pub files: Vec<String>,
+    pub estimate: Option<Estimate>,
     pub calls: u32,
     pub findings: Vec<Finding>,
     pub resolved: HashSet<u32>,
@@ -81,6 +82,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
         summary: String::new(),
         tier: Tier::Standard,
         files: Vec::new(),
+        estimate: None,
         calls: 0,
         findings: Vec::new(),
         resolved: HashSet::new(),
@@ -118,11 +120,13 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                 summary,
                 tier,
                 files,
+                estimate,
             } => {
                 change.proposal = Some(proposal.clone());
                 change.summary = summary.clone();
                 change.tier = *tier;
                 change.files = files.clone();
+                change.estimate = estimate.clone();
                 change.next = Next::Approve;
             }
             Event::Approved { .. } => {
@@ -353,6 +357,7 @@ mod tests {
             summary: "s".into(),
             tier: Tier::Standard,
             files: vec![],
+            estimate: None,
         }
     }
 
