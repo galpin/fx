@@ -3,8 +3,9 @@
 //
 // usage: fake_agent <script.json>
 // The script is {"turns": [{"when": "text", "writes": [{"path", "content"}], "run": [["git", ...]],
-// "commit": "msg", "permission": true, "reply": "text", "delay_ms": 0}]}. A prompt plays the first unplayed turn
-// whose `when` it contains.
+// "commit": "msg", "permission": true, "reply": "text", "delay_ms": 0, "usage": {"inputTokens", ...},
+// "model": "claude-x"}]}. A prompt plays the first unplayed turn whose `when` it contains. `usage` goes
+// on the prompt's response as is, and `model` on its usage update as `_claude/model`.
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::io::{BufRead, Write, stdin, stdout};
@@ -25,6 +26,8 @@ struct Turn {
     reply: String,
     #[serde(default)]
     delay_ms: u64,
+    usage: Option<Value>,
+    model: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +121,7 @@ fn main() {
                     .iter()
                     .enumerate()
                     .position(|(i, t)| !played[i] && text.contains(&t.when));
+                let turn = index.map(|i| &turns[i]);
                 let reply = match index {
                     None => "The script has no turn for this prompt.".to_string(),
                     Some(i) => {
@@ -137,13 +141,20 @@ fn main() {
                         "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": reply } }
                     }}),
                 );
+                let mut usage = json!({ "sessionUpdate": "usage_update", "used": 10, "size": 1000, "cost": { "amount": 0.25, "currency": "USD" } });
+                if let Some(model) = turn.and_then(|t| t.model.as_ref()) {
+                    usage["_meta"] = json!({ "_claude/model": model });
+                }
                 send(
                     json!({ "jsonrpc": "2.0", "method": "session/update", "params": {
-                        "sessionId": "s1",
-                        "update": { "sessionUpdate": "usage_update", "used": 10, "size": 1000, "cost": { "amount": 0.25, "currency": "USD" } }
+                        "sessionId": "s1", "update": usage
                     }}),
                 );
-                json!({ "stopReason": "end_turn" })
+                let mut response = json!({ "stopReason": "end_turn" });
+                if let Some(tokens) = turn.and_then(|t| t.usage.clone()) {
+                    response["usage"] = tokens;
+                }
+                response
             }
             _ => {
                 send(

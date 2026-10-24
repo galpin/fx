@@ -5,8 +5,8 @@
 
 ## 2. Capture it
 
-- [ ] 2.1 Teach examples/fake_agent.rs to answer with per-turn `usage` and a `_claude/model` meta on its usage update, both optional in the script, so a script can omit them.
-- [ ] 2.2 In src/acp.rs send the prompt from the connection so the response's `usage` is kept, as in design.md, then drain queued updates before ending the turn. Sum usage over turns into `Reply.tokens`, and keep the last model as `Reply.model_id`. Run `cargo test`.
+- [x] 2.1 Teach examples/fake_agent.rs to answer with per-turn `usage` and a `_claude/model` meta on its usage update, both optional in the script, so a script can omit them.
+- [x] 2.2 In src/acp.rs send the prompt from the connection so the response's `usage` is kept, as in design.md, then drain queued updates before ending the turn. Sum usage over turns into `Reply.tokens`, and keep the last model as `Reply.model_id`. Run `cargo test`.
 
 ## 3. Write it
 

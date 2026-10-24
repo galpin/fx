@@ -1,15 +1,16 @@
+use crate::log::Tokens;
 use crate::out;
 use crate::settings::Agent;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::schema::v1::{
     CancelNotification, ContentBlock, ContentChunk, InitializeRequest, NewSessionRequest,
-    PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest,
+    PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
     RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigKind, SessionConfigOption,
     SessionConfigOptionCategory, SessionConfigSelectOption, SessionConfigSelectOptions,
     SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
-    StopReason, ToolCallContent, ToolCallStatus, ToolKind,
+    StopReason, ToolCallContent, ToolCallStatus, ToolKind, Usage,
 };
-use agent_client_protocol::util::MatchDispatch;
+use agent_client_protocol::util::{MatchDispatch, internal_error};
 use agent_client_protocol::{AcpAgent, Client, LineDirection, SessionMessage};
 use anyhow::{Result, anyhow};
 use std::collections::BTreeMap;
@@ -26,6 +27,8 @@ use std::time::Duration;
 pub struct Reply {
     pub text: String,
     pub cost: f64,
+    pub tokens: Option<Tokens>,
+    pub model_id: Option<String>,
     // Set when the turn ended for any reason other than end_turn.
     pub stopped: Option<String>,
 }
@@ -110,16 +113,34 @@ pub fn converse(
                     let _ = writeln!(log.lock().unwrap(), "model: {model}");
                     prompted.store(true, Ordering::SeqCst);
                     let mut prompt = first;
-                    let mut cost = 0.0;
+                    let mut reply = Reply::default();
                     let mut tools = Tools::default();
                     let mut cancelled = false;
                     loop {
                         let _ = writeln!(log.lock().unwrap(), "\n>>> prompt\n{prompt}\n<<<");
-                        session.send_prompt(&prompt)?;
-                        let mut reply = Reply::default();
+                        // Sent by hand rather than with `send_prompt`, which drops the response's usage.
+                        let (respond, mut response) = tokio::sync::oneshot::channel();
+                        session
+                            .connection()
+                            .send_request(PromptRequest::new(id.clone(), vec![prompt.into()]))
+                            .on_receiving_result(async move |result| {
+                                let _ = respond.send(result);
+                                Ok(())
+                            })?;
+                        reply.text.clear();
                         loop {
+                            // Biased, so the turn's updates, queued before its response, are read first.
                             let message = tokio::select! {
+                                biased;
                                 message = session.read_update() => message?,
+                                result = &mut response => {
+                                    let ended = result.map_err(internal_error)??;
+                                    if ended.stop_reason != StopReason::EndTurn {
+                                        reply.stopped = Some(format!("{:?}", ended.stop_reason));
+                                    }
+                                    reply.tokens = add(reply.tokens, ended.usage);
+                                    break;
+                                }
                                 () = interrupt(), if !cancelled => {
                                     cancelled = true;
                                     session
@@ -131,12 +152,6 @@ pub fn converse(
                                 () = tokio::time::sleep(Duration::from_secs(5)), if cancelled => break,
                             };
                             match message {
-                                SessionMessage::StopReason(reason) => {
-                                    if reason != StopReason::EndTurn {
-                                        reply.stopped = Some(format!("{reason:?}"));
-                                    }
-                                    break;
-                                }
                                 SessionMessage::SessionMessage(dispatch) => {
                                     MatchDispatch::new(dispatch)
                                         .if_request(
@@ -146,9 +161,7 @@ pub fn converse(
                                         )
                                         .await
                                         .if_notification(async |n: SessionNotification| {
-                                            record(
-                                                &mut reply, &mut cost, &mut tools, n.update, &log,
-                                            );
+                                            record(&mut reply, &mut tools, n.update, &log);
                                             Ok(())
                                         })
                                         .await
@@ -157,7 +170,6 @@ pub fn converse(
                                 _ => {}
                             }
                         }
-                        reply.cost = cost;
                         if reply.stopped.is_some() || cancelled {
                             reply.stopped.get_or_insert_with(|| "Cancelled".into());
                             return Ok(reply);
@@ -204,13 +216,7 @@ struct Tools {
     last: String,
 }
 
-fn record(
-    reply: &mut Reply,
-    cost: &mut f64,
-    tools: &mut Tools,
-    update: SessionUpdate,
-    log: &Mutex<File>,
-) {
+fn record(reply: &mut Reply, tools: &mut Tools, update: SessionUpdate, log: &Mutex<File>) {
     let mut log = log.lock().unwrap();
     match update {
         SessionUpdate::AgentMessageChunk(ContentChunk {
@@ -250,11 +256,28 @@ fn record(
         // A running total, not a delta.
         SessionUpdate::UsageUpdate(usage) => {
             if let Some(total) = usage.cost {
-                *cost = total.amount;
+                reply.cost = total.amount;
+            }
+            let model = usage.meta.as_ref().and_then(|m| m.get("_claude/model"));
+            if let Some(model) = model.and_then(|m| m.as_str()) {
+                reply.model_id = Some(model.into());
             }
         }
         _ => {}
     }
+}
+
+// A turn's usage is its own, not the session's, so the attempt's is the sum. A turn that reports
+// none adds nothing, and an attempt none of whose turns report any has no tokens at all.
+fn add(total: Option<Tokens>, turn: Option<Usage>) -> Option<Tokens> {
+    let Some(turn) = turn else { return total };
+    let total = total.unwrap_or_default();
+    Some(Tokens {
+        input: total.input + turn.input_tokens,
+        output: total.output + turn.output_tokens,
+        cache_read: total.cache_read + turn.cached_read_tokens.unwrap_or(0),
+        cache_write: total.cache_write + turn.cached_write_tokens.unwrap_or(0),
+    })
 }
 
 // What a finished tool call returned, as transcript lines marked `┊ `.
