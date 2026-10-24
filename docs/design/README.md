@@ -82,7 +82,7 @@ One timebase of 120ms.
 | Scene | 480ms | same as spatial | Issues ⇄ Agents |
 
 - Exits are the entrance keyframes played in reverse. Spatial curves are symmetric, so reverse is exact.
-- Three things move at rest. "Needs you" pulses every 2.2s. Every 40s the header mark's dots gather and settle once, over 960ms (two scene steps), while its signal dot stays still. Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and pulses twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
+- Three things move at rest. "Needs you" pulses every 2.2s. Every 40s the header mark's dots gather and settle once, over 960ms (two scene steps), while its signal dot stays still. Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
 - Reduced motion: no movement; state changes instantly.
 
 ## Glossary (enforced)
@@ -112,7 +112,7 @@ Copy is short, sentence case, no exclamation marks, never explains the UI to the
 
 - **Header:** repo name · Issues/Agents segmented switch (needs-you badge on Agents) · spacer · theme toggle · activity toggle (icons, paired).
 - **Issues view:** backlog list · reader (title and its action, labels, then a thread of description card, comment cards and composer) · Running/Queue panel.
-- **Agents view:** floor canvas · Running/Queue panel (same component as in Issues, queue collapsed) · view toggle (angled/overhead icons).
+- **Agents view:** floor canvas · Running/Queue panel (same component as in Issues, queue collapsed) · view toggle (angled/overhead icons). With nothing running or queued, the floor shows "Queue an issue to start an agent." and a Go to Issues button.
 - **Agent panel:** 360px, header row 56px identical to the workspace header (issue link, open-workspace, close), then title, status, stages, latest message.
 - **Workspace:** morphs out of the panel; header with issue link, title, status, change summary, approve when ready, back-to-panel, close; tabs Spec · Changes · Terminal.
 - **Activity:** docked right, 340px, slides over the content below 1100px.
@@ -125,4 +125,4 @@ Copy is short, sentence case, no exclamation marks, never explains the UI to the
 
 ## Easter egg (do not document in the UI)
 
-At inbox zero (nothing running, nothing queued) the floor's particles form a sleeping rainbow cat in the Catppuccin accents. `z z z` or a triple-click on empty floor summons or dismisses it. Clicking the cat pets it: a pink heart (max three) and a short purr.
+The floor's particles can form a sleeping rainbow cat in the Catppuccin accents. It never appears by itself. `z z z` or a triple-click on empty floor summons or dismisses it. Clicking the cat pets it: a pink heart (max three) and a short purr.

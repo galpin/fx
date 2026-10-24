@@ -17,7 +17,6 @@ export type CatColours = { rainbow: Rgb[]; pink: Rgb; sub: Rgb }
 export type CatState = {
   cat: Cat | null
   catPreview: boolean
-  idleT: number
   mouse: { x: number; y: number } | null
   catAt: { x: number; y: number; sc: number } | null
   t: number
@@ -75,14 +74,12 @@ export function underCat(s: CatState, x: number, y: number): boolean {
   return !!at && Math.abs(x - at.x) < 66 * at.sc && Math.abs(y - at.y + 4 * at.sc) < 38 * at.sc
 }
 
-export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg: CatColours, idle: boolean, W: number, H: number, dt: number) {
-  s.idleT = idle ? s.idleT + dt : 0
-  const want = s.catPreview || s.idleT > 1.5
+export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg: CatColours, W: number, H: number, dt: number) {
   let cat = s.cat
-  if (want && (!cat || cat.state === 'leaving')) {
+  if (s.catPreview && (!cat || cat.state === 'leaving')) {
     const parts = SHAPE.map((p) => ({ x: Math.random() * W, y: H * (0.35 + Math.random() * 0.5), vx: 0, vy: 0, ox: p[0], oy: p[1], tag: p[2], r: Math.random() }))
     cat = s.cat = { state: 'forming', t: 0, parts, zT: 0, zs: [], twitch: 0, purr: 0, hearts: [] }
-  } else if (!want && cat && cat.state !== 'leaving') {
+  } else if (!s.catPreview && cat && cat.state !== 'leaving') {
     cat.state = 'leaving'
     cat.t = 0
   }

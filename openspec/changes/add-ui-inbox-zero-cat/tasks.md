@@ -1,6 +1,6 @@
 ## 1. The cat
 
-- [x] 1.1 `Cat.ts`: the shape, `drawCat`, `petCat`, `underCat`; `Floor.tsx` draws it when idle, pets on click, twitches on hover, toggles on a triple-click; `App.tsx` toggles on `z z z`.
+- [x] 1.1 `Cat.ts`: the shape, `drawCat`, `petCat`, `underCat`; `Floor.tsx` draws it when summoned, pets on click, twitches on hover, toggles on a triple-click; `App.tsx` toggles on `z z z`.
 
 ## 2. Checks
 

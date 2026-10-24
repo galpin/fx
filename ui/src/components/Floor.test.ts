@@ -37,7 +37,6 @@ const state = (): S => ({
   reduced: false,
   cat: null,
   catPreview: false,
-  idleT: 0,
   mouse: null,
   catAt: null,
   band: 1.15,

@@ -54,10 +54,10 @@ export function stateOf(r: Run): string {
 }
 
 export function useRuns() {
-  const [state, setState] = useState({ limit: 0, running: 0, runs: [] as Run[] })
+  const [state, setState] = useState({ limit: 0, running: 0, runs: [] as Run[], loaded: false })
   const reload = useCallback(() => {
     api<typeof state>('runs')
-      .then(setState)
+      .then((d) => setState({ ...d, loaded: true }))
       .catch(() => {})
   }, [])
   useEffect(reload, [reload])

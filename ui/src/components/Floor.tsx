@@ -55,7 +55,6 @@ export type S = {
   reduced: boolean
   cat: Cat | null
   catPreview: boolean
-  idleT: number
   mouse: { x: number; y: number } | null
   catAt: { x: number; y: number; sc: number } | null
   band: number
@@ -114,7 +113,6 @@ export function Floor({ runs, queue, titles, selected, overhead, active, cat, on
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
     cat: null,
     catPreview: false,
-    idleT: 0,
     mouse: null,
     catAt: null,
     band: 1.15,
@@ -345,8 +343,7 @@ function draw(canvas: HTMLCanvasElement, s: S, t: number) {
   drawFloor(ctx, P, cfg, s.band)
   drawTrails(ctx, s, P, cfg)
   drawDeck(ctx, s, P, cfg, dt)
-  const idle = s.swarms.every((w) => w.status === 'leaving') && s.queued.length === 0 && !s.entering
-  drawCat(ctx, s, P, cfg, idle, G.W, G.H, dt)
+  drawCat(ctx, s, P, cfg, G.W, G.H, dt)
   const order = s.swarms.slice().sort((p, q) => q.z - p.z)
   for (const w of order) drawSwarm(ctx, s, P, cfg, w, dt)
 }

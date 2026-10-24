@@ -2,7 +2,7 @@
 
 ### Requirement: The floor
 
-The Agents view SHALL draw every live change as a swarm on a floor with one lane per stage, in order: Shape, Build, Check, Review, Merge. A swarm SHALL sit in the lane of its change's next step, with a trail from the left edge to its position and a tick at each lane it has passed. A change that needs the person SHALL sit in the front band, with the signal colour for its swarm and trail and a slow pulse. Each such change SHALL have its own row, and the band SHALL grow deep enough to hold them all. Every other swarm SHALL use the foreground colour and SHALL NOT loop. Up to five swarms, each SHALL show its title. Above five, each SHALL show only its number, and its title on hover, on selection and when it needs the person.
+The Agents view SHALL draw every live change as a swarm on a floor with one lane per stage, in order: Shape, Build, Check, Review, Merge. A swarm SHALL sit in the lane of its change's next step, with a trail from the left edge to its position and a tick at each lane it has passed. A change that needs the person SHALL sit in the front band, with the signal colour for its swarm and trail and a slow pulse. Each such change SHALL have its own row, and the band SHALL grow deep enough to hold them all. Of the rest, a swarm an agent is working on SHALL use the working colour, every other swarm the foreground colour, and none SHALL pulse. With nothing running and nothing queued, the floor SHALL ask the person to queue an issue and offer a button to the Issues view. Up to five swarms, each SHALL show its title. Above five, each SHALL show only its number, and its title on hover, on selection and when it needs the person.
 
 #### Scenario: Two need you in one lane
 - **WHEN** #30 and #31 are both ready for review
@@ -10,7 +10,11 @@ The Agents view SHALL draw every live change as a swarm on a floor with one lane
 
 #### Scenario: One needs you
 - **WHEN** #12 waits at a question and #15 is building
-- **THEN** #12's swarm is in the Build lane's front band in the signal colour with a pulse, and #15's swarm is in the Build lane behind it in the foreground colour
+- **THEN** #12's swarm is in the Build lane's front band in the signal colour with a pulse, and #15's swarm is in the Build lane behind it in the working colour
+
+#### Scenario: An empty floor
+- **WHEN** nothing runs and nothing is queued
+- **THEN** the floor says to queue an issue and offers Go to Issues
 
 ### Requirement: The view toggle
 
