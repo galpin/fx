@@ -103,19 +103,9 @@ function Actions({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
   return <Choices run={run} onDecide={onDecide} onResume={onResume} />
 }
 
-function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onResume: () => void }) {
-  const [mode, setMode] = useState<'revise' | 'answer' | 'message' | 'drop' | 'merge' | null>(null)
-  const [text, setText] = useState('')
-  const open = (next: typeof mode, initial = '') => {
-    setMode(mode === next ? null : next)
-    setText(initial)
-  }
-  const send = (action: string, key: string) => {
-    onDecide(action, { [key]: text })
-    setMode(null)
-    setText('')
-  }
-  const field = (label: string, action: string, key: string, placeholder: string) => (
+function Field({ label, placeholder, initial = '', onSend, onCancel }: { label: string; placeholder: string; initial?: string; onSend: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial)
+  return (
     <div className="flex flex-col gap-2">
       <label htmlFor="f-decide" className="sr-only">
         {label}
@@ -127,21 +117,63 @@ function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) send(action, key)
-          if (e.key === 'Escape') setMode(null)
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) onSend(text)
+          if (e.key === 'Escape') onCancel()
         }}
         placeholder={placeholder}
         className="box-border w-full resize-y rounded-md border border-input bg-popover px-3 py-2 text-sm leading-[1.5]"
       />
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => setMode(null)} className="border-input bg-transparent text-[13px]">
+        <Button variant="outline" onClick={onCancel} className="border-input bg-transparent text-[13px]">
           Cancel
         </Button>
-        <Button onClick={() => send(action, key)} disabled={!text.trim()} className="text-[13px]">
+        <Button onClick={() => onSend(text)} disabled={!text.trim()} className="text-[13px]">
           {label}
         </Button>
       </div>
     </div>
+  )
+}
+
+export function Ask({ run, onDecide }: { run: Run; onDecide: Decide }) {
+  const q = run.detail as Question
+  const [writing, setWriting] = useState(false)
+  return (
+    <div className="flex flex-col gap-2">
+      {q.options.map((o) => (
+        <Button key={o} variant="outline" onClick={() => onDecide('answer', { answer: o })} className="h-auto justify-start whitespace-normal border-input bg-transparent py-2 text-left text-[13px]">
+          {o}
+          {o === q.recommended && <span className="text-muted-foreground"> · recommended</span>}
+        </Button>
+      ))}
+      {writing ? (
+        <Field
+          label="Answer"
+          placeholder="In your own words"
+          onSend={(answer) => {
+            onDecide('answer', { answer })
+            setWriting(false)
+          }}
+          onCancel={() => setWriting(false)}
+        />
+      ) : (
+        <Button variant="ghost" onClick={() => setWriting(true)} className="justify-start text-[13px] text-muted-foreground">
+          Answer in your own words
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onResume: () => void }) {
+  const [mode, setMode] = useState<'revise' | 'message' | 'drop' | 'merge' | null>(null)
+  const open = (next: typeof mode) => setMode(mode === next ? null : next)
+  const send = (action: string, key: string) => (text: string) => {
+    onDecide(action, { [key]: text })
+    setMode(null)
+  }
+  const field = (label: string, action: string, key: string, placeholder: string, initial?: string) => (
+    <Field label={label} placeholder={placeholder} initial={initial} onSend={send(action, key)} onCancel={() => setMode(null)} />
   )
   const revise = (
     <Button variant="outline" onClick={() => open('revise')} aria-pressed={mode === 'revise'} className="border-input bg-transparent text-[13px]">
@@ -176,26 +208,7 @@ function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
       </div>
     )
   }
-  if (run.stop === 'ask') {
-    const q = run.detail as Question
-    return (
-      <div className="flex flex-col gap-2">
-        {q.options.map((o) => (
-          <Button key={o} variant="outline" onClick={() => onDecide('answer', { answer: o })} className="h-auto justify-start whitespace-normal border-input bg-transparent py-2 text-left text-[13px]">
-            {o}
-            {o === q.recommended && <span className="text-muted-foreground"> · recommended</span>}
-          </Button>
-        ))}
-        {mode === 'answer' ? (
-          field('Answer', 'answer', 'answer', 'In your own words')
-        ) : (
-          <Button variant="ghost" onClick={() => open('answer')} className="justify-start text-[13px] text-muted-foreground">
-            Answer in your own words
-          </Button>
-        )}
-      </div>
-    )
-  }
+  if (run.stop === 'ask') return <Ask run={run} onDecide={onDecide} />
   const main = mainAction(run)
   return (
     <div className="flex flex-col gap-3">
@@ -206,7 +219,7 @@ function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
           </Button>
         )}
         {run.stop === 'merge' && (
-          <Button variant="outline" onClick={() => open('message', String(run.detail ?? ''))} aria-pressed={mode === 'message'} className="border-input bg-transparent text-[13px]">
+          <Button variant="outline" onClick={() => open('message')} aria-pressed={mode === 'message'} className="border-input bg-transparent text-[13px]">
             Edit message
           </Button>
         )}
@@ -218,7 +231,7 @@ function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
         )}
       </div>
       {mode === 'revise' && field('Send notes', 'revise', 'notes', 'What should change?')}
-      {mode === 'message' && field('Save message', 'message', 'message', 'type(scope): subject')}
+      {mode === 'message' && field('Save message', 'message', 'message', 'type(scope): subject', String(run.detail ?? ''))}
       {mode === 'drop' && (
         <div className="flex items-center justify-between gap-2 text-[13px]">
           <span>Throw this change away?</span>

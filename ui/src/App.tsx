@@ -194,7 +194,7 @@ export function App() {
                 </div>
                 {expanded && (
                   <div className="pointer-events-auto absolute inset-0 overflow-hidden rounded-lg border border-input bg-card">
-                    <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} />
+                    <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
                   </div>
                 )}
               </div>
