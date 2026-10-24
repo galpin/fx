@@ -2,6 +2,7 @@ import { Activity as ActivityIcon, Moon, SquareTerminal, Sun } from 'lucide-reac
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { View } from '@/App'
+import { repoUrl } from '@/lib/repo'
 
 type Props = {
   repo: string
@@ -21,6 +22,7 @@ type Props = {
 export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity, shellOpen, shellUnseen, onShell }: Props) {
   const [replay, setReplay] = useState(0)
   const mark = useRef<SVGSVGElement>(null)
+  const url = repoUrl(repo)
   const play = () => {
     if (mark.current?.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) return
     setReplay((n) => n + 1)
@@ -37,7 +39,19 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
           <polygon points="4.2,7.5 12,12 12,21 4.2,16.5" />
           <polygon points="12,12 19.8,7.5 19.8,16.5 12,21" />
         </svg>
-        <span className="font-mono text-xs">{repo}</span>
+        {url ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${repo} on GitHub`}
+            className="rounded-md font-mono text-xs text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {repo}
+          </a>
+        ) : (
+          <span className="font-mono text-xs">{repo}</span>
+        )}
       </div>
       <div role="group" aria-label="View" className="seg flex rounded-md border border-input bg-muted p-[3px]">
         {(['issues', 'agents'] as const).map((v) => (
