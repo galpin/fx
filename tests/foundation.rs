@@ -85,10 +85,113 @@ fn help_still_lists_every_subcommand() {
         let out = sandbox.fx(&[flag]);
         let shown = text(&out);
         assert!(out.status.success(), "{shown}");
-        for command in ["init", "issues", "triage", "go", "settings"] {
+        for command in ["init", "issues", "triage", "go", "costs", "settings"] {
             assert!(shown.contains(command), "{flag}: {shown}");
         }
     }
+}
+
+#[test]
+fn costs_lists_this_projects_attempts_newest_last_with_the_total() {
+    let sandbox = Sandbox::new(json!([]));
+    std::fs::write(
+        sandbox.home.join("costs.jsonl"),
+        [
+            r#"{"at":30,"project":"test/app","issue":7,"attempt":2,"stage":"build","role":"builder","agent":"claude","model":"standard","tier":"standard","usd":1.25,"secs":120,"outcome":"done"}"#,
+            r#"{"at":40,"project":"other/repo","issue":3,"attempt":1,"stage":"build","role":"builder","agent":"claude","model":"standard","tier":"strong","usd":9.0,"secs":60,"outcome":"done"}"#,
+            r#"{"at":5,"project":"test/app","issue":7,"estimate":{"low":1.0,"high":2.0}}"#,
+            r#"{"at":10,"project":"test/app","issue":7,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"cheap","tier":"cheap","usd":0.5,"secs":30,"outcome":"done"}"#,
+            r#"{"at":20,"project":"test/app","issue":9,"attempt":1,"stage":"review","role":"reviewer","agent":"claude","model":"strong","tier":"strong","usd":0.25,"secs":45,"outcome":"findings"}"#,
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    let out = sandbox.fx(&["costs"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    let at = |n: &str| shown.find(n).unwrap_or_else(|| panic!("{n} in {shown}"));
+    assert!(
+        at("triage") < at("builder") && at("builder") < at("review"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("other") && !shown.contains("9.00"),
+        "{shown}"
+    );
+    assert!(
+        shown.lines().last().unwrap().starts_with("total") && shown.contains("$2.00"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains('\u{1b}'),
+        "piped output has no escape codes: {shown}"
+    );
+}
+
+#[test]
+fn costs_puts_each_issues_total_under_its_attempts() {
+    let sandbox = Sandbox::new(json!([]));
+    std::fs::write(
+        sandbox.home.join("costs.jsonl"),
+        [
+            r#"{"at":30,"project":"test/app","issue":7,"attempt":2,"stage":"build","role":"builder","agent":"claude","model":"standard","tier":"standard","usd":1.25,"secs":120,"outcome":"done"}"#,
+            r#"{"at":10,"project":"test/app","issue":7,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"cheap","tier":"cheap","usd":0.5,"secs":30,"outcome":"done"}"#,
+            r#"{"at":20,"project":"test/app","issue":9,"attempt":1,"stage":"review","role":"reviewer","agent":"claude","model":"strong","tier":"strong","usd":0.25,"secs":45,"outcome":"findings"}"#,
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    let out = sandbox.fx(&["costs"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    let lines: Vec<Vec<&str>> = shown
+        .lines()
+        .map(|line| line.split_whitespace().collect())
+        .collect();
+    let issue_total = |issue: &str| {
+        lines
+            .iter()
+            .position(|cells| cells.first() == Some(&issue) && cells.get(1) == Some(&"total"))
+            .unwrap_or_else(|| panic!("issue {issue} total in {shown}"))
+    };
+    let seven = issue_total("7");
+    let nine = issue_total("9");
+    assert_eq!(lines[seven], ["7", "total", "$1.75"], "{shown}");
+    assert_eq!(lines[seven - 1][..2], ["7", "2"], "{shown}");
+    assert_eq!(lines[nine], ["9", "total", "$0.25"], "{shown}");
+    assert_eq!(lines[nine - 1][..2], ["9", "1"], "{shown}");
+    assert!(seven < nine, "issues in number order: {shown}");
+    assert_eq!(lines.last().unwrap(), &["total", "$2.00"], "{shown}");
+}
+
+#[test]
+fn costs_prints_a_long_model_name_whole() {
+    let sandbox = Sandbox::new(json!([]));
+    std::fs::write(
+        sandbox.home.join("costs.jsonl"),
+        r#"{"at":10,"project":"test/app","issue":7,"attempt":1,"stage":"build","role":"builder","agent":"claude","model":"claude-fable-5-1-extended-thinking","tier":"strong","usd":0.5,"secs":30,"outcome":"done"}"#.to_string()
+            + "\n",
+    )
+    .unwrap();
+    let out = sandbox.fx(&["costs"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    assert!(
+        shown.contains("claude-fable-5-1-extended-thinking "),
+        "{shown}"
+    );
+}
+
+#[test]
+fn costs_with_nothing_recorded_says_so_and_exits_successfully() {
+    let sandbox = Sandbox::new(json!([]));
+    let out = sandbox.fx(&["costs"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    assert!(shown.contains("No costs recorded"), "{shown}");
+    assert!(!shown.contains("total"), "{shown}");
 }
 
 #[test]
