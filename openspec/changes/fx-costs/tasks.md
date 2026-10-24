@@ -1,7 +1,7 @@
 ## 1. Command
 
-- [ ] 1.1 Add `src/costs.rs` with `show(ctx)`: read `ctx.log.costs()`, stable-sort by `at`, print the header, one aligned line per attempt, and the total line; print `No costs recorded` when empty.
-- [ ] 1.2 Add the `Costs` subcommand to `src/main.rs` with a doc comment for `--help`, and dispatch it to `costs::show`.
+- [x] 1.1 Add `src/costs.rs` with `show(ctx)`: read `ctx.log.costs()`, stable-sort by `at`, print the header, one aligned line per attempt, and the total line; print `No costs recorded` when empty.
+- [x] 1.2 Add the `Costs` subcommand to `src/main.rs` with a doc comment for `--help`, and dispatch it to `costs::show`.
 
 ## 2. Tests
 
