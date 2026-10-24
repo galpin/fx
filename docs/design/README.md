@@ -114,7 +114,7 @@ Copy is short, sentence case, no exclamation marks, never explains the UI to the
 - **Issues view:** backlog list · reader, a centred 760px column (title and its action, labels, then a thread of description card, comment cards and composer) · Running/Queue panel.
 - **Agents view:** floor canvas · Running/Queue panel (same component as in Issues, queue collapsed) · view toggle (angled/overhead icons). With nothing running or queued, the floor shows "Queue an issue to start an agent." and a Go to Issues button.
 - **Agent panel:** 360px, header row 56px identical to the workspace header (issue link, open-workspace, close), then title, status, stages, latest message.
-- **Workspace:** morphs out of the panel; header with issue link, title, status, change summary, approve when ready, back-to-panel, close; tabs Spec · Changes · Terminal.
+- **Workspace:** morphs out of the panel; header with issue link, title, status, change summary, approve when ready, back-to-panel, close; tabs Spec (file list, then the document in a centred 680px column) · Changes · Terminal.
 - **Activity:** docked right, 340px, slides over the content below 1100px.
 
 ## Behaviour at scale

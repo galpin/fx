@@ -44,7 +44,7 @@ export function Spec({ number, version }: { number: number; version: number }) {
         {file && (
           <>
             <div className="sticky top-0 z-[1] border-b border-border bg-popover px-4 py-3 font-mono text-xs text-muted-foreground">{file.path}</div>
-            <Markdown text={file.text} className="max-w-[680px] px-6 pb-10 pt-5 text-sm leading-[1.6]" />
+            <Markdown text={file.text} className="mx-auto w-full max-w-[680px] px-6 pb-10 pt-5 text-sm leading-[1.6]" />
           </>
         )}
       </div>
