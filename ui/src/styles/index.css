@@ -104,16 +104,16 @@
 .label-mauve { --tone: var(--label-mauve); }
 
 .md > * + * { margin-top: 12px; }
-.md p, .md ul, .md ol, .md h1, .md h2, .md h3, .md h4 { margin: 0; }
-.md h1, .md h2, .md h3, .md h4 { font-size: 14px; font-weight: 600; }
+.md > :is(h1, h2, h3, h4):not(:first-child) { margin-top: 24px; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 16px; font-weight: 600; }
 .md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .md ul { list-style: disc; }
 .md ol { list-style: decimal; }
-.md pre { margin: 0; padding: 14px 16px; background: var(--code); color: var(--code-foreground); border-radius: var(--radius-md); overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
+.md pre { padding: 14px 16px; background: var(--code); color: var(--code-foreground); border-radius: var(--radius-md); overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
 .md code { font-family: var(--font-mono); font-size: 12px; }
 .md :not(pre) > code { padding: 1px 4px; background: var(--muted); border-radius: var(--radius-sm); }
 .md a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 3px; }
-.md blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--input); color: var(--muted-foreground); }
+.md blockquote { padding-left: 12px; border-left: 2px solid var(--input); color: var(--muted-foreground); }
 .md details { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .md summary { cursor: pointer; color: var(--muted-foreground); }
 .md img { max-width: 100%; }

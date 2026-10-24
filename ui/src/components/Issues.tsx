@@ -129,16 +129,6 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
       save()
     }
   }
-  const saveCancel = (
-    <>
-      <Button size="icon-lg" onClick={save} aria-label="Save" title={editing === 'title' ? 'Save (Enter)' : 'Save (Ctrl Enter)'}>
-        <Check strokeWidth={2} />
-      </Button>
-      <Button variant="outline" size="icon-lg" onClick={() => setEditing(null)} aria-label="Cancel" title="Cancel (Esc)" className="border-input bg-transparent">
-        <X strokeWidth={2} />
-      </Button>
-    </>
-  )
   const queued = queuePosition >= 0
   const merged = issue.phase === 'merged'
   const signal = run ? needsYou(run) : false
@@ -146,35 +136,78 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
     <div className="flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-7">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 border-b border-input pb-6">
         <span className="text-[13px] text-muted-foreground">
           <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
         </span>
-        {editing === 'title' ? (
-          <div className="flex items-center gap-2">
-            <label htmlFor="f-title" className="sr-only">
-              Issue title
-            </label>
-            <input
-              id="f-title"
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => keys(e, true)}
-              className="-ml-[11px] box-border min-w-0 flex-1 rounded-md border border-ring bg-popover px-2 py-1 text-2xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none"
-            />
-            {saveCancel}
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+          <div className="group flex min-w-0 flex-[1_1_320px] items-start gap-2">
+            {editing === 'title' ? (
+              <>
+                <label htmlFor="f-title" className="sr-only">
+                  Issue title
+                </label>
+                <input
+                  id="f-title"
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => keys(e, true)}
+                  className="-ml-[11px] box-border min-w-0 flex-1 rounded-md border border-ring bg-popover px-2 py-1 text-2xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none"
+                />
+                <Button size="icon-lg" onClick={save} aria-label="Save" title="Save (Enter)">
+                  <Check strokeWidth={2} />
+                </Button>
+                <Button variant="outline" size="icon-lg" onClick={() => setEditing(null)} aria-label="Cancel" title="Cancel (Esc)" className="border-input bg-transparent">
+                  <X strokeWidth={2} />
+                </Button>
+              </>
+            ) : (
+              <>
+                <h1 onClick={() => start('title')} className="m-0 flex-1 cursor-text text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">
+                  {issue.title}
+                </h1>
+                <Button variant="ghost" size="icon" onClick={() => start('title')} aria-label="Edit title" className="t-micro text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
+                  <Pencil strokeWidth={2} />
+                </Button>
+              </>
+            )}
           </div>
-        ) : (
-          <div className="group flex items-start gap-2">
-            <h1 onClick={() => start('title')} className="m-0 flex-1 cursor-text text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">
-              {issue.title}
-            </h1>
-            <Button variant="ghost" size="icon" onClick={() => start('title')} aria-label="Edit title" className="t-micro text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
-              <Pencil strokeWidth={2} />
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!issue.live && !queued && !merged && (
+              <Button size="lg" onClick={() => onQueue(issue.number)} title="Queue (Q)" className="px-4 text-sm">
+                Queue
+              </Button>
+            )}
+            {issue.live && (
+              <>
+                <span className="mr-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+                  <span aria-hidden="true" className={`size-2 rounded-full ${signal ? 'bg-signal' : 'bg-foreground'}`} />
+                  {runText}
+                </span>
+                <Button size="lg" onClick={onOpenAgents} className="px-4 text-sm">
+                  Open in Agents
+                </Button>
+              </>
+            )}
+            {merged && !issue.live && (
+              <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                <span aria-hidden="true" className="size-2 rounded-full bg-diff-add-foreground" />
+                Merged
+              </span>
+            )}
+            {queued && (
+              <>
+                <span className="mr-1 text-[13px] text-muted-foreground">
+                  Queued · {queuePosition === 0 ? 'next to start' : `position ${queuePosition + 1} of ${queueLength}`}
+                </span>
+                <Button variant="outline" size="lg" onClick={() => onUnqueue(issue.number)} className="border-input bg-transparent px-4 text-[13px]">
+                  Remove from queue
+                </Button>
+              </>
+            )}
           </div>
-        )}
+        </div>
         {issue.labels.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {issue.labels.map((l) => (
@@ -184,86 +217,51 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
         )}
       </div>
 
-      <div className="sticky top-0 z-[2] -mt-3 flex flex-wrap items-center gap-2 border-b border-input bg-background py-3">
-        {!issue.live && !queued && !merged && (
-          <Button size="lg" onClick={() => onQueue(issue.number)} title="Queue (Q)" className="px-4 text-sm">
-            Queue
-          </Button>
-        )}
-        {issue.live && (
-          <>
-            <span className="mr-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-              <span aria-hidden="true" className={`size-2 rounded-full ${signal ? 'bg-signal' : 'bg-foreground'}`} />
-              {runText}
-            </span>
-            <Button size="lg" onClick={onOpenAgents} className="px-4 text-sm">
-              Open in Agents
-            </Button>
-          </>
-        )}
-        {merged && !issue.live && (
-          <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-            <span aria-hidden="true" className="size-2 rounded-full bg-diff-add-foreground" />
-            Merged
-          </span>
-        )}
-        {queued && (
-          <>
-            <span className="mr-1 text-[13px] text-muted-foreground">
-              Queued · {queuePosition === 0 ? 'next to start' : `position ${queuePosition + 1} of ${queueLength}`}
-            </span>
-            <Button variant="outline" size="lg" onClick={() => onUnqueue(issue.number)} className="border-input bg-transparent px-4 text-[13px]">
-              Remove from queue
-            </Button>
-          </>
-        )}
-      </div>
-
-      {editing === 'body' ? (
-        <div className="flex items-start gap-2">
-          <label htmlFor="f-body" className="sr-only">
-            Description, Markdown
-          </label>
-          <textarea
-            id="f-body"
-            autoFocus
-            rows={12}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => keys(e, false)}
-            className="-ml-[11px] box-border min-w-0 flex-1 resize-y rounded-md border border-ring bg-popover p-2.5 font-mono text-[13px] leading-[1.6] outline-none"
-          />
-          {saveCancel}
-        </div>
-      ) : (
-        <div className="group relative">
-          <Button variant="ghost" size="icon" onClick={() => start('body')} aria-label="Edit description" className="t-micro absolute -right-10 -top-1 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
-            <Pencil strokeWidth={2} />
-          </Button>
-          <Markdown text={issue.body} className="text-sm leading-[1.6]" />
-        </div>
-      )}
-
-      <section aria-label="Comments" className="flex flex-col gap-3 border-t border-input pt-2">
-        <h2 className="m-0 text-sm font-semibold">{issue.comments.length === 0 ? 'No comments' : comments(issue.comments.length)}</h2>
+      <section aria-label="Description and comments" className="flex flex-col gap-3">
+        <Post
+          login={issue.author.login}
+          at={issue.createdAt}
+          action={
+            editing !== 'body' && (
+              <Button variant="ghost" size="icon" onClick={() => start('body')} aria-label="Edit description" className="t-micro -my-2 -mr-2 text-muted-foreground">
+                <Pencil strokeWidth={2} />
+              </Button>
+            )
+          }
+        >
+          {editing === 'body' ? (
+            <>
+              <label htmlFor="f-body" className="sr-only">
+                Description, Markdown
+              </label>
+              <textarea
+                id="f-body"
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => keys(e, false)}
+                className="-mx-4 box-border max-h-[70vh] min-h-48 resize-y border-y border-border bg-transparent px-4 py-3 font-mono text-[13px] leading-[1.6] outline-none focus-visible:border-ring [field-sizing:content] [font-variant-ligatures:none]"
+              />
+              <div className="flex justify-end gap-2 pt-1">
+                <Button variant="outline" onClick={() => setEditing(null)} title="Cancel (Esc)" className="border-input bg-transparent text-[13px]">
+                  Cancel
+                </Button>
+                <Button onClick={save} title="Save (Ctrl Enter)" className="text-[13px]">
+                  Save
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Markdown text={issue.body} className="text-sm leading-[1.6]" />
+          )}
+        </Post>
         {issue.comments.map((c, at) => (
-          <div key={at} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
-            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
-              {c.author.login.slice(0, 1).toUpperCase()}
-            </span>
-            <div className="flex flex-col gap-1 rounded-md border border-border bg-card px-4 py-3">
-              <span className="text-xs text-muted-foreground">
-                <strong className="font-semibold text-foreground">{c.author.login}</strong>
-                {c.createdAt && ` · ${ago(c.createdAt)} ago`}
-              </span>
-              <Markdown text={c.body} className="text-sm leading-[1.5]" />
-            </div>
-          </div>
+          <Post key={at} login={c.author.login} at={c.createdAt}>
+            <Markdown text={c.body} className="text-sm leading-[1.5]" />
+          </Post>
         ))}
         <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
-          <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
-            Y
-          </span>
+          <Avatar login="Y" />
           <div className="flex flex-col gap-2">
             <label htmlFor="f-comment" className="sr-only">
               Add a comment
@@ -287,6 +285,32 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
           </div>
         </div>
       </section>
+    </div>
+  )
+}
+
+function Avatar({ login }: { login: string }) {
+  return (
+    <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+      {login.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
+function Post({ login, at, action, children }: { login: string; at: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
+      <Avatar login={login} />
+      <div className="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-card px-4 py-3">
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex-1">
+            <strong className="font-semibold text-foreground">{login}</strong>
+            {at && ` · ${ago(at)} ago`}
+          </span>
+          {action}
+        </span>
+        {children}
+      </div>
     </div>
   )
 }

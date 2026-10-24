@@ -14,8 +14,12 @@
 
 ### Requirement: The reader edits in place
 
-The reader SHALL let the person edit the title in place and the description as Markdown, saving with Enter (title) or Cmd or Ctrl Enter (description) and cancelling with Esc, and SHALL offer a composer that posts a comment. After each write the page SHALL refetch the issues.
+The reader SHALL show the description as the first card of the thread, above the comments, with the same author and age header. The person SHALL be able to edit the title in place and the description as Markdown inside its card. Enter saves the title, Cmd or Ctrl Enter saves the description, and Esc cancels. Cancel and Save sit below the description. The reader SHALL offer a composer that posts a comment. After each write the page SHALL refetch the issues.
 
 #### Scenario: Edit the title
 - **WHEN** the person clicks the title, changes it and presses Enter
 - **THEN** the new title is written to GitHub and shows in the backlog and the reader
+
+#### Scenario: Edit the description
+- **WHEN** the person edits the description
+- **THEN** the card stays first in the thread with its header, a Markdown textarea shows in place of the rendered description, and Cancel and Save show at the bottom of the card

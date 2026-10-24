@@ -6,7 +6,7 @@ The Issues view is where the person decides what to work on. It needs the backlo
 
 - `GET /api/issues`: the open issues as `fx issues` sees them, with author, creation time, comments, labels, kind, stage, standing (needs you, in flight, queued, rest), whether a change is live and whether a process drives it. Ordered as `fx issues` orders them.
 - `POST /api/issues/:n/queue` adds `fx: queued`; `DELETE` removes the stage label, and refuses on an issue with a live change (that is a drop).
-- The Issues view: the backlog list (number, title, labels, author, age, comment count), the reader (title, labels, sanitised GitHub-flavoured Markdown, comments), the action bar with Queue, Remove from queue, Running with Open in Agents, and Merged, and the Queue section of the side panel.
+- The Issues view: the backlog list (number, title, labels, author, age, comment count), the reader (title, labels, sanitised GitHub-flavoured Markdown, comments), the action beside the title (Queue, Remove from queue, Running with Open in Agents, or Merged), and the Queue section of the side panel.
 - Keys `J` and `K` move through the backlog, `Q` queues the selected issue.
 - The page refetches issues after each of its writes, when the window regains focus, and once a minute. Errors from the server show in one line under the header.
 - `gh` reads gain `author` and `createdAt`; `Gh::edit_title` exists for `add-ui-issue-editing`.
@@ -34,7 +34,7 @@ The Issues view is where the person decides what to work on. It needs the backlo
 
 ## Fidelity
 
-Matches the prototype: the three-column layout and widths, backlog rows (mono number, two-line title, label chips, meta line), the selected row's left bar and popover fill, the reader's meta line, 24px title, sticky action bar, comment cards with initials, the Queue section with its chevron. Adapted: labels use GitHub's names (`enhancement` takes the feature tone, `fx: needs info` the needs-info tone). The body is real Markdown, including factory's issue format and its collapsed original. The queue has no reorder and is ordered by issue number. The reader's "running" copy comes from the change's stage label. The side panel's Running section lands with `add-ui-running`. Compare against: the Issues view with an issue selected, a queued issue selected, the queue with two entries, in Latte and Mocha.
+Matches the prototype: the three-column layout and widths, backlog rows (mono number, two-line title, label chips, meta line), the selected row's left bar and popover fill, the reader's meta line, 24px title with its action beside it, comment cards with initials, the Queue section with its chevron. Adapted: labels use GitHub's names (`enhancement` takes the feature tone, `fx: needs info` the needs-info tone). The body is real Markdown, including factory's issue format and its collapsed original. The queue has no reorder and is ordered by issue number. The reader's "running" copy comes from the change's stage label. The side panel's Running section lands with `add-ui-running`. Compare against: the Issues view with an issue selected, a queued issue selected, the queue with two entries, in Latte and Mocha.
 
 ## Simplicity
 
