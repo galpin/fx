@@ -1,6 +1,7 @@
 import parseDiff from 'parse-diff'
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
+import { highlightHunk } from '@/lib/highlight'
 
 export type Summary = { files: number; adds: number; dels: number }
 
@@ -71,28 +72,35 @@ export function Changes({ files, recent }: { files: parseDiff.File[]; recent: st
             <>
               <div className="sticky top-0 z-[1] border-b border-border bg-popover px-4 py-3 font-mono text-xs text-muted-foreground">{shown}</div>
               <div className="overflow-x-auto pb-6">
-                {file.chunks.map((chunk) => (
-                  <div key={chunk.content}>
-                    <div className="whitespace-pre bg-muted px-4 py-1.5 font-mono text-xs text-muted-foreground">{chunk.content}</div>
-                    {chunk.changes
-                      .filter((line) => !line.content.startsWith('\\'))
-                      .map((line, i) => (
-                        <div
-                          key={i}
-                          className={`grid grid-cols-[40px_40px_18px_minmax(max-content,1fr)] font-mono text-xs leading-[1.75] ${
-                            line.type === 'add' ? 'bg-diff-add' : line.type === 'del' ? 'bg-diff-del' : ''
-                          }`}
-                        >
-                          <span className="select-none pr-2 text-right text-muted-foreground">{line.type === 'normal' ? line.ln1 : line.type === 'del' ? line.ln : ''}</span>
-                          <span className="select-none pr-2 text-right text-muted-foreground">{line.type === 'normal' ? line.ln2 : line.type === 'add' ? line.ln : ''}</span>
-                          <span className={`select-none ${line.type === 'add' ? 'text-diff-add-foreground' : line.type === 'del' ? 'text-diff-del-foreground' : ''}`}>
-                            {line.type === 'add' ? '+' : line.type === 'del' ? '−' : ''}
-                          </span>
-                          <span className="whitespace-pre pr-6">{line.content.slice(1)}</span>
-                        </div>
-                      ))}
-                  </div>
-                ))}
+                {file.chunks.map((chunk) => {
+                  const lines = chunk.changes.filter((line) => !line.content.startsWith('\\'))
+                  const html = highlightHunk(shown, lines)
+                  return (
+                    <div key={chunk.content}>
+                      <div className="whitespace-pre bg-muted px-4 py-1.5 font-mono text-xs text-muted-foreground">{chunk.content}</div>
+                      {lines
+                        .map((line, i) => (
+                          <div
+                            key={i}
+                            className={`grid grid-cols-[40px_40px_18px_minmax(max-content,1fr)] font-mono text-xs leading-[1.75] ${
+                              line.type === 'add' ? 'bg-diff-add' : line.type === 'del' ? 'bg-diff-del' : ''
+                            }`}
+                          >
+                            <span className="select-none pr-2 text-right text-muted-foreground">{line.type === 'normal' ? line.ln1 : line.type === 'del' ? line.ln : ''}</span>
+                            <span className="select-none pr-2 text-right text-muted-foreground">{line.type === 'normal' ? line.ln2 : line.type === 'add' ? line.ln : ''}</span>
+                            <span className={`select-none ${line.type === 'add' ? 'text-diff-add-foreground' : line.type === 'del' ? 'text-diff-del-foreground' : ''}`}>
+                              {line.type === 'add' ? '+' : line.type === 'del' ? '−' : ''}
+                            </span>
+                            {html ? (
+                              <span className="whitespace-pre pr-6" dangerouslySetInnerHTML={{ __html: html[i] }} />
+                            ) : (
+                              <span className="whitespace-pre pr-6">{line.content.slice(1)}</span>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  )
+                })}
               </div>
             </>
           )}
