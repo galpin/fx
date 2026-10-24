@@ -171,7 +171,8 @@ fn proposing_with_five_merged_changes_records_the_estimate_and_totals_ignore_it(
         .into_iter()
         .filter(|e| e["type"] == "proposed")
         .collect();
-    assert_eq!(proposed[0]["estimate"], json!([1.0, 3.0]));
+    assert_eq!(proposed[0]["estimate"]["low"], 1.0);
+    assert_eq!(proposed[0]["estimate"]["high"], 3.0);
     let spent: f64 = ledger(&sandbox)
         .iter()
         .filter(|l| l["issue"] == 12)
@@ -215,7 +216,7 @@ fn proposing_with_fewer_than_five_merged_changes_records_no_estimate() {
         .into_iter()
         .filter(|e| e["type"] == "proposed")
         .collect();
-    assert!(proposed[0].get("estimate").is_none());
+    assert_eq!(proposed[0]["estimate"]["kind"], "unavailable");
 }
 
 #[test]
