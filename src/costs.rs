@@ -1,6 +1,7 @@
 use crate::{Ctx, out};
 use anyhow::Result;
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 const HEADER: [&str; 9] = [
     "#", "ATTEMPT", "STAGE", "ROLE", "MODEL", "TIER", "COST", "SECS", "OUTCOME",
@@ -16,8 +17,10 @@ pub fn show(ctx: &Ctx) -> Result<()> {
     costs.sort_by_key(|cost| cost.at);
     out::row(&HEADER.map(String::from), &WIDTHS, "", false);
     let mut total = 0.0;
+    let mut per_issue: BTreeMap<u64, f64> = BTreeMap::new();
     for cost in &costs {
         total += cost.usd;
+        *per_issue.entry(cost.issue).or_default() += cost.usd;
         let cells = [
             cost.issue.to_string(),
             cost.attempt.to_string(),
@@ -31,19 +34,21 @@ pub fn show(ctx: &Ctx) -> Result<()> {
         ];
         out::row(&cells, &WIDTHS, "", false);
     }
-    let total = [
-        "total".to_string(),
-        String::new(),
-        String::new(),
-        String::new(),
-        String::new(),
-        String::new(),
-        format!("${total:.2}"),
-        String::new(),
-        String::new(),
-    ];
-    out::row(&total, &WIDTHS, "", false);
+    for (issue, usd) in &per_issue {
+        out::row(
+            &total_row(&issue.to_string(), "total", *usd),
+            &WIDTHS,
+            "",
+            false,
+        );
+    }
+    out::row(&total_row("total", "", total), &WIDTHS, "", false);
     Ok(())
+}
+
+fn total_row(first: &str, second: &str, usd: f64) -> [String; 9] {
+    let cost = format!("${usd:.2}");
+    [first, second, "", "", "", "", &cost, "", ""].map(String::from)
 }
 
 fn name(value: &impl Serialize) -> String {
