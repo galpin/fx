@@ -166,7 +166,7 @@ export function App() {
                 <div
                   ref={panelRef}
                   inert={expanded}
-                  className={`t-spatial pointer-events-auto absolute right-0 top-0 max-h-full max-w-full overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${
+                  className={`t-spatial pointer-events-auto absolute right-0 top-0 flex max-h-full max-w-full overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${
                     expanded ? 'opacity-0' : 'opacity-100'
                   }`}
                 >
