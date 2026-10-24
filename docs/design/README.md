@@ -80,7 +80,7 @@ One timebase of 120ms.
 | Scene | 480ms | same as spatial | Issues ⇄ Agents |
 
 - Exits are the entrance keyframes played in reverse. Spatial curves are symmetric, so reverse is exact.
-- Only "needs you" loops (a slow pulse every 2.2s). Nothing else animates at rest.
+- Two things move at rest. "Needs you" pulses slowly every 2.2s. Every 40s the header mark's dots gather and settle once, over 960ms (two scene steps), while its signal dot stays still.
 - Reduced motion: no movement; state changes instantly.
 
 ## Glossary (enforced)
