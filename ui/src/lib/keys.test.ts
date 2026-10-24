@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { binding } from './keys'
+import { binding, handleKey } from './keys'
 
 const press = (key: string, ctrlKey: boolean, textarea: boolean) => ({
   key,
@@ -23,4 +23,48 @@ test('a chord does not fire without Ctrl, and Ctrl alone does not fire a plain k
 test('a plain key does not fire from a text field', () => {
   expect(binding(bindings, press('a', false, true))).toBeUndefined()
   expect(binding(bindings, press('a', false, false))).toBe(bindings.a)
+})
+
+class FakeKeyboardEvent extends Event {
+  constructor(
+    private readonly init: { key: string; ctrlKey?: boolean },
+    private readonly element: { closest: () => unknown } = { closest: () => null },
+  ) {
+    super('keydown', { cancelable: true })
+  }
+  get key() {
+    return this.init.key
+  }
+  get ctrlKey() {
+    return this.init.ctrlKey ?? false
+  }
+  get metaKey() {
+    return false
+  }
+  get altKey() {
+    return false
+  }
+  get target() {
+    return this.element as unknown as EventTarget
+  }
+}
+
+test('a real keyboard event, whose fields are prototype getters, fires its binding', () => {
+  const calls: string[] = []
+  const handlers = { 'Ctrl+`': () => calls.push('drawer'), a: () => calls.push('a') }
+
+  const chord = new FakeKeyboardEvent({ key: '`', ctrlKey: true })
+  handleKey(handlers, chord as unknown as KeyboardEvent)
+  const plain = new FakeKeyboardEvent({ key: 'a' })
+  handleKey(handlers, plain as unknown as KeyboardEvent)
+
+  expect(calls).toEqual(['drawer', 'a'])
+  expect(chord.defaultPrevented).toBe(true)
+  expect(plain.defaultPrevented).toBe(true)
+})
+
+test('an unbound key leaves the event alone', () => {
+  const e = new FakeKeyboardEvent({ key: 'z' })
+  handleKey(bindings, e as unknown as KeyboardEvent)
+  expect(e.defaultPrevented).toBe(false)
 })

@@ -15,16 +15,18 @@ export function binding(bindings: Record<string, () => void>, e: Press) {
   return bindings[e.key]
 }
 
+export function handleKey(bindings: Record<string, () => void>, e: KeyboardEvent) {
+  const action = binding(bindings, e as unknown as Press)
+  if (!action) return
+  e.preventDefault()
+  action()
+}
+
 export function useKeys(bindings: Record<string, () => void>) {
   const current = useRef(bindings)
   current.current = bindings
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const action = binding(current.current, { ...e, target: e.target as HTMLElement | null })
-      if (!action) return
-      e.preventDefault()
-      action()
-    }
+    const onKey = (e: KeyboardEvent) => handleKey(current.current, e)
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
