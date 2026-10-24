@@ -1,7 +1,7 @@
 ## 1. Server
 
-- [ ] 1.1 `src/shell.rs`: add `PROJECT` as key `0` and say "the project shell" in the two errors that name a number. Unit test: opening `PROJECT` and run 1 in the same directory gives two shells, and `close_all` ends both. Verify with `cargo test shell`.
-- [ ] 1.2 `src/api.rs`: `POST /api/shell`, `/api/shell/input` and `/api/shell/resize` on `ctx.project.root`, returning `shown(root)`. `src/ui.rs`: `stream()` attaches `PROJECT` for `/api/shell`. Verify with `cargo build`.
+- [x] 1.1 `src/shell.rs`: add `PROJECT` as key `0` and say "the project shell" in the two errors that name a number. Unit test: opening `PROJECT` and run 1 in the same directory gives two shells, and `close_all` ends both. Verify with `cargo test shell`.
+- [x] 1.2 `src/api.rs`: `POST /api/shell`, `/api/shell/input` and `/api/shell/resize` on `ctx.project.root`, returning `shown(root)`. `src/ui.rs`: `stream()` attaches `PROJECT` for `/api/shell`. Verify with `cargo build`.
 - [ ] 1.3 `tests/ui.rs`: input is refused before open, `pwd` prints the sandbox repo, a second open and stream replay `echo fx-42`, closing the stream leaves `sleep 308 &` running, `exit 7` gives `exited` and a refusal, and stopping `fx ui` ends a `sleep 309 &`. Verify with `cargo test --test ui`.
 
 ## 2. Terminal component

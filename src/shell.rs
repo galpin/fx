@@ -10,6 +10,9 @@ use std::time::{Duration, SystemTime};
 
 const KEEP: usize = 256 * 1024;
 
+// GitHub numbers start at 1, so 0 never names a change.
+pub const PROJECT: u64 = 0;
+
 pub enum Out {
     Data(Vec<u8>),
     Exited(u32),
@@ -230,6 +233,7 @@ impl Shells {
     fn shell(&self, number: u64) -> Result<Arc<Shell>> {
         match lock(&self.0).get(&number) {
             Some(shell) => Ok(shell.clone()),
+            None if number == PROJECT => bail!("the project shell is not open"),
             None => bail!("no shell is open for #{number}"),
         }
     }
@@ -237,6 +241,9 @@ impl Shells {
     fn live(&self, number: u64) -> Result<Arc<Shell>> {
         let shell = self.shell(number)?;
         if lock(&shell.state).exit.is_some() {
+            if number == PROJECT {
+                bail!("the project shell has ended");
+            }
             bail!("the shell for #{number} has ended");
         }
         Ok(shell)
@@ -264,6 +271,23 @@ mod tests {
         shells.open(1, &dir).unwrap();
         assert!(!Arc::ptr_eq(&first, &shells.shell(1).unwrap()));
         shells.close_all();
+        std::fs::remove_dir(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_project_shell_is_kept_beside_a_changes() {
+        let dir = std::env::temp_dir().join(format!("fx-shell-project-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shells = Shells::default();
+        shells.open(PROJECT, &dir).unwrap();
+        shells.open(1, &dir).unwrap();
+        assert!(!Arc::ptr_eq(
+            &shells.shell(PROJECT).unwrap(),
+            &shells.shell(1).unwrap()
+        ));
+        shells.close_all();
+        assert!(shells.shell(PROJECT).is_err());
+        assert!(shells.shell(1).is_err());
         std::fs::remove_dir(&dir).unwrap();
     }
 }

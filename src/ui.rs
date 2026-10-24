@@ -1,5 +1,5 @@
 use crate::log::Record;
-use crate::shell::{Out, Shells};
+use crate::shell::{Out, PROJECT, Shells};
 use crate::{Ctx, api, drive, issues, log, out};
 use anyhow::{Result, anyhow, bail};
 use rust_embed::RustEmbed;
@@ -304,11 +304,14 @@ fn stream(driver: &Arc<Driver>, path: &str, last: Option<u64>) -> Option<Reply> 
         let first = tail.start(last).unwrap_or_default();
         Box::new(Sse::new(first, move || tail.batch()))
     } else {
-        let number: u64 = path
-            .strip_prefix("/api/runs/")?
-            .strip_suffix("/shell")?
-            .parse()
-            .ok()?;
+        let number: u64 = if path == "/api/shell" {
+            PROJECT
+        } else {
+            path.strip_prefix("/api/runs/")?
+                .strip_suffix("/shell")?
+                .parse()
+                .ok()?
+        };
         match driver.shells.attach(number, last.unwrap_or(0)) {
             Ok((at, rx)) => {
                 let mut shell = ShellOut {
