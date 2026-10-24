@@ -88,6 +88,7 @@ You set which agents factory may start, and which models each **tier** runs on, 
 - **Roles pick a tier, not a model.** The scribe runs on `cheap`, the lead on `strong`, the builder on whatever tier the proposer chose, a second fix on `strong`, and every other role on `standard`. `roles.<role>.tier` changes a role's tier. factory takes the first model in the tier whose agent starts.
 - **Agents and tiers are yours, not the team's.** They live in your user settings, so each person runs factory on the agents they have. A repository can still ask for a stronger tier for a role.
 - **Without a settings file,** factory runs Claude Code, with `claude/haiku`, `claude/sonnet` and `claude/opus` as the three tiers.
+- **`limit`** is how many changes `fx ui` drives at once, default 2. It is yours, like `agents` and `tiers`.
 - **Pin the adapter's version** in `command`, so an adapter update doesn't change how bots behave mid-change.
 - **`env` sets variables on an agent's process,** for settings such as `OLLAMA_HOST` or `CLAUDE_CONFIG_DIR`: `"opencode": { "command": "opencode acp", "env": { "OLLAMA_HOST": "http://box:11434" } }`. Values are literal, with no `$HOME` or `~` expansion. A repository's `.factory/settings.jsonc` is committed, so keep secrets in your user settings.
 
@@ -107,7 +108,7 @@ factory does the supervision. You make three decisions per change: **what to wor
 
 ## Getting started
 
-You need [`gh`](https://cli.github.com/) and a coding agent with an [ACP](#agents-over-acp) adapter, such as Claude Code or Codex, both signed in.
+Installing from source needs Rust and [Node.js](https://nodejs.org/), which builds the web page. To run, you need [`gh`](https://cli.github.com/) and a coding agent with an [ACP](#agents-over-acp) adapter, such as Claude Code or Codex, both signed in.
 
 ```sh
 uv tool install git+https://github.com/galpin/factory   # installs `fx`; or: cargo install --path .
@@ -147,6 +148,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
+| [`fx ui`](#fx-ui) | serve the web UI on this machine and open it in your browser |
 
 ### What every command shares
 
@@ -338,6 +340,20 @@ fx settings
 ```
 
 Prints every setting, its value, and the file it comes from: factory's default, the repository's `.factory/settings.jsonc`, your `~/.factory/settings.jsonc`, or your project file. It flags any repository setting you've overridden, and any unknown key as an error. It writes nothing; edit the files to change a setting.
+
+### fx ui
+
+```
+fx ui
+fx ui --port 7777 --no-open
+```
+
+Serves factory's web UI from the `fx` binary on `127.0.0.1`, prints its address and opens it in your default browser. Ctrl-C stops it and cancels any bot it runs, as `fx go` does.
+
+- **One file.** The page is compiled into `fx`; nothing is read from disk and nothing is installed.
+- **Local only.** It listens on the loopback address, on a free port unless `--port` names one. The address carries a token that is new every start; a page without it gets nothing, so other local pages cannot reach the server.
+- **It drives the queue.** While it runs, it starts queued issues in number order, up to `limit` at once (a setting, default 2), and takes each change to its next stop exactly as `fx go` would. It never prompts. A change that needs you waits, labelled `fx: needs you`, until you act on it in the page's agent panel or in a terminal (`fx go`, `fx merge`). A change that stopped mid-step, after a Ctrl-C say, waits too, for Resume in the page or `fx go`. `fx go` in a terminal still works beside it, since only one process can hold a change's lock, so the two never drive the same change.
+- **`--no-open`** prints the address without opening a browser, for a headless machine or a second window.
 
 ## Why a CLI
 

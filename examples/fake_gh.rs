@@ -57,6 +57,8 @@ fn pick(issue: &Value, fields: &str) -> Value {
         ),
         ("comments" | "labels", _) => json!([]),
         ("body", Value::Null) => json!(""),
+        ("author", Value::Null) => json!({ "login": "reporter" }),
+        ("createdAt", Value::Null) => json!("2026-10-20T09:00:00Z"),
         ("url", _) => json!(format!(
             "https://github.com/test/app/issues/{}",
             issue["number"]
@@ -201,6 +203,7 @@ fn main() {
             };
             let (add, remove) = (split("--add-label"), split("--remove-label"));
             let assignee = flag(&args, "--add-assignee").map(String::from);
+            let title = flag(&args, "--title").map(String::from);
             update(store, |store| {
                 let known = list(store, "labels");
                 if let Some(missing) = add.iter().find(|l| !known.contains(l)) {
@@ -210,6 +213,9 @@ fn main() {
                 let issue = &mut store["issues"][at];
                 if let Some(body) = body {
                     issue["body"] = json!(body);
+                }
+                if let Some(title) = title {
+                    issue["title"] = json!(title);
                 }
                 let mut labels = list(issue, "labels");
                 labels.retain(|l| !remove.contains(l));

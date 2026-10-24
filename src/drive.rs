@@ -177,7 +177,11 @@ pub fn path(ctx: &Ctx, number: u64) -> Result<()> {
     Ok(())
 }
 
-fn live_worktree(ctx: &Ctx, number: u64, purpose: &str) -> Result<(String, std::path::PathBuf)> {
+pub(crate) fn live_worktree(
+    ctx: &Ctx,
+    number: u64,
+    purpose: &str,
+) -> Result<(String, std::path::PathBuf)> {
     let events = ctx.log.events(number)?;
     let started = log::current(&events).first().filter(|_| log::live(&events));
     let Some(Event::Started { base, .. }) = started else {
@@ -200,6 +204,78 @@ pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
     }
 }
 
+pub enum Decision {
+    Approve,
+    Revise(String),
+    Drop,
+    GoOn(String),
+    Answer(String),
+    Message(String),
+    Merge,
+}
+
+impl Decision {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Decision::Approve => "approve",
+            Decision::Revise(_) => "revise",
+            Decision::Drop => "drop",
+            Decision::GoOn(_) => "go on",
+            Decision::Answer(_) => "answer",
+            Decision::Message(_) => "set the message of",
+            Decision::Merge => "merge",
+        }
+    }
+}
+
+// The decision goes through the same recording as the prompt it stands in for.
+pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
+    let lock = ctx.project.lock(number)?;
+    let events = ctx.log.events(number)?;
+    let Some(change) = current(ctx, &events).filter(|_| log::live(&events)) else {
+        bail!("#{number} has no change");
+    };
+    let issue = ctx.gh.view(number)?;
+    let at = Steps {
+        ctx,
+        number,
+        issue: &issue,
+        change: &change,
+        events: log::current(&events),
+    };
+    match (decision, &change.next) {
+        (Decision::Drop, _) => at.drop_now(),
+        (Decision::Approve, Next::Approve) => at.approve_now(),
+        (Decision::Revise(notes), Next::Approve | Next::Checkpoint) => at.record_revision(notes),
+        (Decision::Revise(notes), Next::Merge) => {
+            at.record_revision(notes)?;
+            at.mark_pull(false);
+            Ok(())
+        }
+        (Decision::GoOn(notes), Next::Checkpoint) => at.go_on(notes),
+        (Decision::Answer(answer), Next::Ask { question }) => at.record_answer(question, answer),
+        (Decision::Message(message), Next::Merge) => at.set_message(message).map(|_| ()),
+        (Decision::Merge, Next::Merge) => {
+            let message = change
+                .message
+                .clone()
+                .expect("a change ready to merge has its message");
+            if at.land(&message)? {
+                drive(ctx, number, false, lock)?;
+            }
+            Ok(())
+        }
+        (decision, next) => {
+            let (step, _, stop) = next.name();
+            bail!(
+                "cannot {} #{number}: it is at {}",
+                decision.name(),
+                stop.unwrap_or(step)
+            )
+        }
+    }
+}
+
 pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
     let events = ctx.log.events(number)?;
     if !log::live(&events) {
@@ -212,7 +288,11 @@ pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
         return Ok(());
     }
     let _lock = ctx.project.lock(number)?;
-    discard(ctx, number, log::current(&events))?;
+    drop_now(ctx, number, log::current(&events))
+}
+
+fn drop_now(ctx: &Ctx, number: u64, change: &[Event]) -> Result<()> {
+    discard(ctx, number, change)?;
     ctx.gh.label(number, None, false, &[], &[])?;
     out::done(&format!("dropped #{number}'s change"));
     Ok(())
@@ -574,20 +654,9 @@ impl Steps<'_> {
         }
         self.label(Phase::Proposed, true)?;
         match self.confirm("Approve?", &["yes", "revise", "drop", "later"]) {
-            Some('y') => {
-                self.ctx
-                    .log
-                    .append(self.number, Event::Approved { automatic: false })?;
-                self.ctx.gh.assign_me(self.number)?;
-                Ok(true)
-            }
+            Some('y') => self.approve_now().map(|_| true),
             Some('r') => self.revise(),
-            Some('d') => {
-                discard(self.ctx, self.number, self.events)?;
-                self.ctx.gh.label(self.number, None, false, &[], &[])?;
-                out::done(&format!("dropped #{}'s change", self.number));
-                Ok(false)
-            }
+            Some('d') => self.drop_now().map(|_| false),
             _ => self.later("its proposal waits for your approval"),
         }
     }
@@ -596,8 +665,51 @@ impl Steps<'_> {
         let Some(notes) = out::ask("What should change?").filter(|n| !n.is_empty()) else {
             return self.later("it waits for you");
         };
-        self.ctx.log.append(self.number, Event::Revised { notes })?;
-        Ok(true)
+        self.record_revision(notes).map(|_| true)
+    }
+
+    fn approve_now(&self) -> Result<()> {
+        self.ctx
+            .log
+            .append(self.number, Event::Approved { automatic: false })?;
+        self.ctx.gh.assign_me(self.number)
+    }
+
+    fn record_revision(&self, notes: String) -> Result<()> {
+        self.ctx.log.append(self.number, Event::Revised { notes })
+    }
+
+    fn drop_now(&self) -> Result<()> {
+        drop_now(self.ctx, self.number, self.events)
+    }
+
+    fn go_on(&self, notes: String) -> Result<()> {
+        self.ctx.log.append(self.number, Event::WentOn { notes })?;
+        self.label(Phase::Building, false)
+    }
+
+    fn record_answer(&self, question: &reports::Question, answer: String) -> Result<()> {
+        self.ctx.log.append(
+            self.number,
+            Event::Answered {
+                question: question.question.clone(),
+                answer,
+            },
+        )?;
+        self.label(Phase::Building, false)
+    }
+
+    // Keeps a Conventional Commit message as the change's; returns it for the merge loop.
+    pub(crate) fn set_message(&self, message: String) -> Result<String> {
+        conventional(&message)
+            .map_err(|why| anyhow::anyhow!("not a Conventional Commit: {why}"))?;
+        self.ctx.log.append(
+            self.number,
+            Event::Messaged {
+                message: message.clone(),
+            },
+        )?;
+        Ok(message)
     }
 
     pub(crate) fn later(&self, why: &str) -> Result<bool> {
@@ -717,9 +829,7 @@ impl Steps<'_> {
             Some('y') => {
                 let notes =
                     out::ask("Notes for the steps to come (enter for none):").unwrap_or_default();
-                self.ctx.log.append(self.number, Event::WentOn { notes })?;
-                self.label(Phase::Building, false)?;
-                Ok(true)
+                self.go_on(notes).map(|_| true)
             }
             Some('r') => self.revise(),
             _ => self.later("it waits at its checkpoint"),
@@ -814,15 +924,7 @@ impl Steps<'_> {
                 .unwrap_or_default(),
             None => answer,
         };
-        self.ctx.log.append(
-            self.number,
-            Event::Answered {
-                question: question.question.clone(),
-                answer,
-            },
-        )?;
-        self.label(Phase::Building, false)?;
-        Ok(true)
+        self.record_answer(question, answer).map(|_| true)
     }
 
     fn message(&self) -> Result<bool> {

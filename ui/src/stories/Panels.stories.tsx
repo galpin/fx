@@ -1,0 +1,129 @@
+import type { StoryDefault } from '@ladle/react'
+import { Activity } from '@/components/Activity'
+import { AgentPanel } from '@/components/AgentPanel'
+import { Changes } from '@/components/Changes'
+import { Header } from '@/components/Header'
+import { Agents } from '@/components/Agents'
+import { Issues } from '@/components/Issues'
+import { Markdown } from '@/components/Markdown'
+import { Running } from '@/components/Running'
+import parseDiff from 'parse-diff'
+import { issue, queue, runs, titles } from '@/lib/fixtures'
+
+export default { title: 'Views' } satisfies StoryDefault
+
+const nothing = () => {}
+const ok = async () => true
+
+const panel = (queueOpen: boolean, live = runs, queued = queue) => (
+  <Running runs={live} queue={queued} titles={titles} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
+)
+
+export const HeaderBar = () => (
+  <Header repo="galpin/factory" view="issues" onView={nothing} needsYou={2} dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} />
+)
+
+const diff = `diff --git a/src/cost.rs b/src/cost.rs
+index 1111111..2222222 100644
+--- a/src/cost.rs
++++ b/src/cost.rs
+@@ -10,3 +10,5 @@ pub fn record(issue: u64, usd: f64) -> Result<()> {
+     let ledger = Ledger::open()?;
+-    ledger.add(issue, usd)
++    let estimate = ledger.estimate(issue)?;
++    ledger.add(issue, usd)?;
++    ledger.compare(issue, estimate, usd)
+ }
+diff --git a/docs/costs.md b/docs/costs.md
+new file mode 100644
+--- /dev/null
++++ b/docs/costs.md
+@@ -0,0 +1,2 @@
++# Costs
++fx records an estimate with each proposal.
+`
+
+export const ChangesTab = () => (
+  <div className="flex h-[480px] overflow-hidden rounded-lg border border-input bg-card">
+    <Changes files={parseDiff(diff)} recent="src/cost.rs" />
+  </div>
+)
+
+export const RunningAndQueue = () => <div className="flex w-[320px] flex-col gap-2 rounded-lg border border-input bg-muted px-3 py-4">{panel(true)}</div>
+
+export const AgentPanelAtEachStop = () => (
+  <div className="flex flex-wrap items-start gap-4">
+    {runs.map((r) => (
+      <div key={r.number} className="overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+        <AgentPanel run={r} issue={issue(r.number, { title: titles.get(r.number) })} onExpand={nothing} onClose={nothing} onDecide={async () => {}} onResume={nothing} />
+      </div>
+    ))}
+  </div>
+)
+
+const body = `## Summary
+
+The person can leave comments on a change's pull request. fx then has the agents address each comment, or dismiss it with a reason.
+
+## Done when
+
+- [x] Comments reach the agents as feedback.
+- [ ] Each reply links the commit that addressed it.
+
+\`\`\`sh
+fx go 30
+\`\`\`
+`
+
+export const IssueReader = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31) }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true }))]}
+      runs={runs}
+      selected={30}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+    />
+  </div>
+)
+
+export const AgentsView = () => (
+  <div className="relative h-[620px] overflow-hidden rounded-lg border border-input bg-floor">
+    <Agents runs={runs} queue={queue} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty={false} onOpenIssues={nothing} panel={panel(false)} />
+  </div>
+)
+
+export const EmptyAgentsView = () => (
+  <div className="relative h-[480px] overflow-hidden rounded-lg border border-input bg-floor">
+    <Agents runs={[]} queue={[]} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty onOpenIssues={nothing} panel={panel(false, [], [])} />
+  </div>
+)
+
+const at = Date.now()
+export const ActivityPane = () => (
+  <div className="relative flex h-[480px] w-[360px] overflow-hidden rounded-lg border border-input">
+    <Activity
+      open
+      titles={titles}
+      onClose={nothing}
+      events={[
+        { at, issue: 14, type: 'messaged' },
+        { at: at - 30_000, issue: 23, type: 'failed', reason: 'cargo test failed twice' },
+        { at: at - 60_000, issue: 12, type: 'led', call: { tool: 'ask_you', question: { question: 'Keep the old flag as an alias?' } } },
+        { at: at - 120_000, issue: 15, type: 'attempt_ended', stage: 'build', outcome: 'done', summary: 'recorded the estimate on the proposal' },
+        { at: at - 300_000, issue: 18, type: 'proposed', summary: 'a chat panel after each stage' },
+        { at: at - 600_000, issue: 9, type: 'merged' },
+      ]}
+    />
+  </div>
+)
+
+export const MarkdownSample = () => (
+  <div className="max-w-[680px]">
+    <Markdown text={body} className="text-sm leading-[1.6]" />
+  </div>
+)

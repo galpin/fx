@@ -198,6 +198,16 @@ impl Sandbox {
         out
     }
 
+    pub fn spawn(&self, args: &[&str], env: &[(&str, &str)]) -> Running {
+        Running(
+            self.command(args, env)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        )
+    }
+
     fn command(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
         let path = format!("{}:{}", self.bin.display(), std::env::var("PATH").unwrap());
         let mut command = Command::new(env!("CARGO_BIN_EXE_fx"));
@@ -246,6 +256,15 @@ impl Sandbox {
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())
             .collect()
+    }
+}
+
+pub struct Running(pub std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 

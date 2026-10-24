@@ -9,6 +9,26 @@ build:
 release:
     cargo build --release
 
+# Install the page's dependencies
+ui-install:
+    npm ci --prefix ui
+
+# Build the page into ui/dist, which fx embeds; cargo build also does this
+ui:
+    npm run build --prefix ui
+
+# Ladle gallery of the tokens, controls and views, in light and dark
+ui-gallery:
+    npm run gallery --prefix ui
+
+# The page's unit tests
+ui-test:
+    npm test --prefix ui
+
+# Vite with hot reload, proxying /api to `fx ui --no-open --port 7777`; open Vite's address with the token fx printed
+ui-dev:
+    npm run dev --prefix ui
+
 # Install fx onto your PATH
 install:
     cargo install --path . --locked
@@ -22,8 +42,11 @@ lint:
 fmt:
     cargo fmt
 
-# Everything CI would run: format, lint, tests, and the OpenSpec changes
-check:
+# Everything CI would run: format, lint, tests, the page and its design check, and the OpenSpec changes
+check: ui-test
+    npm run typecheck --prefix ui
+    just design-check --all
+    node --test .claude/skills/design-language/scripts/check.test.mjs
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test
@@ -37,3 +60,7 @@ eval *cases:
 # Run fx from source, such as `just fx issues`
 fx *args:
     cargo run --quiet -- {{args}}
+
+# Check changed front-end files against the design language (docs/design); `--all` for everything
+design-check *args="--changed":
+    node .claude/skills/design-language/scripts/check.mjs {{args}}

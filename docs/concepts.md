@@ -535,6 +535,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 // ~/.factory/settings.jsonc
 {
   "checkpoints": "none",
+  "limit": 2,                          // how many changes fx ui drives at once
   "agents": { "claude": { "command": "npx -y @agentclientprotocol/claude-agent-acp@0.89.1" } },
   "tiers": {
     "cheap":    ["claude/haiku"],
@@ -544,7 +545,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 }
 ```
 
-- **Natural homes.** `setup`, `checks`, `verify` and `roles` belong to the repository. `agents`, `tiers` and `checkpoints` are yours.
+- **Natural homes.** `setup`, `checks`, `verify` and `roles` belong to the repository. `agents`, `tiers`, `checkpoints` and `limit` are yours.
 - **Overriding the team.** `fx settings` shows each value and its file, and flags any repository key you've overridden.
 - **Merging and errors.** Objects merge key by key, and anything else replaces what's beneath it. An unknown key is an error.
 
@@ -605,7 +606,7 @@ These are accidents of building fast, not concepts to carry over. The concepts a
 
 ## Still to decide
 
-1. **Who drives a change.** For now, the one `fx` process that holds the change's lock (see Commands). Later, the server, with the CLI's commands as requests to it.
+1. **Who drives a change.** The one `fx` process that holds the change's lock (see Commands), either `fx go` in a terminal or `fx ui`, which drives queued issues up to its `limit` and never prompts. Whether the CLI's commands become requests to the server is still open.
 2. **Log growth.** One file for every project grows without end, and every process folds all of it. When that gets slow: snapshots of the folded state, or one file per year.
 3. **Check freshness.** Fingerprint the worktree, so an unchanged tree doesn't rerun its checks.
 4. **Two machines, one issue.** Labels and the assignee show that someone is driving a change, but they don't lock it. Should factory refuse to propose an issue that is assigned to someone else?

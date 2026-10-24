@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+@import "@fontsource/instrument-sans/latin-400.css";
+@import "@fontsource/instrument-sans/latin-500.css";
+@import "@fontsource/instrument-sans/latin-600.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "./tokens.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-working: var(--working);
+  --color-floor: var(--floor);
+  --color-code: var(--code);
+  --color-code-foreground: var(--code-foreground);
+  --color-diff-add: var(--diff-add);
+  --color-diff-add-foreground: var(--diff-add-foreground);
+  --color-diff-del: var(--diff-del);
+  --color-diff-del-foreground: var(--diff-del-foreground);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
+  --shadow-sm: var(--shadow-sm);
+  --shadow-lg: var(--shadow-lg);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply m-0 bg-background text-foreground text-sm;
+    line-height: 1.45;
+  }
+  button, textarea, input {
+    font-family: inherit;
+  }
+  textarea {
+    overflow-x: hidden;
+  }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .seg > button:focus-visible {
+    outline-offset: -2px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+}
+
+.t-micro { transition-duration: var(--dur-micro); transition-timing-function: ease; }
+.t-ui { transition-duration: var(--dur-ui); transition-timing-function: var(--ease-ui); }
+.t-spatial { transition-duration: var(--dur-spatial); transition-timing-function: var(--ease-spatial); }
+
+.mark polygon { fill: var(--foreground); stroke: var(--background); stroke-width: 1px; stroke-linejoin: round; }
+/* Lit from above left in both themes: the face nearest the light is the palest. */
+.mark polygon:nth-child(1) { fill-opacity: .45; }
+.mark polygon:nth-child(2) { fill-opacity: .75; }
+.dark .mark polygon:nth-child(1) { fill-opacity: 1; }
+.dark .mark polygon:nth-child(3) { fill-opacity: .45; }
+.mark-stir polygon { transform-box: fill-box; transform-origin: center; animation: mark-stir calc(var(--dur-scene) * 2) var(--ease-spatial); }
+.mark-stir polygon:nth-child(1) { --to: translate(0, -2px); }
+.mark-stir polygon:nth-child(2) { --to: translate(-2px, 1px); }
+.mark-stir polygon:nth-child(3) { --to: translate(2px, 1px); }
+@keyframes mark-stir { 50% { transform: var(--to) scale(.8); } }
+
+.sweep { background: linear-gradient(90deg, color-mix(in srgb, var(--working) 30%, transparent) 38%, var(--working) 46% 54%, color-mix(in srgb, var(--working) 30%, transparent) 62%) 0 0 / 300% 100%; animation: sweep calc(var(--dur-scene) * 4) linear infinite; } /* design-ok: work in progress sweeps, the one loop besides needs-you */
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sweep { animation: none; } }
+
+.after-leave { animation: after-leave var(--dur-ui) var(--ease-ui) calc(var(--dur-scene) * 3) both; }
+@keyframes after-leave { from { opacity: 0; } }
+
+.stage { perspective: 1400px; perspective-origin: 50% 30%; }
+.layer {
+  position: absolute;
+  inset: 0;
+  transition: transform var(--dur-scene) var(--ease-spatial), opacity var(--dur-scene) var(--ease-spatial), visibility 0s linear 0s;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.layer.is-away { visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, var(--dur-scene); }
+.layer-issues { transform-origin: 50% 100%; }
+.layer-issues.is-away { transform: translate3d(0, 104%, 0) rotateX(-82deg); opacity: 0; }
+.layer-agents.is-away { transform: translate3d(0, -4%, -420px); }
+
+.label-red, .label-blue, .label-green, .label-yellow, .label-mauve, .label-overlay { --tone: var(--label-overlay); color: var(--foreground); background: color-mix(in srgb, var(--tone) 14%, transparent); border-color: color-mix(in srgb, var(--tone) 50%, transparent); }
+.dark :is(.label-red, .label-blue, .label-green, .label-yellow, .label-mauve, .label-overlay) { background: color-mix(in srgb, var(--tone) 18%, transparent); }
+.label-red { --tone: var(--label-red); }
+.label-blue { --tone: var(--label-blue); }
+.label-green { --tone: var(--label-green); }
+.label-yellow { --tone: var(--label-yellow); }
+.label-mauve { --tone: var(--label-mauve); }
+
+.md > * + * { margin-top: 12px; }
+.md > :is(h1, h2, h3, h4):not(:first-child) { margin-top: 24px; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 16px; font-weight: 600; }
+.md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md pre { padding: 14px 16px; background: var(--code); color: var(--code-foreground); border-radius: var(--radius-md); overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
+.md code { font-family: var(--font-mono); font-size: 12px; }
+.md :not(pre) > code { padding: 1px 4px; background: var(--muted); border-radius: var(--radius-sm); }
+.md a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 3px; }
+.md blockquote { padding-left: 12px; border-left: 2px solid var(--input); color: var(--muted-foreground); }
+.md details { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.md summary { cursor: pointer; color: var(--muted-foreground); }
+.md img { max-width: 100%; }
+.md table { border-collapse: collapse; }
+.md td, .md th { padding: 4px 8px; border: 1px solid var(--border); }
+
+@media (max-width: 1100px) {
+  .activity { position: absolute; right: 0; top: 0; bottom: 0; z-index: 25; box-shadow: var(--shadow-lg); }
+}
+
+.md input[type="checkbox"] { margin: 0 8px 0 0; vertical-align: -1px; accent-color: var(--foreground); }
+.md li:has(> input[type="checkbox"], > p > input[type="checkbox"]) { list-style: none; margin-left: -20px; }
+.md li:has(> input[type="checkbox"]:checked, > p > input[type="checkbox"]:checked) { color: var(--muted-foreground); }

@@ -1,0 +1,200 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Activity } from '@/components/Activity'
+import { Agents } from '@/components/Agents'
+import { AgentPanel } from '@/components/AgentPanel'
+import { Workspace } from '@/components/Workspace'
+import { Header } from '@/components/Header'
+import { Issues } from '@/components/Issues'
+import { Running } from '@/components/Running'
+import { useEvents } from '@/lib/events'
+import { inBacklog, inQueue, useIssues } from '@/lib/issues'
+import { useKeys } from '@/lib/keys'
+import { needsYou, useRuns } from '@/lib/runs'
+import { useTheme } from '@/lib/theme'
+
+export type View = 'issues' | 'agents'
+
+export function App() {
+  const [view, setView] = useState<View>('issues')
+  const [dark, toggleTheme] = useTheme()
+  const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act } = useIssues()
+  const { limit, running, runs, loaded: runsLoaded, error: runsError, reload: reloadRuns } = useRuns()
+  const error = issuesError || runsError
+  const refetch = useCallback(() => {
+    reload()
+    reloadRuns()
+  }, [reload, reloadRuns])
+  useEffect(() => {
+    const timer = setInterval(refetch, 60_000)
+    window.addEventListener('focus', refetch)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', refetch)
+    }
+  }, [refetch])
+  const activity = useEvents(refetch)
+  const [picked, setPicked] = useState<number | null>(null)
+  const backlog = issues.filter(inBacklog)
+  const queued = issues.filter(inQueue)
+  const selected = picked ?? backlog[0]?.number ?? null
+  const titles = new Map(issues.map((i) => [i.number, i.title]))
+
+  const queue = (n: number) => act(`issues/${n}/queue`, 'POST')
+  const unqueue = (n: number) => act(`issues/${n}/queue`, 'DELETE')
+  const resume = (n: number) => act(`runs/${n}/resume`, 'POST').then(reloadRuns)
+  const setLimit = (n: number) => act(`limit/${n}`, 'POST').then(reloadRuns)
+  const decide = (n: number) => (action: string, fields: Record<string, string> = {}) =>
+    act(`runs/${n}/decide`, 'POST', { action, ...fields }).then(reloadRuns)
+
+  const focused = view === 'agents' ? (runs.find((r) => r.number === selected) ?? null) : null
+  const focusedIssue = focused ? issues.find((i) => i.number === focused.number) : undefined
+  const [expanded, setExpanded] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [clip, setClip] = useState('')
+  // Measured every render while collapsed, so the clip-path transition has a start rect when expanding.
+  useLayoutEffect(() => {
+    const el = panelRef.current
+    if (!expanded && el) setClip(`inset(0 0 calc(100% - ${el.offsetHeight}px) calc(100% - ${el.offsetWidth}px) round 12px)`)
+  })
+  useEffect(() => {
+    if (!focused) setExpanded(false)
+  }, [focused])
+  const toggleWorkspace = () => setExpanded(!expanded)
+  const [cat, setCat] = useState(false)
+  const zs = useRef<number[]>([])
+  const closeFocus = () => {
+    setExpanded(false)
+    setPicked(null)
+  }
+  const at = backlog.findIndex((i) => i.number === selected)
+  const move = (by: number) => {
+    const next = backlog[Math.min(backlog.length - 1, Math.max(0, at + by))]
+    if (next) setPicked(next.number)
+  }
+
+  useKeys({
+    '1': () => setView('issues'),
+    '2': () => setView('agents'),
+    a: activity.toggle,
+    j: () => view === 'issues' && move(1),
+    k: () => view === 'issues' && move(-1),
+    q: () => view === 'issues' && at >= 0 && selected !== null && queue(selected),
+    e: () => focused && toggleWorkspace(),
+    z: () => {
+      if (view !== 'agents') return
+      const now = Date.now()
+      zs.current = [...zs.current.filter((t) => now - t < 1200), now]
+      if (zs.current.length >= 3) {
+        zs.current = []
+        setCat((c) => !c)
+      }
+    },
+    Escape: () => (expanded ? toggleWorkspace() : focused && closeFocus()),
+  })
+
+  const panel = (queueOpen: boolean) => (
+    <Running
+      runs={runs}
+      queue={queued}
+      titles={titles}
+      limit={limit}
+      running={running}
+      selected={selected}
+      queueOpen={queueOpen}
+      onSelect={setPicked}
+      onLimit={setLimit}
+      onResume={resume}
+    />
+  )
+
+  return (
+    <div className="flex h-screen flex-col">
+      <Header
+        repo={repo}
+        view={view}
+        onView={setView}
+        needsYou={runs.filter(needsYou).length}
+        dark={dark}
+        onTheme={toggleTheme}
+        activityOpen={activity.open}
+        unseen={activity.unseen}
+        onActivity={activity.toggle}
+      />
+      {error && (
+        <p role="alert" className="m-0 border-b border-input bg-muted px-5 py-2 text-[13px]">
+          {error}
+        </p>
+      )}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="stage relative flex min-w-0 flex-1 overflow-clip">
+          <section aria-label="Agents" className={`layer layer-agents bg-floor ${view === 'agents' ? '' : 'is-away'}`}>
+            <Agents
+              runs={runs}
+              queue={queued}
+              titles={titles}
+              selected={focused?.number ?? null}
+              active={view === 'agents'}
+              cat={cat}
+              onCat={() => setCat((c) => !c)}
+              onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
+              empty={issuesLoaded && runsLoaded && runs.length === 0 && queued.length === 0}
+              onOpenIssues={() => setView('issues')}
+              panel={panel(false)}
+            />
+            {focused && (
+              <div
+                className="t-spatial pointer-events-none absolute inset-3 z-[15] rounded-lg transition-[clip-path]"
+                style={{ clipPath: expanded ? 'inset(0 round 12px)' : clip || undefined }}
+              >
+                <div
+                  ref={panelRef}
+                  inert={expanded}
+                  className={`t-spatial pointer-events-auto absolute right-0 top-0 max-h-full max-w-full overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${
+                    expanded ? 'opacity-0' : 'opacity-100'
+                  }`}
+                >
+                  <AgentPanel
+                    key={focused.number}
+                    run={focused}
+                    issue={focusedIssue}
+                    onExpand={toggleWorkspace}
+                    onClose={closeFocus}
+                    onDecide={decide(focused.number)}
+                    onResume={() => resume(focused.number)}
+                  />
+                </div>
+                {expanded && (
+                  <div className="pointer-events-auto absolute inset-0 overflow-hidden rounded-lg border border-input bg-card">
+                    <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+          <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background [container-type:size] ${view === 'issues' ? '' : 'is-away'}`}>
+            <div className="flex min-h-full flex-wrap items-stretch">
+              <Issues
+                issues={issues}
+                runs={runs}
+                selected={selected}
+                onSelect={setPicked}
+                onQueue={queue}
+                onUnqueue={unqueue}
+                onOpenAgents={() => setView('agents')}
+                onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
+                onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
+              />
+              <aside
+                aria-label="Running and queue"
+                className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 py-4"
+              >
+                {panel(true)}
+              </aside>
+            </div>
+          </section>
+        </div>
+        <Activity events={activity.events} titles={titles} open={activity.open} onClose={activity.toggle} />
+      </div>
+    </div>
+  )
+}

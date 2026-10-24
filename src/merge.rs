@@ -1,8 +1,7 @@
 use crate::Ctx;
 use crate::change::Next;
 use crate::drive::{
-    CHECK_OUTPUT, Steps, append_transcript, commit, conventional, current, remove_worktree, shell,
-    spent, tail,
+    CHECK_OUTPUT, Steps, append_transcript, commit, current, remove_worktree, shell, spent, tail,
 };
 use crate::gh::Phase;
 use crate::git::git;
@@ -30,17 +29,9 @@ impl Steps<'_> {
             match self.confirm("Merge?", &["yes", "edit message", "revise", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match out::exclusive(|| edit(self.number, &message))? {
-                    Some(edited) => match conventional(&edited) {
-                        Ok(()) => {
-                            self.ctx.log.append(
-                                self.number,
-                                Event::Messaged {
-                                    message: edited.clone(),
-                                },
-                            )?;
-                            message = edited;
-                        }
-                        Err(why) => out::failed(&format!("not a Conventional Commit: {why}")),
+                    Some(edited) => match self.set_message(edited) {
+                        Ok(kept) => message = kept,
+                        Err(why) => out::failed(&format!("{why}")),
                     },
                     None => out::detail("the message is unchanged"),
                 },
@@ -57,7 +48,7 @@ impl Steps<'_> {
     }
 
     // Returns true when the change goes back to be fixed: a conflict or a failed check.
-    fn land(&self, message: &str) -> Result<bool> {
+    pub(crate) fn land(&self, message: &str) -> Result<bool> {
         let worktree = self.worktree();
         let root = &self.ctx.project.root;
         let (base, branch) = (&self.change.base, &self.change.branch);
@@ -257,7 +248,7 @@ pub(crate) fn publish(ctx: &Ctx, number: u64, title: &str) -> Result<()> {
 impl Steps<'_> {
     // A draft means the bots are still working, so the pull request is ready only while the change
     // waits at `Merge?`. GitHub being out of reach never stops the change.
-    fn mark_pull(&self, ready: bool) {
+    pub(crate) fn mark_pull(&self, ready: bool) {
         if self.change.pull.is_none() {
             return;
         }
