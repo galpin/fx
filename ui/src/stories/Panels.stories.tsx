@@ -120,6 +120,9 @@ export const IssueReader = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onCreate={ok}
+      composing={false}
+      onCompose={nothing}
     />
   </div>
 )
@@ -138,6 +141,53 @@ export const IssueReaderTriaging = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onCreate={ok}
+      composing={false}
+      onCompose={nothing}
+    />
+  </div>
+)
+
+export const IssueComposer = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={[issue(30, { title: titles.get(30), body }), issue(31, { title: titles.get(31) })]}
+      runs={[]}
+      selected={30}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      triaging={[]}
+      onTriage={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+      onCreate={ok}
+      composing
+      onCompose={nothing}
+    />
+  </div>
+)
+
+const fails = async () => false
+
+export const IssueComposerCreateFails = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={[issue(30, { title: titles.get(30), body }), issue(31, { title: titles.get(31) })]}
+      runs={[]}
+      selected={30}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      triaging={[]}
+      onTriage={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+      onCreate={fails}
+      composing
+      onCompose={nothing}
     />
   </div>
 )

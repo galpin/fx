@@ -189,6 +189,25 @@ impl Gh {
         parse(&gh(&args, None)?, &args)
     }
 
+    pub fn create_issue(&self, title: &str, body: &str) -> Result<u64> {
+        let args = [
+            "issue",
+            "create",
+            "--repo",
+            &self.repo,
+            "--title",
+            title,
+            "--body-file",
+            "-",
+        ];
+        let url = gh(&args, Some(body))?;
+        url.trim()
+            .rsplit('/')
+            .next()
+            .and_then(|n| n.parse().ok())
+            .with_context(|| format!("gh did not print the new issue's URL: {}", url.trim()))
+    }
+
     pub fn comment(&self, number: u64, body: &str) -> Result<()> {
         self.issue("comment", number, &["--body-file", "-"], Some(body))
     }
