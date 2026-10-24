@@ -363,12 +363,12 @@ factory checks the format before the merge and sends a message that breaks it ba
 ```
 $ fx go 12
   proposing #12 … proposal written · estimate $1.20–$2.10
-  Approve? [y]es / [r]evise / [d]rop / [l]ater: y
+  Approve? [y]es / [o]pen / [r]evise / [d]rop / [l]ater: y
   building #12 … builder done · checks pass · review: 2 findings
   ? The reviewer flags the retry delay as too short. Recommended: raise it to 5s.
     [1] raise to 5s (recommended)  [2] keep 1s  [3] your own words: 1
   … fixed · checks pass · review clean
-  Merge? [y]es / [l]ater: l
+  Merge? [y]es / [o]pen / [e]dit message / [r]evise / [l]ater: l
   #12 ready to merge · $1.64 · fx merge 12 when you're ready
 ```
 

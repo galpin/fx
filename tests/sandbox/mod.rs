@@ -184,10 +184,14 @@ impl Sandbox {
     // Runs fx at a terminal with `typed` waiting, where `\x04` ends input as Ctrl-D does. Every
     // read after `typed` ends input too, so fx never waits on an answer that isn't coming.
     pub fn fx_typing(&self, args: &[&str], typed: &str) -> Output {
+        self.fx_typing_with(args, typed, &[])
+    }
+
+    pub fn fx_typing_with(&self, args: &[&str], typed: &str, env: &[(&str, &str)]) -> Output {
         let (mut terminal, input) = pty();
         terminal.write_all(typed.as_bytes()).unwrap();
         terminal.write_all(&[4; 16]).unwrap();
-        let mut command = self.command(args, &[]);
+        let mut command = self.command(args, env);
         command.stdin(input);
         let out = run(command, LIMIT);
         drop(terminal);

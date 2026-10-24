@@ -315,6 +315,7 @@ fn main() {
             });
             println!("{url}");
         }
+        (Some("pr"), Some("view")) if args.iter().any(|a| a == "--web") => {}
         (Some("pr"), Some("view")) => {
             let n = number(2);
             let found = load(store)["pulls"]

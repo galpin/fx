@@ -24,7 +24,7 @@ impl Steps<'_> {
         loop {
             out::step(message.lines().next().unwrap_or_default());
             self.show_pull();
-            match out::choose("Merge?", &["yes", "edit message", "revise", "later"]) {
+            match self.confirm("Merge?", &["yes", "edit message", "revise", "later"]) {
                 Some('y') => return self.land(&message),
                 Some('e') => match out::exclusive(|| edit(self.number, &message))? {
                     Some(edited) => match conventional(&edited) {
@@ -273,6 +273,24 @@ impl Steps<'_> {
     pub(crate) fn show_pull(&self) {
         if let Some(url) = &self.change.pull {
             out::detail(&format!("pull request: {url}"));
+        }
+    }
+
+    pub(crate) fn confirm(&self, question: &str, choices: &[&str]) -> Option<char> {
+        let Some(url) = &self.change.pull else {
+            return out::choose(question, choices);
+        };
+        let mut choices = choices.to_vec();
+        choices.insert(1, "open");
+        loop {
+            match out::choose(question, &choices) {
+                Some('o') => {
+                    if let Err(e) = self.ctx.gh.browse_pull(url) {
+                        out::failed(&format!("could not open the pull request: {e:#}"));
+                    }
+                }
+                answer => return answer,
+            }
         }
     }
 }

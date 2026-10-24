@@ -190,6 +190,11 @@ impl Gh {
         self.issue("view", number, &["--web"], None)
     }
 
+    pub fn browse_pull(&self, url: &str) -> Result<()> {
+        gh(&["pr", "view", url, "--repo", &self.repo, "--web"], None)?;
+        Ok(())
+    }
+
     // Moves the issue to `phase` (or to none), sets `fx: needs you`, adds `add` and takes off
     // `remove`, in one call. It reads the issue's labels afresh, since they change as a change runs.
     pub fn label(
