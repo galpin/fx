@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { sync, type S } from '@/components/Floor'
+import { step, sync, type S } from '@/components/Floor'
 import type { Issue } from '@/lib/issues'
 import type { Run } from '@/lib/runs'
 
@@ -40,6 +40,7 @@ const state = (): S => ({
   idleT: 0,
   mouse: null,
   catAt: null,
+  band: 1.15,
 })
 
 test('a queued issue that starts arrives through the card, once', () => {
@@ -72,4 +73,25 @@ test('the queue is remembered until the run shows up', () => {
   expect(s.queued).toEqual([9])
   sync(s, [run(9)], [], new Map(), null, false)
   expect(s.entering?.issue.num).toBe(9)
+})
+
+test('two changes that need you in one lane get separate rows ahead of the running ones', () => {
+  const s = { ...state(), reduced: true }
+  const merge = { lane: 'merge', stop: 'approve' } as Partial<Run>
+  sync(s, [run(30, merge), run(31, merge), run(32)], [], new Map(), null, false)
+  step(s, 0.016)
+  const [a, b, c] = s.swarms
+  expect(a.x).toBe(b.x)
+  expect(a.z).not.toBe(b.z)
+  expect(c.z).toBeGreaterThan(Math.max(a.z, b.z))
+})
+
+test('many changes that need you still leave the running ones their own rows on the floor', () => {
+  const s = { ...state(), reduced: true }
+  const merge = { lane: 'merge', stop: 'approve' } as Partial<Run>
+  sync(s, [...[1, 2, 3, 4, 5].map((n) => run(n, merge)), run(6), run(7)], [], new Map(), null, false)
+  step(s, 0.016)
+  const zs = s.swarms.map((w) => w.z)
+  expect(new Set(zs).size).toBe(7)
+  expect(Math.max(...zs)).toBeLessThanOrEqual(6)
 })

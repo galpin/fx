@@ -58,6 +58,7 @@ export type S = {
   idleT: number
   mouse: { x: number; y: number } | null
   catAt: { x: number; y: number; sc: number } | null
+  band: number
 }
 
 
@@ -115,6 +116,7 @@ export function Floor({ runs, queue, titles, selected, overhead, active, cat, on
     idleT: 0,
     mouse: null,
     catAt: null,
+    band: 1.15,
   })
   const s = state.current
   useEffect(() => sync(s, runs, queue, titles, selected, overhead))
@@ -267,7 +269,7 @@ function hit(s: S, G: Geo, x: number, y: number): number | null {
   return best
 }
 
-function step(s: S, dt: number) {
+export function step(s: S, dt: number) {
   const sim = s.swarms
   for (let i = sim.length - 1; i >= 0; i--) {
     const w = sim[i]
@@ -277,9 +279,13 @@ function step(s: S, dt: number) {
     }
   }
   let rows = 0
-  for (const w of sim) if (w.status !== 'leaving') w.row = rows++
+  let needRows = 0
+  for (const w of sim) if (w.status !== 'leaving') w.row = w.needs ? needRows++ : rows++
+  const needGap = Math.min(0.9, 2.7 / Math.max(1, needRows))
+  s.band += (0.25 + Math.max(1, needRows) * needGap - s.band) * (s.reduced ? 1 : Math.min(1, dt * 1.6))
+  const front = s.band + 0.95
   const maxRow = rows - 1
-  const gap = maxRow > 0 ? Math.min(1.25, 3.6 / maxRow) : 0
+  const gap = maxRow > 0 ? Math.min(1.25, (5.7 - front) / maxRow) : 0
   for (const w of sim) {
     let tx: number
     let tz: number
@@ -288,10 +294,10 @@ function step(s: S, dt: number) {
       tz = w.z
     } else if (w.needs) {
       tx = flowX(w.lane, PROGRESS)
-      tz = 0.55
+      tz = 0.55 + w.row * needGap
     } else {
       tx = flowX(w.lane, PROGRESS)
-      tz = 2.1 + w.row * gap
+      tz = front + w.row * gap
     }
     const k = s.reduced ? 1 : Math.min(1, dt * (w.status === 'leaving' ? 1.2 : 1.6))
     w.x += (tx - w.x) * k
@@ -335,7 +341,7 @@ function draw(canvas: HTMLCanvasElement, s: S, t: number) {
   G = geo(canvas, c)!
 
   const P = (x: number, z: number, y = 0) => proj(c, G, x, z, y)
-  drawFloor(ctx, P, cfg)
+  drawFloor(ctx, P, cfg, s.band)
   drawTrails(ctx, s, P, cfg)
   drawDeck(ctx, s, P, cfg, dt)
   const idle = s.swarms.every((w) => w.status === 'leaving') && s.queued.length === 0 && !s.entering
@@ -344,7 +350,7 @@ function draw(canvas: HTMLCanvasElement, s: S, t: number) {
   for (const w of order) drawSwarm(ctx, s, P, cfg, w, dt)
 }
 
-function drawFloor(ctx: CanvasRenderingContext2D, P: Proj, cfg: Colours) {
+function drawFloor(ctx: CanvasRenderingContext2D, P: Proj, cfg: Colours, depth: number) {
   const quad = (x0: number, z0: number, x1: number, z1: number) => {
     const a = P(x0, z0)
     const b = P(x1, z0)
@@ -362,11 +368,11 @@ function drawFloor(ctx: CanvasRenderingContext2D, P: Proj, cfg: Colours) {
     ctx.fillStyle = i % 2 === 0 ? tint(cfg.panel, 0.85) : tint(cfg.bg, 0.6)
     ctx.fill()
   }
-  quad(-HALF, 0, HALF, 1.15)
+  quad(-HALF, 0, HALF, depth)
   ctx.fillStyle = tint(cfg.sig, 0.08)
   ctx.fill()
-  const e0 = P(-HALF, 1.15)
-  const e1 = P(HALF, 1.15)
+  const e0 = P(-HALF, depth)
+  const e1 = P(HALF, depth)
   ctx.strokeStyle = tint(cfg.sig, 0.45)
   ctx.lineWidth = 1
   ctx.beginPath()
@@ -429,7 +435,7 @@ function drawFloor(ctx: CanvasRenderingContext2D, P: Proj, cfg: Colours) {
   ctx.fillText('merged →', mp.x + 10, mp.y + 22)
   const rows: [number, string, boolean][] = [
     [0.55, 'Needs you', true],
-    [3.6, 'Running', false],
+    [depth + 2.45, 'Running', false],
   ]
   for (const [z, label, strong] of rows) {
     const rp = P(-HALF, z)

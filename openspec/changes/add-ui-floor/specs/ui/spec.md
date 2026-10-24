@@ -2,11 +2,15 @@
 
 ### Requirement: The floor
 
-The Agents view SHALL draw every live change as a swarm on a floor with one lane per stage, in order: Shape, Build, Check, Review, Merge. A swarm SHALL sit in the lane of its change's next step, with a trail from the left edge to its position and a tick at each lane it has passed. A change that needs the person SHALL sit in the front row, with the signal colour for its swarm, trail and a slow pulse; every other swarm SHALL use the foreground colour and SHALL NOT loop. Up to five swarms, each SHALL show its title. Above five, each SHALL show only its number, and its title on hover, on selection and when it needs the person.
+The Agents view SHALL draw every live change as a swarm on a floor with one lane per stage, in order: Shape, Build, Check, Review, Merge. A swarm SHALL sit in the lane of its change's next step, with a trail from the left edge to its position and a tick at each lane it has passed. A change that needs the person SHALL sit in the front band, with the signal colour for its swarm and trail and a slow pulse. Each such change SHALL have its own row, and the band SHALL grow deep enough to hold them all. Every other swarm SHALL use the foreground colour and SHALL NOT loop. Up to five swarms, each SHALL show its title. Above five, each SHALL show only its number, and its title on hover, on selection and when it needs the person.
+
+#### Scenario: Two need you in one lane
+- **WHEN** #30 and #31 are both ready for review
+- **THEN** both swarms are in the Merge lane's front band, each in its own row
 
 #### Scenario: One needs you
 - **WHEN** #12 waits at a question and #15 is building
-- **THEN** #12's swarm is in the Build lane's front row in the signal colour with a pulse, and #15's swarm is in the Build lane behind it in the foreground colour
+- **THEN** #12's swarm is in the Build lane's front band in the signal colour with a pulse, and #15's swarm is in the Build lane behind it in the foreground colour
 
 ### Requirement: The view toggle
 
