@@ -1,8 +1,10 @@
+import { X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity } from '@/components/Activity'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Workspace } from '@/components/Workspace'
+import { Button } from '@/components/ui/button'
 import { Header } from '@/components/Header'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
@@ -208,13 +210,21 @@ export function App() {
             </div>
           </section>
           {shellStarted && (
-            <section
-              aria-label="Terminal"
-              hidden={!shellOpen}
-              className="absolute inset-x-0 bottom-0 z-20 flex h-[40%] min-h-48 flex-col border-t border-input"
-            >
-              <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
-            </section>
+            <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20 flex items-end justify-end">
+              <section
+                role="dialog"
+                aria-label="Terminal"
+                className="pointer-events-auto flex h-[min(28rem,100%)] w-[min(52rem,100%)] flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
+              >
+                <div className="flex min-h-14 items-center justify-between border-b border-border py-2 pl-4 pr-3">
+                  <h2 className="m-0 text-base font-semibold">Terminal</h2>
+                  <Button variant="outline" size="icon" onClick={toggleShell} aria-label="Close" title="Close (Ctrl+`)" className="border-input bg-transparent">
+                    <X strokeWidth={2} />
+                  </Button>
+                </div>
+                <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
+              </section>
+            </div>
           )}
         </div>
         <Activity events={activity.events} titles={titles} open={activity.open} onClose={activity.toggle} />

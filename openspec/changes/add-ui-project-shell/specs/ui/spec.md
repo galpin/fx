@@ -16,9 +16,9 @@
 - **WHEN** the shell runs `sleep 309 &` and `fx ui` stops
 - **THEN** the sleep ends too
 
-### Requirement: The Terminal drawer
+### Requirement: The Terminal modal
 
-The header SHALL have a Terminal toggle, and `Ctrl` + `` ` `` SHALL toggle it, including while the terminal has focus without sending the chord to the shell. Open, it SHALL show the project shell in the `Terminal` component as a drawer along the bottom of the floor, over the Issues view, the Agents view and an open workspace, without moving or resizing them. Closing it SHALL leave the shell running, and reopening SHALL show its output. When the shell ends, the pane SHALL say so and offer a New shell. While the drawer is closed after having been opened, output from the shell SHALL show a dot on the toggle, and opening the drawer SHALL clear it. `Esc` SHALL not close the drawer. The shortcut SHALL be listed in the design keymap.
+The header SHALL have a Terminal toggle, and `Ctrl` + `` ` `` SHALL toggle it, including while the terminal has focus without sending the chord to the shell. Open, it SHALL show the project shell in the `Terminal` component as a modal card like the agent panel, anchored bottom right of the floor, over the Issues view, the Agents view and an open workspace, without moving or resizing them. Closing it, from the toggle, the shortcut or its close button, SHALL leave the shell running, and reopening SHALL show its output. When the shell ends, the pane SHALL say so and offer a New shell. While the drawer is closed after having been opened, output from the shell SHALL show a dot on the toggle, and opening the drawer SHALL clear it. `Esc` SHALL not close the drawer. The shortcut SHALL be listed in the design keymap.
 
 #### Scenario: Work in the drawer on another view
 - **WHEN** the person switches to Agents, opens the drawer, runs `just check` and closes it

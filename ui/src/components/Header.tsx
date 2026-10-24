@@ -67,16 +67,6 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
         <Button
           variant="outline"
           size="icon-lg"
-          onClick={onTheme}
-          aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-          title={dark ? 'Light theme' : 'Dark theme'}
-          className="border-input bg-transparent"
-        >
-          {dark ? <Moon strokeWidth={2} /> : <Sun strokeWidth={2} />}
-        </Button>
-        <Button
-          variant="outline"
-          size="icon-lg"
           onClick={onShell}
           aria-pressed={shellOpen}
           aria-label={shellUnseen ? 'Terminal, new output' : 'Terminal'}
@@ -90,6 +80,16 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
               className="absolute -right-1 -top-1 box-border size-3 rounded-full bg-foreground shadow-[0_0_0_2px_var(--background)]"
             />
           )}
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-lg"
+          onClick={onTheme}
+          aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={dark ? 'Light theme' : 'Dark theme'}
+          className="border-input bg-transparent"
+        >
+          {dark ? <Moon strokeWidth={2} /> : <Sun strokeWidth={2} />}
         </Button>
         <Button
           variant="outline"

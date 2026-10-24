@@ -11,7 +11,7 @@
 
 ## 3. Drawer
 
-- [x] 3.1 `Header.tsx`: the Terminal toggle with the dot beside Activity. `App.tsx`: `shellOpen`, `shellUnseen`, the chord binding, and the drawer mounted on first open and hidden when closed. Verify in `just ui-dev` on Issues, Agents and an open workspace: the view does not move, closing keeps a running `sleep`, output while closed shows the dot, opening clears it, and `exit` offers New shell.
+- [x] 3.1 `Header.tsx`: the Terminal toggle with the dot, left of the theme toggle. `App.tsx`: `shellOpen`, `shellUnseen`, the chord binding, and the drawer mounted on first open and hidden when closed. Verify in `just ui-dev` on Issues, Agents and an open workspace: the view does not move, closing keeps a running `sleep`, output while closed shows the dot, opening clears it, and `exit` offers New shell.
 - [x] 3.2 `docs/design/README.md`: the chord in Keymap, the toggle and the drawer in Layout reference. Add a story for the toggle with and without the dot. Verify with `just design-check` and `just ui-gallery`.
 
 ## 4. Checks
