@@ -65,6 +65,9 @@
   button, textarea, input {
     font-family: inherit;
   }
+  textarea {
+    overflow-x: hidden;
+  }
   button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
