@@ -13,3 +13,4 @@
 
 - [x] 3.1 Update the prompts in `README.md` (`Approve?`, `Go on?` and both `Merge?`), saying what `open` does.
 - [x] 3.2 Run `cargo test` and `openspec validate open-pull-request-from-confirmations --strict`.
+- [x] 3.3 Extend the `change` delta with `Skipping approval` and `The fixed stages`, and update the quoted `Approve?` and `Merge?` prompts in `docs/concepts.md`.
