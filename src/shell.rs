@@ -46,16 +46,31 @@ impl Shell {
         if lock(&self.state).exit.is_some() {
             return;
         }
-        let hung_up = self.tty.as_ref().is_some_and(|tty| {
-            std::process::Command::new("pkill")
-                .args(["-HUP", "-t", tty])
-                .status()
-                .is_ok_and(|s| s.success())
-        });
+        let hung_up = self.tty.as_deref().is_some_and(hang_up);
         if !hung_up {
             let _ = lock(&self.killer).kill();
         }
     }
+}
+
+// `ps -t` finds the terminal's processes where macOS's `pkill -t` matches none.
+fn hang_up(tty: &str) -> bool {
+    let Ok(listed) = std::process::Command::new("ps")
+        .args(["-t", tty, "-o", "pid="])
+        .output()
+    else {
+        return false;
+    };
+    let pids: Vec<_> = String::from_utf8_lossy(&listed.stdout)
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    !pids.is_empty()
+        && std::process::Command::new("kill")
+            .arg("-HUP")
+            .args(&pids)
+            .status()
+            .is_ok_and(|s| s.success())
 }
 
 type Made = (u64, Option<SystemTime>);
@@ -83,7 +98,7 @@ impl Shells {
         }) {
             return Ok(());
         }
-        // Off the lock, as hanging up runs pkill.
+        // Off the lock, as hanging up runs ps and kill.
         if let Some(stale) = shells.remove(&number) {
             std::thread::spawn(move || stale.end());
         }
@@ -106,7 +121,7 @@ impl Shells {
         drop(pair.slave);
         let mut reader = pair.master.try_clone_reader()?;
         let writer = pair.master.take_writer()?;
-        // pkill names a terminal without its /dev/: ttys003 on macOS, pts/3 on Linux.
+        // ps names a terminal without its /dev/: ttys003 on macOS, pts/3 on Linux.
         let tty = pair
             .master
             .tty_name()

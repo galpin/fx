@@ -492,10 +492,10 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
         &token,
         "POST",
         "/api/runs/12/shell/input",
-        &json!({ "data": format!("{job} & echo started\r") }).to_string(),
+        &json!({ "data": format!("{job} & echo started$((6*7))\r") }).to_string(),
     );
     let mut seen = String::new();
-    while !seen.contains("started\r\n") {
+    while !seen.contains("started42\r\n") {
         seen.push_str(&serde_json::from_str::<String>(&next().1).unwrap());
     }
     unsafe { libc::kill(fx.0.id() as i32, libc::SIGINT) };
