@@ -9,4 +9,4 @@
 ## 3. Checks
 
 - [x] 3.1 `just ui`; `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `just design-check`, `openspec validate add-ui-triage --strict` pass.
-- [ ] 3.2 Compare the reader's Triage, Triaging and failed states in Latte and Mocha; verify reduced motion and keyboard access.
+- [x] 3.2 Compare the reader's Triage, Triaging and failed states in Latte and Mocha; verify reduced motion and keyboard access. The Triaging dot is static and uses theme tokens, both buttons are native, and a failed triage keeps its error and brings Queue and Triage back.
