@@ -125,6 +125,8 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                 fx: FX.to_string(),
                 findings: ended.findings,
                 resolutions: ended.resolutions,
+                tokens: None,
+                model_id: None,
             },
             Cost {
                 at: now(),
@@ -140,6 +142,8 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                 secs,
                 outcome,
                 fx: FX.to_string(),
+                tokens: None,
+                model_id: None,
             },
         )
     };

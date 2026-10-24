@@ -1079,6 +1079,8 @@ mod tests {
             secs: 1,
             outcome: Outcome::Done,
             fx: String::new(),
+            tokens: None,
+            model_id: None,
         };
         log.end_attempt(
             Event::Checked {

@@ -352,6 +352,8 @@ mod tests {
                 fx: String::new(),
                 findings,
                 resolutions: Vec::new(),
+                tokens: None,
+                model_id: None,
             },
         ]
     }

@@ -1,7 +1,7 @@
 ## 1. Reach the usage
 
-- [ ] 1.1 Add `unstable_end_turn_token_usage` to the `agent-client-protocol` features in Cargo.toml, and confirm it builds.
-- [ ] 1.2 In src/log.rs add `Tokens`, and add `tokens` and `model_id` with `default` and `skip_serializing_if` to `Event::AttemptEnded` and `Cost`. Fix the places that build or match `AttemptEnded` (src/bot.rs, src/change.rs, src/drive.rs). Add a log test that old `costs.jsonl` and `events.jsonl` lines still read with both fields absent. Run `cargo test`.
+- [x] 1.1 Add `unstable_end_turn_token_usage` to the `agent-client-protocol` features in Cargo.toml, and confirm it builds.
+- [x] 1.2 In src/log.rs add `Tokens`, and add `tokens` and `model_id` with `default` and `skip_serializing_if` to `Event::AttemptEnded` and `Cost`. Fix the places that build or match `AttemptEnded` (src/bot.rs, src/change.rs, src/drive.rs). Add a log test that old `costs.jsonl` and `events.jsonl` lines still read with both fields absent. Run `cargo test`.
 
 ## 2. Capture it
 

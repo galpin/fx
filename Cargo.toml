@@ -10,7 +10,7 @@ name = "fx"
 path = "src/main.rs"
 
 [dependencies]
-agent-client-protocol = { version = "=3.4.0", features = ["process"] }
+agent-client-protocol = { version = "=3.4.0", features = ["process", "unstable_end_turn_token_usage"] }
 anstream = "=1.0.0"
 anstyle = "=1.0.14"
 anyhow = "=1.0.104"
