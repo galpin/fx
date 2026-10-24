@@ -82,6 +82,8 @@ pub struct Issue {
     pub comments: Vec<Comment>,
     #[serde(default)]
     pub labels: Vec<Label>,
+    #[serde(rename = "closedAt", default)]
+    pub closed_at: Option<String>,
 }
 
 #[derive(Deserialize, Clone)]
@@ -139,6 +141,7 @@ impl Pull {
 
 const PULL_FIELDS: &str = "number,state,url,isDraft,mergeCommit";
 const FIELDS: &str = "number,title,url,body,comments,labels";
+const CLOSED_FIELDS: &str = "number,title,url,body,comments,labels,closedAt";
 const MOST: usize = 200;
 
 // No cache: every read asks GitHub.
@@ -147,15 +150,20 @@ pub struct Gh {
 }
 
 impl Gh {
-    pub fn list(&self) -> Result<Vec<Issue>> {
+    pub fn list(&self, state: &str) -> Result<Vec<Issue>> {
         let most = MOST.to_string();
+        let fields = if state == "closed" {
+            CLOSED_FIELDS
+        } else {
+            FIELDS
+        };
         let args = [
-            "issue", "list", "--repo", &self.repo, "--state", "open", "--limit", &most, "--json",
-            FIELDS,
+            "issue", "list", "--repo", &self.repo, "--state", state, "--limit", &most, "--json",
+            fields,
         ];
         let issues: Vec<Issue> = parse(&gh(&args, None)?, &args)?;
         if issues.len() == MOST {
-            crate::out::detail(&format!("showing the first {MOST} open issues"));
+            crate::out::detail(&format!("showing the first {MOST} {state} issues"));
         }
         Ok(issues)
     }

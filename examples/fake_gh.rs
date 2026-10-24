@@ -164,11 +164,12 @@ fn main() {
         }
         (Some("issue"), Some("list")) => {
             let fields = flag(&args, "--json").unwrap_or("number,title");
+            let closed = flag(&args, "--state") == Some("closed");
             let issues: Vec<Value> = load(store)["issues"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|i| i["state"] != "closed")
+                .filter(|i| (i["state"] == "closed") == closed)
                 .map(|i| pick(i, fields))
                 .collect();
             println!("{}", json!(issues));

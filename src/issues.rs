@@ -23,41 +23,12 @@ struct Row {
 const HEADER: [&str; 5] = ["#", "KIND", "STAGE", "TITLE", "COST"];
 const WIDTHS: [usize; 5] = [5, 12, 15, 40, 7];
 
-pub fn list(ctx: &Ctx) -> Result<()> {
-    let events = events_by_issue(ctx)?;
-    let mut spent: HashMap<u64, f64> = HashMap::new();
-    for cost in ctx.log.costs()? {
-        *spent.entry(cost.issue).or_default() += cost.usd;
-    }
-    let mut rows: Vec<Row> = ctx
-        .gh
-        .list()?
-        .into_iter()
-        .map(|issue| {
-            let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
-            let (standing, status) = standing(ctx, &issue, history);
-            let kind = Kind::ALL
-                .into_iter()
-                .map(Kind::label)
-                .find(|k| issue.has(k));
-            let cost = spent
-                .get(&issue.number)
-                .map_or(String::new(), |usd| format!("${usd:.2}"));
-            Row {
-                standing,
-                number: issue.number,
-                cells: [
-                    issue.number.to_string(),
-                    kind.unwrap_or_default().to_string(),
-                    issue.phase().map_or("", Phase::name).to_string(),
-                    issue.title,
-                    cost,
-                ],
-                status,
-            }
-        })
-        .collect();
-    rows.sort_by(|a, b| (&a.standing, a.number).cmp(&(&b.standing, b.number)));
+pub fn list(ctx: &Ctx, closed: bool) -> Result<()> {
+    let rows = if closed {
+        closed_rows(ctx)?
+    } else {
+        open_rows(ctx)?
+    };
     out::row(&HEADER.map(String::from), &WIDTHS, "", false);
     for row in &rows {
         out::row(
@@ -68,6 +39,63 @@ pub fn list(ctx: &Ctx) -> Result<()> {
         );
     }
     Ok(())
+}
+
+fn open_rows(ctx: &Ctx) -> Result<Vec<Row>> {
+    let events = events_by_issue(ctx)?;
+    let spent = spent_by_issue(ctx)?;
+    let mut rows: Vec<Row> = ctx
+        .gh
+        .list("open")?
+        .into_iter()
+        .map(|issue| {
+            let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
+            let standing = standing(ctx, &issue, history);
+            row(issue, &spent, standing)
+        })
+        .collect();
+    rows.sort_by(|a, b| (&a.standing, a.number).cmp(&(&b.standing, b.number)));
+    Ok(rows)
+}
+
+fn closed_rows(ctx: &Ctx) -> Result<Vec<Row>> {
+    let spent = spent_by_issue(ctx)?;
+    let mut issues = ctx.gh.list("closed")?;
+    issues.sort_by(|a, b| b.closed_at.cmp(&a.closed_at));
+    Ok(issues
+        .into_iter()
+        .map(|issue| row(issue, &spent, (Standing::Rest, String::new())))
+        .collect())
+}
+
+fn row(issue: Issue, spent: &HashMap<u64, f64>, (standing, status): (Standing, String)) -> Row {
+    let kind = Kind::ALL
+        .into_iter()
+        .map(Kind::label)
+        .find(|k| issue.has(k));
+    let cost = spent
+        .get(&issue.number)
+        .map_or(String::new(), |usd| format!("${usd:.2}"));
+    Row {
+        standing,
+        number: issue.number,
+        cells: [
+            issue.number.to_string(),
+            kind.unwrap_or_default().to_string(),
+            issue.phase().map_or("", Phase::name).to_string(),
+            issue.title,
+            cost,
+        ],
+        status,
+    }
+}
+
+fn spent_by_issue(ctx: &Ctx) -> Result<HashMap<u64, f64>> {
+    let mut spent: HashMap<u64, f64> = HashMap::new();
+    for cost in ctx.log.costs()? {
+        *spent.entry(cost.issue).or_default() += cost.usd;
+    }
+    Ok(spent)
 }
 
 fn events_by_issue(ctx: &Ctx) -> Result<HashMap<u64, Vec<Event>>> {
@@ -82,7 +110,7 @@ pub fn untriaged(ctx: &Ctx) -> Result<Vec<u64>> {
     let events = events_by_issue(ctx)?;
     let mut numbers: Vec<u64> = ctx
         .gh
-        .list()?
+        .list("open")?
         .iter()
         .filter(|issue| {
             let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
