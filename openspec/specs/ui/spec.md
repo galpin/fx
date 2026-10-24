@@ -20,3 +20,31 @@ The Changes tab SHALL colour the code of each hunk line by the language of the f
 #### Scenario: A comment spanning lines in a hunk
 - **WHEN** a hunk holds a block comment over several lines
 - **THEN** every line of the comment is coloured as a comment
+
+### Requirement: The project shell routes
+
+`POST /api/shell` SHALL start a login shell on a pseudo-terminal in the project checkout unless one still runs there, and SHALL return the path with home shown as `~`. `GET /api/shell` SHALL stream the shell as `GET /api/runs/:n/shell` does. `POST /api/shell/input` SHALL write `data` to it and `POST /api/shell/resize` SHALL set its `cols` and `rows`; both SHALL refuse when no shell runs. There SHALL be one such shell for the lifetime of `fx ui`. A second open, from the same page or another, SHALL reach the same session and replay what it kept. The shell SHALL not end when a stream closes. The server SHALL hang up the shell and the jobs on its terminal when `fx ui` stops. The per-change shell routes SHALL be unchanged.
+
+#### Scenario: A second open reaches the same shell
+- **WHEN** `POST /api/shell` is called, `echo fx-$((40+2))\r` is written, and `POST /api/shell` and `GET /api/shell` are called again
+- **THEN** the second stream starts with `fx-42` and the working directory printed by `pwd` is the project checkout
+
+#### Scenario: A command outlives its stream
+- **WHEN** the shell runs `sleep 308 &`, the stream is closed, and a new stream is opened
+- **THEN** the sleep still runs and the replay shows the command
+
+#### Scenario: Stopping fx ui
+- **WHEN** the shell runs `sleep 309 &` and `fx ui` stops
+- **THEN** the sleep ends too
+
+### Requirement: The Terminal modal
+
+The header SHALL have a Terminal toggle, and `Ctrl` + `` ` `` SHALL toggle it, including while the terminal has focus without sending the chord to the shell. Open, it SHALL show the project shell in the `Terminal` component as a modal card like the agent panel, centred over the floor at the size of the open workspace, over the Issues view, the Agents view and an open workspace, without moving or resizing them. Closing it, from the toggle, the shortcut or its close button, SHALL leave the shell running, and reopening SHALL show its output. When the shell ends, the pane SHALL say so and offer a New shell. While the drawer is closed after having been opened, output from the shell SHALL show a dot on the toggle, and opening the drawer SHALL clear it. `Esc` SHALL close the drawer, including while the terminal has focus, without sending it to the shell. The shortcut SHALL be listed in the design keymap.
+
+#### Scenario: Work in the drawer on another view
+- **WHEN** the person switches to Agents, opens the drawer, runs `just check` and closes it
+- **THEN** the command keeps running, a dot shows when it prints, and reopening clears the dot and shows the output
+
+#### Scenario: The workspace's terminal is unchanged
+- **WHEN** a workspace is open on a change and its Terminal tab is shown
+- **THEN** it is a shell in that change's worktree, separate from the drawer's
