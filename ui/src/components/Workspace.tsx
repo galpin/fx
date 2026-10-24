@@ -7,16 +7,23 @@ import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
 import type { Run } from '@/lib/runs'
 
-const TABS = ['Spec', 'Changes', 'Terminal'] as const
+type Tab = 'Question' | 'Spec' | 'Changes' | 'Terminal'
 
 type Props = { run: Run; issue: Issue | undefined; version: number; onCollapse: () => void; onClose: () => void; onDecide: Decide; onResume: () => void }
 
 export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, onResume }: Props) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Spec')
+  const asking = !run.driven && run.stop === 'ask'
+  const tabs: Tab[] = asking ? ['Question', 'Spec', 'Changes', 'Terminal'] : ['Spec', 'Changes', 'Terminal']
+  const [tab, setTab] = useState<Tab>(asking ? 'Question' : 'Spec')
+  const [wasAsking, setWasAsking] = useState(asking)
+  if (asking !== wasAsking) {
+    setWasAsking(asking)
+    setTab(asking ? 'Question' : tab === 'Question' ? 'Spec' : tab)
+  }
   // The shell starts the first time the tab shows, not for every workspace opened.
   const [shellSeen, setShellSeen] = useState(false)
-  const action = run.driven || run.step === 'failed' ? null : run.stop ? mainAction(run) : { label: 'Resume', action: 'resume' }
-  const click = (a: string) => (a === 'merge' ? onCollapse() : a === 'resume' ? onResume() : onDecide(a))
+  const action = run.driven || run.step === 'failed' || tab === 'Question' ? null : run.stop ? mainAction(run) : { label: 'Resume', action: 'resume' }
+  const click = (a: string) => (a === 'merge' ? onCollapse() : a === 'resume' ? onResume() : a === 'answer' ? setTab('Question') : onDecide(a))
   const diff = useDiff(run.number, version, run.driven)
   const summary = summarise(diff.files)
   return (
@@ -52,14 +59,9 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
           </>
         )}
       </PanelHeader>
-      {!run.driven && run.stop === 'ask' && (
-        <div className="max-h-[40%] overflow-y-auto border-b border-border px-4 py-3">
-          <Ask run={run} onDecide={onDecide} />
-        </div>
-      )}
       <div className="flex min-h-11 items-stretch border-b border-border pl-2 pr-4">
         <div role="tablist" aria-label="Workspace views" className="flex items-stretch gap-1">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t}
               role="tab"
@@ -74,11 +76,13 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
               }`}
             >
               {t}
+              {t === 'Question' && <span aria-hidden="true" className="size-2 rounded-full bg-signal" />}
             </button>
           ))}
         </div>
       </div>
       <div role="tabpanel" aria-label={tab} className="flex min-h-0 flex-1 flex-col overflow-auto bg-card">
+        {tab === 'Question' && <Ask key={JSON.stringify(run.detail)} run={run} onDecide={onDecide} />}
         {tab === 'Spec' && <Spec number={run.number} version={version} />}
         {tab === 'Changes' && <Changes files={diff.files} recent={diff.recent} />}
         {shellSeen && (

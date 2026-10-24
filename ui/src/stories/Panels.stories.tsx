@@ -7,6 +7,7 @@ import { Agents } from '@/components/Agents'
 import { Issues } from '@/components/Issues'
 import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
+import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
 import { issue, queue, runs, titles } from '@/lib/fixtures'
 
@@ -177,3 +178,12 @@ export const MarkdownSample = () => (
     <Markdown text={body} className="text-sm leading-[1.6]" />
   </div>
 )
+
+export const WorkspaceAtAQuestion = () => {
+  const r = { ...runs.find((x) => x.stop === 'ask')!, driven: false }
+  return (
+    <div className="h-[640px] w-[1080px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+      <Workspace run={r} issue={issue(r.number, { title: titles.get(r.number) })} version={0} onCollapse={nothing} onClose={nothing} onDecide={nothing} onResume={nothing} />
+    </div>
+  )
+}

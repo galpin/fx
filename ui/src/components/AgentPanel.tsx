@@ -31,6 +31,7 @@ export function Status({ run }: { run: Run }) {
 
 export function mainAction(run: Run): { label: string; action: string } | null {
   if (run.stop === 'approve') return { label: 'Approve', action: 'approve' }
+  if (run.stop === 'ask') return { label: 'Answer', action: 'answer' }
   if (run.stop === 'checkpoint') return { label: 'Go on', action: 'go_on' }
   if (run.stop === 'merge') return { label: 'Merge', action: 'merge' }
   return null
@@ -92,15 +93,17 @@ export function AgentPanel({ run, issue, onExpand, onClose, onDecide, onResume }
             <span className="whitespace-pre-wrap break-words">{message}</span>
           </div>
         )}
-        <Actions run={run} onDecide={onDecide} onResume={onResume} />
+        <Actions run={run} onExpand={onExpand} onDecide={onDecide} onResume={onResume} />
       </div>
     </aside>
   )
 }
 
-function Actions({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onResume: () => void }) {
+type ActionProps = { run: Run; onExpand: () => void; onDecide: Decide; onResume: () => void }
+
+function Actions({ run, onExpand, onDecide, onResume }: ActionProps) {
   if (run.driven) return null
-  return <Choices run={run} onDecide={onDecide} onResume={onResume} />
+  return <Choices run={run} onExpand={onExpand} onDecide={onDecide} onResume={onResume} />
 }
 
 function Field({ label, placeholder, initial = '', onSend, onCancel }: { label: string; placeholder: string; initial?: string; onSend: (text: string) => void; onCancel: () => void }) {
@@ -137,35 +140,69 @@ function Field({ label, placeholder, initial = '', onSend, onCancel }: { label: 
 
 export function Ask({ run, onDecide }: { run: Run; onDecide: Decide }) {
   const q = run.detail as Question
-  const [writing, setWriting] = useState(false)
+  const [choice, setChoice] = useState(q.recommended ?? '')
+  const [text, setText] = useState('')
+  const answer = text.trim() || choice
+  const send = () => answer && onDecide('answer', { answer })
   return (
-    <div className="flex flex-col gap-2">
-      {q.options.map((o) => (
-        <Button key={o} variant="outline" onClick={() => onDecide('answer', { answer: o })} className="h-auto justify-start whitespace-normal border-input bg-transparent py-2 text-left text-[13px]">
-          {o}
-          {o === q.recommended && <span className="text-muted-foreground"> · recommended</span>}
-        </Button>
-      ))}
-      {writing ? (
-        <Field
-          label="Answer"
-          placeholder="In your own words"
-          onSend={(answer) => {
-            onDecide('answer', { answer })
-            setWriting(false)
+    <div className="mx-auto flex w-full max-w-[680px] flex-col gap-5 px-10 py-8">
+      <p className="m-0 whitespace-pre-wrap break-words text-base leading-[1.5]">{q.question}</p>
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="sr-only">Options</legend>
+        {q.options.map((o) => {
+          const picked = !text.trim() && choice === o
+          return (
+            <label
+              key={o}
+              className={`t-micro flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-[background,border-color] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+                picked ? 'border-foreground bg-muted' : 'border-input bg-background hover:bg-muted'
+              }`}
+            >
+              <input
+                type="radio"
+                name="answer"
+                value={o}
+                checked={picked}
+                onChange={() => {
+                  setChoice(o)
+                  setText('')
+                }}
+                className="sr-only"
+              />
+              <span aria-hidden="true" className={`flex size-4 flex-none items-center justify-center rounded-full border ${picked ? 'border-foreground' : 'border-muted-foreground'}`}>
+                {picked && <span className="size-2 rounded-full bg-foreground" />}
+              </span>
+              <span className="min-w-0 flex-1 break-words">{o}</span>
+              {o === q.recommended && <span className="flex-none text-xs text-muted-foreground">Recommended</span>}
+            </label>
+          )
+        })}
+      </fieldset>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="f-answer" className="text-[13px] font-medium">
+          Or in your own words
+        </label>
+        <textarea
+          id="f-answer"
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
           }}
-          onCancel={() => setWriting(false)}
+          className="box-border w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-[1.5]"
         />
-      ) : (
-        <Button variant="ghost" onClick={() => setWriting(true)} className="justify-start text-[13px] text-muted-foreground">
-          Answer in your own words
+      </div>
+      <div className="flex justify-end">
+        <Button onClick={send} disabled={!answer} className="text-[13px]">
+          Answer
         </Button>
-      )}
+      </div>
     </div>
   )
 }
 
-function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onResume: () => void }) {
+function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
   const [mode, setMode] = useState<'revise' | 'message' | 'drop' | 'merge' | null>(null)
   const open = (next: typeof mode) => setMode(mode === next ? null : next)
   const send = (action: string, key: string) => (text: string) => {
@@ -208,7 +245,15 @@ function Choices({ run, onDecide, onResume }: { run: Run; onDecide: Decide; onRe
       </div>
     )
   }
-  if (run.stop === 'ask') return <Ask run={run} onDecide={onDecide} />
+  if (run.stop === 'ask') {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onExpand} className="text-[13px]">
+          Answer
+        </Button>
+      </div>
+    )
+  }
   const main = mainAction(run)
   return (
     <div className="flex flex-col gap-3">
