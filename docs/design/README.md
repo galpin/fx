@@ -29,7 +29,7 @@ Defined once in `tokens.css` (`:root` = Latte, `.dark` = Mocha). Names follow sh
 | `--ring` | `#7287fd` | `#b4befe` | Focus ring (Lavender) |
 | `--signal` | `#fe640b` | `#fab387` | Needs you (Peach). Dots, rings, borders. **Never text.** |
 | `--signal-soft` | Peach 14% | Peach 16% | Needs-you badge fill |
-| `--working` | `#179299` | `#94e2d5` | An agent is working on the change (Teal). Swarms and their trails only. |
+| `--working` | `#179299` | `#94e2d5` | An agent is working on the change (Teal). Floor swarms and trails; the Running row's dot and current-stage segment. |
 | `--floor` | `#dce0e8` | `#11111b` | The agents floor surface |
 | `--code`, `--code-foreground` | Crust / Text | Crust / Text | Code blocks, terminal |
 | `--diff-add`, `--diff-add-foreground` | Green tint / Green | Green tint / Green | Added lines, `+` |
@@ -45,7 +45,7 @@ Label tones (tinted chip, foreground text): bug Red, feature Blue, chore Overlay
 - **Selection** = muted fill plus a foreground or input outline.
 - **Signal** = needs you, only. Dots, rings, borders, the floor pulse. Never text.
 - Red belongs to diffs and bug labels only.
-- **Working** = an agent is working on the change, only. Floor swarms and trails.
+- **Working** = an agent is working on the change, only. Floor swarms and trails, and the Running row's dot and current-stage segment.
 
 ## Type
 
@@ -82,7 +82,7 @@ One timebase of 120ms.
 | Scene | 480ms | same as spatial | Issues ⇄ Agents |
 
 - Exits are the entrance keyframes played in reverse. Spatial curves are symmetric, so reverse is exact.
-- Three things move at rest. "Needs you" pulses every 2.2s. Every 40s the header mark's dots gather and settle once, over 960ms (two scene steps), while its signal dot stays still. Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
+- Four things move at rest. "Needs you" pulses every 2.2s. In the Running list, a change an agent is working on shows its current-stage segment as a faint Teal track. A solid Teal band sweeps across it left to right every 1920ms (four scene steps). Under reduced motion the band is gone and the track stays. Every 40s the header mark's dots gather and settle once, over 960ms (two scene steps), while its signal dot stays still. Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
 - Reduced motion: no movement; state changes instantly.
 
 ## Glossary (enforced)

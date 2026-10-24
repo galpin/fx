@@ -5,7 +5,7 @@ Go through the items that apply to the change.
 ## Meaning
 - [ ] Primary fill is used only for the main action in its area.
 - [ ] Signal (Peach) appears only for "needs you" (has a question, ready for review), as a dot, ring, border or pulse — never as text.
-- [ ] Working (Teal) appears only on floor swarms and trails of changes an agent is working on.
+- [ ] Working (Teal) appears only for changes an agent is working on: floor swarms and trails, and the Running row's dot and current-stage segment.
 - [ ] Selection is shown with a muted fill and an outline, not a solid fill.
 - [ ] Red appears only in diffs and bug labels.
 
@@ -19,7 +19,7 @@ Go through the items that apply to the change.
 ## Motion
 - [ ] Every animated entrance has an exit that is the same animation reversed.
 - [ ] Durations are micro/UI/spatial/scene tokens; easings are `--ease-ui` or `--ease-spatial`.
-- [ ] Nothing loops except the needs-you pulse.
+- [ ] Nothing loops except the needs-you pulse and the Teal work-in-progress sweep in the Running list.
 - [ ] Reduced motion: no movement, states change instantly.
 
 ## Copy

@@ -34,8 +34,12 @@
 
 ### Requirement: The Running panel
 
-The page SHALL show the Running section in both views: every live change with a dot (signal when it needs the person), its number and title, a stage bar across the five lanes, and its state; changes that need the person first. The state SHALL read "Has a question" for a question, an approval or a checkpoint, "Ready for review" at the merge stop, "Stopped" for a live change no process drives (with a Resume action), and the step in progress otherwise. The agent limit stepper SHALL show and change the limit. The Agents tab SHALL carry the count of changes that need the person. The Queue section SHALL be open on Issues and collapsed on Agents. Runs SHALL refetch when events arrive.
+The page SHALL show the Running section in both views: every live change with a dot (signal when it needs the person, the working colour while an agent works on it), its number and title, a stage bar across the five lanes, and its state; changes that need the person first. The state SHALL read "Has a question" for a question, an approval or a checkpoint, "Ready for review" at the merge stop, "Stopped" for a live change no process drives (with a Resume action), and the step in progress otherwise. While an agent works on a change, the stage bar's current segment SHALL show in the working colour with a band sweeping across it. Under reduced motion the segment SHALL show the working colour with no band. The agent limit stepper SHALL show and change the limit. The Agents tab SHALL carry the count of changes that need the person. The Queue section SHALL be open on Issues and collapsed on Agents. Runs SHALL refetch when events arrive.
 
 #### Scenario: Needs you first
 - **WHEN** #15 is building and #18 waits for approval
 - **THEN** the Running list shows #18 first with a signal dot and "Has a question", then #15, and the Agents tab shows 1
+
+#### Scenario: Work in progress
+- **WHEN** an agent is building #15
+- **THEN** #15's dot and its Build segment show in the working colour, and a band sweeps across the segment

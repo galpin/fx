@@ -2,7 +2,7 @@ import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
-import { LANES, needsYou, stateOf, type Run } from '@/lib/runs'
+import { LANES, needsYou, stateOf, working as isWorking, type Run } from '@/lib/runs'
 
 type Props = {
   runs: Run[]
@@ -42,6 +42,7 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
           {runs.map((r) => {
             const lane = r.lane ? LANES.indexOf(r.lane) : -1
             const signal = needsYou(r)
+            const working = isWorking(r)
             return (
               <li key={r.number}>
                 <button
@@ -53,7 +54,7 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
                   }`}
                 >
                   <span className="grid w-full grid-cols-[8px_auto_minmax(0,1fr)] items-center gap-2">
-                    <span aria-hidden="true" className={`size-2 rounded-full ${signal ? 'bg-signal' : 'bg-foreground'}`} />
+                    <span aria-hidden="true" className={`size-2 rounded-full ${signal ? 'bg-signal' : working ? 'bg-working' : 'bg-foreground'}`} />
                     <span className="font-mono text-xs text-muted-foreground">#{r.number}</span>
                     <span className="truncate text-[13px]">{titles.get(r.number) ?? r.branch}</span>
                   </span>
@@ -61,8 +62,8 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
                     {LANES.map((l, i) => (
                       <span key={l} className="h-[3px] overflow-hidden rounded-[2px] bg-input">
                         <span
-                          className="block h-[3px] bg-foreground"
-                          style={{ width: i < lane ? '100%' : i === lane ? '50%' : '0' }}
+                          className={`block h-[3px] ${working && i === lane ? 'sweep' : 'bg-foreground'}`}
+                          style={{ width: i < lane || (working && i === lane) ? '100%' : i === lane ? '50%' : '0' }}
                         />
                       </span>
                     ))}

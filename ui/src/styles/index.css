@@ -33,6 +33,7 @@
   --color-ring: var(--ring);
   --color-signal: var(--signal);
   --color-signal-soft: var(--signal-soft);
+  --color-working: var(--working);
   --color-floor: var(--floor);
   --color-code: var(--code);
   --color-code-foreground: var(--code-foreground);
@@ -91,6 +92,10 @@
 .mark-stir circle:nth-child(3) { --to: translate(-2px, -0.5px); }
 .mark-stir circle:nth-child(4) { --to: translate(0, -2px); }
 @keyframes mark-stir { 50% { transform: var(--to) scale(.8); } }
+
+.sweep { background: linear-gradient(90deg, color-mix(in srgb, var(--working) 30%, transparent) 38%, var(--working) 46% 54%, color-mix(in srgb, var(--working) 30%, transparent) 62%) 0 0 / 300% 100%; animation: sweep calc(var(--dur-scene) * 4) linear infinite; } /* design-ok: work in progress sweeps, the one loop besides needs-you */
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sweep { animation: none; } }
 
 .stage { perspective: 1400px; perspective-origin: 50% 30%; }
 .layer {

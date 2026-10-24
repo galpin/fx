@@ -33,6 +33,7 @@ export type Run = {
 }
 
 export const needsYou = (r: Run) => r.stop !== null
+export const working = (r: Run) => r.driven && !needsYou(r) && r.step !== 'failed'
 
 const doing: Record<string, string> = {
   propose: 'proposing',

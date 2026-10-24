@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { drawCat, petCat, tint, underCat, type Cat, type CatColours, type P, type Proj, type Rgb } from '@/components/Cat'
 import type { Issue } from '@/lib/issues'
-import { LANES, needsYou, type Run } from '@/lib/runs'
+import { LANES, needsYou, working, type Run } from '@/lib/runs'
 
 const HALF = LANES.length
 const DEPTH = 6
@@ -197,7 +197,7 @@ export function sync(s: S, runs: Run[], queue: Issue[], titles: Map<number, stri
 }
 
 // What the sub-label says under the number, when the swarm is not simply running.
-const note = (run: Run) => (needsYou(run) ? 'needs you' : run.step === 'failed' ? 'failed' : run.driven ? null : 'stopped')
+const note = (run: Run) => (working(run) ? null : needsYou(run) ? 'needs you' : run.step === 'failed' ? 'failed' : 'stopped')
 
 export function swarm(issue: Card, lane: number, needs: boolean, note: string | null, spawn: Swarm['spawn']): Swarm {
   return {
