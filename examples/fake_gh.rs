@@ -193,6 +193,23 @@ fn main() {
                 issue["comments"] = json!(comments);
             });
         }
+        (Some("issue"), Some("create")) => {
+            let title = flag(&args, "--title").unwrap_or_else(|| fail("no title"));
+            let body = (flag(&args, "--body-file") == Some("-"))
+                .then(stdin)
+                .unwrap_or_default();
+            update(store, |store| {
+                let issues = store["issues"].as_array_mut().unwrap();
+                let n = issues
+                    .iter()
+                    .filter_map(|i| i["number"].as_u64())
+                    .max()
+                    .unwrap_or(0)
+                    + 1;
+                issues.push(json!({ "number": n, "title": title, "body": body }));
+                println!("https://github.com/test/app/issues/{n}");
+            });
+        }
         (Some("issue"), Some("edit")) => {
             let n = number(2);
             let body = (flag(&args, "--body-file") == Some("-")).then(stdin);

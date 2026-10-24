@@ -214,6 +214,7 @@ export function App() {
                 onOpenAgents={() => setView('agents')}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
+                onCreate={(fields) => act('issues', 'POST', fields)}
               />
               <aside
                 aria-label="Running and queue"

@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from 'lucide-react'
+import { Check, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Label } from '@/components/Label'
 import { Markdown } from '@/components/Markdown'
@@ -18,11 +18,13 @@ type Props = {
   onOpenAgents: () => void
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
+  onCreate: (fields: { title: string; body: string }) => Promise<boolean>
 }
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onCreate }: Props) {
+  const [composing, setComposing] = useState(false)
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const issue = issues.find((i) => i.number === selected) ?? null
@@ -36,14 +38,21 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
       <nav aria-label="Backlog" className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col border-r border-input @min-[740px]:sticky @min-[740px]:top-0 @min-[740px]:h-[100cqh] @min-[740px]:self-start">
         <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-5">
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
-          <span className="text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
+          <span className="flex-1 text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
+          <Button variant="outline" onClick={() => setComposing(true)} className="border-input bg-transparent text-[13px]">
+            <Plus strokeWidth={2} />
+            New issue
+          </Button>
         </div>
         <ol ref={list} className="m-0 flex-1 list-none overflow-auto overscroll-contain border-t border-input p-0">
           {backlog.map((i) => (
             <li key={i.number} className="border-b border-border">
               <button
                 type="button"
-                onClick={() => onSelect(i.number)}
+                onClick={() => {
+                  setComposing(false)
+                  onSelect(i.number)
+                }}
                 aria-current={i.number === selected}
                 className={`t-micro grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 border-l-[3px] py-4 pl-[17px] pr-5 text-left transition-[background] hover:bg-muted ${
                   i.number === selected ? 'border-foreground bg-popover' : 'border-transparent'
@@ -72,7 +81,12 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
       </nav>
 
       <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-x-clip">
-        {issue ? (
+        {composing ? (
+          <Composer
+            onCancel={() => setComposing(false)}
+            onCreate={(fields) => onCreate(fields).then((ok) => ok && setComposing(false))}
+          />
+        ) : issue ? (
           <Reader
             key={issue.number}
             issue={issue}
@@ -91,6 +105,62 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
           <div className="mx-auto max-w-[760px] px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
+    </div>
+  )
+}
+
+function Composer({ onCancel, onCreate }: { onCancel: () => void; onCreate: (fields: { title: string; body: string }) => Promise<unknown> }) {
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ready = title.trim() !== '' && !busy
+  const create = () => {
+    if (!ready) return
+    setBusy(true)
+    onCreate({ title, body }).finally(() => setBusy(false))
+  }
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Escape') onCancel()
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      create()
+    }
+  }
+  return (
+    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-10 pb-16 pt-5">
+      <h1 className="m-0 text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">New issue</h1>
+      <label htmlFor="n-title" className="sr-only">
+        Issue title
+      </label>
+      <input
+        id="n-title"
+        autoFocus
+        value={title}
+        placeholder="Title"
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={keys}
+        className="box-border w-full rounded-md border border-input bg-popover px-3 py-2 text-2xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none focus-visible:border-ring"
+      />
+      <label htmlFor="n-body" className="sr-only">
+        Description, Markdown
+      </label>
+      <textarea
+        id="n-body"
+        value={body}
+        placeholder="Description, Markdown"
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={keys}
+        className="box-border max-h-[70vh] min-h-48 w-full resize-y rounded-md border border-input bg-popover px-4 py-3 font-mono text-[13px] leading-[1.6] outline-none focus-visible:border-ring [field-sizing:content] [font-variant-ligatures:none]"
+      />
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onCancel} title="Cancel (Esc)" className="border-input bg-transparent text-[13px]">
+          Cancel
+        </Button>
+        <Button disabled={!ready} onClick={create} title="Create (Ctrl Enter)" className="text-[13px]">
+          Create
+        </Button>
+      </div>
     </div>
   )
 }

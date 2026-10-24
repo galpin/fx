@@ -120,6 +120,7 @@ export const IssueReader = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onCreate={ok}
     />
   </div>
 )
@@ -138,6 +139,7 @@ export const IssueReaderTriaging = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onCreate={ok}
     />
   </div>
 )

@@ -656,6 +656,31 @@ fn edits_an_issue_and_comments_on_it() {
 }
 
 #[test]
+fn creates_an_issue() {
+    let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice" }]));
+    sandbox.script(json!([]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let post = |body: &str| send(&http, &base, &token, "POST", "/api/issues", body);
+
+    let (status, created) = post(r#"{"title":" Reminders send twice ","body":"Seen on prod."}"#);
+    assert_eq!(status, 200, "{created}");
+    assert_eq!(created["number"], 13);
+    let issue = sandbox.issue(13);
+    assert_eq!(issue["title"], "Reminders send twice");
+    assert_eq!(issue["body"], "Seen on prod.");
+
+    let (status, created) = post(r#"{"title":"No description"}"#);
+    assert_eq!(status, 200, "{created}");
+    assert_eq!(created["number"], 14);
+    assert_eq!(sandbox.issue(14)["body"], "");
+
+    assert_eq!(post(r#"{"title":"  ","body":"orphan"}"#).0, 500);
+    let (_, issues) = send(&http, &base, &token, "GET", "/api/issues", "");
+    assert_eq!(issues["issues"].as_array().unwrap().len(), 3, "{issues}");
+}
+
+#[test]
 fn triages_an_issue_without_queuing_it() {
     let sandbox = Sandbox::new(json!([
         { "number": 12, "title": "Reminders send twice", "body": "after a retry" }

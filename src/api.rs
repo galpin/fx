@@ -21,6 +21,18 @@ pub fn handle(
     let parts: Vec<&str> = path.trim_start_matches("/api/").split('/').collect();
     let value = match (method, parts.as_slice()) {
         (Method::Get, ["issues"]) => list(ctx)?,
+        (Method::Post, ["issues"]) => {
+            let body = parse(body);
+            let Some(title) = body["title"]
+                .as_str()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+            else {
+                bail!("`title` is needed");
+            };
+            let text = body["body"].as_str().unwrap_or("");
+            json!({ "number": ctx.gh.create_issue(title, text)? })
+        }
         (Method::Post, ["issues", n, "queue"]) => {
             let n = number(n)?;
             if log::live(&ctx.log.events(n)?) {
