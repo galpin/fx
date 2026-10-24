@@ -7,6 +7,9 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+// The commit this binary was built from, `-dirty` when the tree had changes; the package version without git.
+pub const FX: &str = env!("FX_COMMIT");
+
 // One line of `events.jsonl`. Every change's state is a fold of its issue's records.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Record {
@@ -38,6 +41,8 @@ pub enum Event {
     Started {
         branch: String,
         base: String,
+        #[serde(default)]
+        base_sha: String,
         yolo: bool,
     },
     #[serde(alias = "shaped")]
@@ -68,6 +73,8 @@ pub enum Event {
         summary: String,
         usd: f64,
         secs: u64,
+        #[serde(default)]
+        fx: String,
         #[serde(default)]
         findings: Vec<Finding>,
         #[serde(default)]
@@ -120,6 +127,8 @@ pub struct Cost {
     pub usd: f64,
     pub secs: u64,
     pub outcome: Outcome,
+    #[serde(default)]
+    pub fx: String,
 }
 
 pub struct Log {
@@ -257,6 +266,7 @@ mod tests {
         Event::Started {
             branch: "fx/12-a".into(),
             base: "main".into(),
+            base_sha: "abc123".into(),
             yolo: false,
         }
     }
@@ -372,6 +382,67 @@ mod tests {
         .unwrap();
         let events = Log::new(&home, "o/a").events(1).unwrap();
         assert_eq!(events, [proposed_with(None), proposed_with(None)]);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn reads_lines_written_before_the_fx_build_was_recorded() {
+        let home = home("no-fx");
+        fs::write(
+            home.join("events.jsonl"),
+            concat!(
+                "{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"type\":\"started\",\"branch\":\"fx/1-a\",\"base\":\"main\",\"yolo\":false}\n",
+                "{\"at\":2,\"project\":\"o/a\",\"issue\":1,\"type\":\"attempt_ended\",\"attempt\":1,\"outcome\":\"done\",\"summary\":\"s\",\"usd\":0.5,\"secs\":1}\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            home.join("costs.jsonl"),
+            "{\"at\":3,\"project\":\"o/a\",\"issue\":1,\"attempt\":1,\"stage\":\"build\",\"role\":\"builder\",\"agent\":\"a\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":0.5,\"secs\":1,\"outcome\":\"done\"}\n",
+        )
+        .unwrap();
+        let log = Log::new(&home, "o/a");
+        let events = log.events(1).unwrap();
+        assert!(matches!(&events[0], Event::Started { base_sha, .. } if base_sha.is_empty()));
+        assert!(matches!(&events[1], Event::AttemptEnded { fx, .. } if fx.is_empty()));
+        assert_eq!(log.costs().unwrap()[0].fx, "");
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn a_ledger_line_carries_the_fx_build() {
+        let home = home("fx-build");
+        let log = Log::new(&home, "o/a");
+        let cost = Cost {
+            at: 1,
+            project: "o/a".into(),
+            issue: 1,
+            attempt: 1,
+            stage: Stage::Build,
+            role: Role::Builder,
+            agent: "a".into(),
+            model: "m".into(),
+            tier: Tier::Standard,
+            usd: 0.5,
+            secs: 1,
+            outcome: Outcome::Done,
+            fx: FX.into(),
+        };
+        let ended = Event::AttemptEnded {
+            attempt: 1,
+            outcome: Outcome::Done,
+            summary: "s".into(),
+            usd: 0.5,
+            secs: 1,
+            fx: FX.into(),
+            findings: Vec::new(),
+            resolutions: Vec::new(),
+        };
+        log.end_attempt(ended, cost).unwrap();
+        let text = fs::read_to_string(home.join("costs.jsonl")).unwrap();
+        let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        assert!(!FX.is_empty());
+        assert_eq!(line["fx"], FX);
         fs::remove_dir_all(home).unwrap();
     }
 

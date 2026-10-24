@@ -268,6 +268,7 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
     let branch = format!("fx/{}-{}", issue.number, slug(&issue.title));
     let worktree = ctx.project.worktree(issue.number);
     remove_worktree(ctx, issue.number, &branch)?;
+    let base_sha = git(root, &["rev-parse", &base])?;
     git(
         root,
         &[
@@ -277,7 +278,7 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
             "-b",
             &branch,
             &worktree.to_string_lossy(),
-            &base,
+            &base_sha,
         ],
     )?;
     let setup = ctx.settings.settings.setup.trim();
@@ -300,6 +301,7 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
         Event::Started {
             branch: branch.clone(),
             base,
+            base_sha,
             yolo,
         },
     )?;

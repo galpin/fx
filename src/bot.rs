@@ -1,5 +1,5 @@
 use crate::acp::{self, Unavailable};
-use crate::log::{Cost, Event, now};
+use crate::log::{Cost, Event, FX, now};
 use crate::report::{Finding, Outcome, Resolution, Role, Stage};
 use crate::settings::{Agent, Tier};
 use crate::{Ctx, out, skills};
@@ -122,6 +122,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                 summary: ended.summary,
                 usd,
                 secs,
+                fx: FX.to_string(),
                 findings: ended.findings,
                 resolutions: ended.resolutions,
             },
@@ -138,6 +139,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
                 usd,
                 secs,
                 outcome,
+                fx: FX.to_string(),
             },
         )
     };
