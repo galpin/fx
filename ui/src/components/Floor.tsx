@@ -478,6 +478,7 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
   const col = w.needs ? cfg.sig : cfg.ink
   const focused = s.selected === w.num
   const dim = s.selected !== null && !focused ? 0.28 : 1
+  const idle = w.note !== null && !w.needs
   const depthA = Math.min(1, 0.35 + 0.75 * sc) * dim
   const fade = w.status === 'leaving' ? Math.max(0, 1 - w.leaveT / 1.3) : 1
 
@@ -513,7 +514,7 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
   w.spawn = null
 
   const T = s.t
-  const still = s.reduced || (s.selected !== null && !focused) || (w.note !== null && !w.needs)
+  const still = s.reduced || (s.selected !== null && !focused)
   w.burst = s.reduced ? 0 : Math.max(0, w.burst - dt * 1.3)
   const bu = w.burst * w.burst * (3 - 2 * w.burst)
   let pulse = 0
@@ -526,14 +527,14 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
     ctx.ellipse(F0.x, F0.y, 40 * sc * (1 + ph * 1.4), 11 * sc * (1 + ph * 1.4), 0, 0, Math.PI * 2)
     ctx.stroke()
   }
-  const br = still ? 0 : Math.sin(T * 0.7 + w.num) * 0.04
+  const br = still ? 0 : Math.sin(T * (idle ? 0.35 : 0.7) + w.num) * (idle ? 0.02 : 0.04)
   ctx.lineCap = 'round'
   for (let i = 0; i < w.parts.length; i++) {
     const p = w.parts[i]
     let tx: number
     let ty: number
     if (w.status !== 'leaving') {
-      if (!still) p.a += p.sp * dt * (0.05 + bu * 1.6)
+      if (!still) p.a += p.sp * dt * ((idle ? 0.02 : 0.05) + bu * 1.6)
       const R = w.needs ? (4 + p.r * 9) * sc * (1 + pulse * 0.6) : (6 + p.r * 14) * sc
       const scl = 1 + br + bu * 0.9
       tx = C.x + Math.cos(p.a) * R * 1.5 * scl
@@ -556,7 +557,7 @@ function drawSwarm(ctx: CanvasRenderingContext2D, s: S, P: Proj, cfg: Colours, w
       p.x += p.vx * dt
       p.y += p.vy * dt
     }
-    ctx.strokeStyle = tint(col, depthA * fade * (0.55 + p.r * 0.45))
+    ctx.strokeStyle = tint(col, depthA * fade * (0.55 + p.r * 0.45) * (idle ? 0.45 : 1))
     ctx.lineWidth = 1.1 + sc * 1.1
     ctx.beginPath()
     ctx.moveTo(p.px, p.py)
