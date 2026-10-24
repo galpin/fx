@@ -142,6 +142,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx path 12`](#fx-path) | print the path of #12's change worktree |
+| [`fx costs`](#fx-costs) | what bots spent on each attempt in this project, with the total |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
@@ -285,6 +286,14 @@ Prints the path of #12's change worktree, alone on one line, so you can `cd` or 
 - **Failed changes** keep their worktree, so their path still prints.
 - **No change.** A merged, dropped or never-started issue fails with `#12 has no change` and exits `1`.
 - **Missing worktree.** A live change whose worktree directory is gone fails saying so and exits `1`.
+
+### fx costs
+
+```
+fx costs
+```
+
+Prints what bots spent on each attempt in this project, read from `~/.factory/costs.jsonl`: one line per attempt, newest last, then the total in US dollars. Each line shows the issue, attempt, stage, role, model, tier, cost, seconds and outcome. Estimates from proposing are not spending, so they are left out of the lines and the total. It writes nothing. With nothing recorded it says so and exits `0`.
 
 ### fx merge
 

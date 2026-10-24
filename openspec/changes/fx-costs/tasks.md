@@ -11,5 +11,5 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Add the `fx costs` row to the README command table and an `fx costs` section after `fx path`.
-- [ ] 3.2 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
+- [x] 3.1 Add the `fx costs` row to the README command table and an `fx costs` section after `fx path`.
+- [x] 3.2 Run `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
