@@ -1,6 +1,6 @@
 ## 1. The URL
 
-- [ ] 1.1 Add `repoUrl(repo)` in `ui/src/lib/repo.ts` as in design.md, and `ui/src/lib/repo.test.ts` covering a github.com repo, a three-segment host, an empty string and a one-segment string. Run `just ui-test`.
+- [x] 1.1 Add `repoUrl(repo)` in `ui/src/lib/repo.ts` as in design.md, and `ui/src/lib/repo.test.ts` covering a github.com repo, a three-segment host, an empty string and a one-segment string. Run `just ui-test`.
 
 ## 2. The link
 
