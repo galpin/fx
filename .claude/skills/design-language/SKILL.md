@@ -9,7 +9,7 @@ The rules live in `docs/design/` (start with `docs/design/README.md` or `handoff
 
 ## When working on UI
 
-Before writing UI code, read the relevant section of `docs/design/`. Use tokens and existing components; never invent a colour, size, radius, shadow, easing or duration.
+Before writing UI code, read the relevant section of `docs/design/`. Use tokens and existing components; never invent a colour, size, spacing, radius, shadow, easing or duration.
 
 ## Before calling a change done
 

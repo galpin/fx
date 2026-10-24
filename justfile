@@ -42,6 +42,7 @@ fmt:
 check: ui-test
     npm run typecheck --prefix ui
     just design-check --all
+    node --test .claude/skills/design-language/scripts/check.test.mjs
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test

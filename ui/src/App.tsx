@@ -121,7 +121,7 @@ export function App() {
         onActivity={activity.toggle}
       />
       {error && (
-        <p role="alert" className="m-0 border-b border-input bg-muted px-6 py-2 text-[13px]">
+        <p role="alert" className="m-0 border-b border-input bg-muted px-5 py-2 text-[13px]">
           {error}
         </p>
       )}

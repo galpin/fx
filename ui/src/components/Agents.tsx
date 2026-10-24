@@ -31,7 +31,7 @@ export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSe
     <>
       <Floor runs={runs} queue={queue} titles={titles} selected={selected} overhead={overhead} active={active} cat={cat} onCat={onCat} onSelect={onSelect} />
       {empty && !cat && <EmptyFloor afterLeave={afterLeave} onOpenIssues={onOpenIssues} />}
-      <div role="group" aria-label="Camera" className="seg absolute bottom-5 left-6 flex gap-0.5 rounded-md border border-input bg-muted p-[3px]">
+      <div role="group" aria-label="Camera" className="seg absolute bottom-5 left-5 flex gap-0.5 rounded-md border border-input bg-muted p-[3px]">
         {[
           { over: false, label: 'Angled view', icon: <Pyramid size={16} strokeWidth={2} aria-hidden="true" /> },
           { over: true, label: 'Overhead view', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" /> },
@@ -53,7 +53,7 @@ export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSe
       </div>
       <nav
         aria-label="Running and queue"
-        className="absolute left-4 top-4 box-border flex max-h-[calc(100%-96px)] w-[320px] max-w-[calc(100%-32px)] flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg border border-input bg-background p-3"
+        className="absolute left-5 top-5 box-border flex max-h-[calc(100%-96px)] w-[320px] max-w-[calc(100%-40px)] flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg border border-input bg-background p-3"
       >
         {panel}
       </nav>

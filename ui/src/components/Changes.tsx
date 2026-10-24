@@ -49,7 +49,7 @@ export function Changes({ files, recent }: { files: parseDiff.File[]; recent: st
                 type="button"
                 onClick={() => setPicked(path)}
                 aria-current={path === shown}
-                className={`t-micro grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 border-l-[3px] py-2 pl-[11px] pr-3.5 text-left transition-[background] hover:bg-muted ${
+                className={`t-micro grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 border-l-[3px] py-2 pl-[13px] pr-4 text-left transition-[background] hover:bg-muted ${
                   path === shown ? 'border-foreground bg-popover' : 'border-transparent'
                 }`}
               >

@@ -22,7 +22,7 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
   return (
     <>
       <section aria-label="Running" className="flex flex-col gap-2">
-        <div className="flex min-h-8 items-center gap-2">
+        <div className="flex min-h-8 items-center gap-2 px-2">
           <h2 className="m-0 text-base font-semibold">Running</h2>
           <span className="text-[13px] text-muted-foreground tabular-nums">
             {running} of {limit}
@@ -84,7 +84,7 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
       </section>
 
       <section aria-label="Queue" className="flex flex-col gap-1 border-t border-border pt-2">
-        <button type="button" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)} className="flex min-h-8 items-center gap-2 text-foreground">
+        <button type="button" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)} className="flex min-h-8 items-center gap-2 px-2 text-foreground">
           <ChevronRight size={14} strokeWidth={2} className={`t-ui transition-transform ${queueOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
           <span className="text-base font-semibold">Queue</span>
           <span className="text-[13px] text-muted-foreground tabular-nums">{queue.length}</span>

@@ -19,7 +19,7 @@ export function Activity({ events, titles, open, onClose }: Props) {
       style={{ visibility: open ? 'visible' : 'hidden', transitionProperty: 'width, visibility' }}
     >
       <aside aria-label="Activity" className="box-border flex h-full w-[340px] min-h-0 flex-col border-l border-input bg-card">
-        <div className="flex items-center justify-between gap-2 border-b border-border px-4 pb-3 pt-4">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-5 pb-3 pt-4">
           <h2 className="m-0 text-base font-semibold">Activity</h2>
           <Button variant="outline" size="icon" aria-label="Close activity" title="Close (A)" onClick={onClose} className="border-input bg-transparent">
             <X strokeWidth={2} />

@@ -64,7 +64,10 @@ Weights 400, 500, 600 only. Counts use tabular numerals.
 
 ## Shape and space
 
-- 4px grid: 4, 8, 12, 16, 24, 32, 40. Joined controls may use 2.
+- 4px grid: 4, 8, 12, 16, 20, 24, 32, 40. Compact controls (badges, tabs, list rows, buttons) may also use 2, 6, 10 and 14. `just design-check` enforces the grid but not the compact-control limit.
+- Allowed off-grid values, each for one job: 1 (inline code), 3 (segmented-control inset, mono numbers' optical offset), 5 (count badge), 13 and 17 (padding after a 3px selection border, so the text lands on 16 or 20), 11 (the title editor's negative margin, so its text sits where the title's was).
+- The page gutter is 20px. The header, the backlog, the Running/Queue panel and the Activity panel put their first text 20px from their edge. On the Agents view the floating Running/Queue card and the camera toggle sit 20px from the floor's edges. The reader has 40px side padding inside its centred column.
+- The Backlog and Running headings and the reader's first line all start 20px below the header.
 - Radius 6 (chips, small controls), 8 (buttons, inputs), 12 (panels); pills only for counts and chips.
 - Controls are 32px (icon and compact) or 36px (text buttons, header).
 - Borders: `--input` on controls and floating surfaces, `--border` for dividers.

@@ -27,7 +27,7 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
     return () => clearInterval(id)
   }, [])
   return (
-    <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-6 py-4">
+    <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-input bg-background px-5 py-4">
       <div onMouseEnter={play} className="flex items-center gap-2">
         <svg ref={mark} key={replay} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className={replay ? 'mark mark-stir' : 'mark'}>
           <polygon points="12,3 19.8,7.5 12,12 4.2,7.5" />

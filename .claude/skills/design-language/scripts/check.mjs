@@ -42,6 +42,9 @@ files = files.map((f) => relative(cwd, resolve(cwd, f))).filter(wanted);
 if (!files.length) { console.log('design-language: nothing to check'); process.exit(0); }
 
 const sizes = new Set(cfg.fontSizes), radii = new Set(cfg.radii), durs = new Set(cfg.durationsMs);
+const spaceExceptions = new Set(cfg.spacingExceptionsPx || []);
+const onGrid = (px) => px === 0 || spaceExceptions.has(px) || (px <= 16 ? px % 2 === 0 : px % 4 === 0);
+const workingFiles = new Set((cfg.workingFiles || []).map((f) => relative(cwd, resolve(cwd, f))));
 const fonts = (cfg.fonts || []).map((f) => f.toLowerCase());
 const twText = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, '2xl': 24, '3xl': 30, '4xl': 36, '5xl': 48 };
 const palette = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white';
@@ -88,13 +91,22 @@ for (const f of files) {
     const rRe = /rounded(?:-[trblse]{1,2})?-\[(\d+)px\]|border-radius\s*:\s*(\d+)px|borderRadius\s*:\s*['"]?(\d+)/g;
     while ((m = rRe.exec(code))) { const v = +(m[1] || m[2] || m[3]); if (!radii.has(v)) add(f, n, m.index + 1, 'error', 'radius', `${v}px radius — use 6, 8 or 12 (or full)`); }
     if ((m = /\brounded(?:-[trblse]{1,2})?-(xl|2xl|3xl)\b/.exec(code))) add(f, n, m.index + 1, 'warn', 'radius', `rounded-${m[1]} — use rounded-sm/md/lg mapped to 6/8/12`);
+    const spRe = /(?<![\w-])-?(?:p[xytblrse]?|m[xytblrse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|left|right|bottom)-(?:\[-?(\d+(?:\.\d+)?)px\]|(\d+(?:\.\d+)?))(?![\w.\]])/g;
+    while ((m = spRe.exec(code))) { const v = m[1] ? +m[1] : +m[2] * 4; if (!onGrid(v)) add(f, n, m.index + 1, 'error', 'spacing', `${v}px — spacing is on the 4px grid, with 2px steps up to 16px`); }
+    const cssSpRe = /(?<![\w-])(?:padding|margin|gap|row-gap|column-gap|rowGap|columnGap)(?:-[a-z]+|[A-Z][a-z]+)?\s*:\s*(?:['"]([^'"]*)['"]|([^;},'"]+))/g;
+    while ((m = cssSpRe.exec(code))) {
+      const value = m[1] ?? m[2];
+      const values = /^\s*\d+(?:\.\d+)?\s*$/.test(value) ? [value.trim()] : [...value.matchAll(/(\d+(?:\.\d+)?)px/g)].map((px) => px[1]);
+      for (const v of values) if (!onGrid(+v)) add(f, n, m.index + 1, 'error', 'spacing', `${v}px — spacing is on the 4px grid, with 2px steps up to 16px`);
+    }
+    if (!workingFiles.has(f) && (m = /\b(?:bg|text|border|fill|stroke|ring|outline|from|to|via)-working\b|--working\b/.exec(code))) add(f, n, m.index + 1, 'error', 'working', 'Teal means an agent is working on the change; use dot() from lib/runs.ts or the .sweep class');
     const dRe = /\bduration-(\d+)\b|duration-\[(\d+)ms\]|(?:transition|animation)[^;'"`]*?\b(\d*\.?\d+)(ms|s)\b/g;
     while ((m = dRe.exec(code))) {
       if (/var\(--dur-/.test(m[0])) continue;
       const v = m[1] ? +m[1] : m[2] ? +m[2] : m[4] === 's' ? Math.round(+m[3] * 1000) : +m[3];
       if (!durs.has(v)) add(f, n, m.index + 1, 'error', 'duration', `${v}ms — use 120/240/360/480ms (var(--dur-*))`);
     }
-    if ((m = /\banimate-(spin|ping|pulse|bounce)\b|\binfinite\b/.exec(code))) add(f, n, m.index + 1, 'warn', 'looping-motion', 'only the needs-you pulse may loop; justify or remove');
+    if ((m = /\banimate-(spin|ping|pulse|bounce)\b|\binfinite\b/.exec(code))) add(f, n, m.index + 1, 'warn', 'looping-motion', 'only the needs-you pulse and the Teal work-in-progress sweep may loop; justify with design-ok or remove');
     if ((m = /from\s+['"](react-icons|@heroicons|@radix-ui\/react-icons|@tabler\/icons|phosphor-react|@phosphor-icons)[^'"]*['"]/.exec(code))) add(f, n, m.index + 1, 'error', 'icons', `${m[1]} — use lucide-react`);
     if ((m = /strokeWidth=\{?['"]?(\d+(?:\.\d+)?)/.exec(code)) && +m[1] !== 2) add(f, n, m.index + 1, 'warn', 'icons', `strokeWidth ${m[1]} — icons use 2`);
     const famRe = /font-family\s*:\s*([^;]+)|fontFamily\s*:\s*['"`]([^'"`]+)/g;

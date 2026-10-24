@@ -43,7 +43,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, o
                 type="button"
                 onClick={() => onSelect(i.number)}
                 aria-current={i.number === selected}
-                className={`t-micro grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 border-l-[3px] py-4 pl-[13px] pr-4 text-left transition-[background] hover:bg-muted ${
+                className={`t-micro grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 border-l-[3px] py-4 pl-[17px] pr-5 text-left transition-[background] hover:bg-muted ${
                   i.number === selected ? 'border-foreground bg-popover' : 'border-transparent'
                 }`}
               >
@@ -134,7 +134,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, on
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-7">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-5">
       <div className="flex flex-col gap-2 border-b border-input pb-6">
         <span className="text-[13px] text-muted-foreground">
           <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}

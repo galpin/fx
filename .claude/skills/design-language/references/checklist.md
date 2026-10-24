@@ -11,7 +11,8 @@ Go through the items that apply to the change.
 
 ## Layout and components
 - [ ] Controls are 32px (icon/compact) or 36px (text buttons, header).
-- [ ] Spacing sits on the 4px grid; radius 6/8/12; pills only for counts and chips.
+- [ ] Spacing follows "Shape and space" in `docs/design/README.md` (4px grid, 2px steps in compact controls, named exceptions); radius 6/8/12; pills only for counts and chips.
+- [ ] New panels and lists put their first text 20px from their edge and start their heading 20px below the header.
 - [ ] Icon buttons have an accessible label and a tooltip naming their shortcut, if any.
 - [ ] Floating surfaces use `--input` borders and `--shadow-lg`; dividers use `--border`.
 - [ ] The same thing looks the same everywhere (e.g. the Running/Queue panel is one component in both views; panel and workspace headers share geometry).

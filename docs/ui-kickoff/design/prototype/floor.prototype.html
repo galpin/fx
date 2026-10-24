@@ -1,0 +1,2671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Issues and agents</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.f-root,.f-root *{scrollbar-width:thin;scrollbar-color:var(--input) transparent}
+.f-root ::-webkit-scrollbar{width:8px;height:8px}
+.f-root ::-webkit-scrollbar-track{background:transparent}
+.f-root ::-webkit-scrollbar-thumb{background:var(--input);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.f-root ::-webkit-scrollbar-corner{background:transparent}
+.f-root{--ease-ui:cubic-bezier(.2,.8,.2,1);--ease-spatial:cubic-bezier(.65,0,.35,1);--dur-micro:.12s;--dur-ui:.24s;--dur-spatial:.36s;--dur-scene:.48s;--shadow-sm:0 1px 2px rgba(17,17,27,.12);--shadow-lg:0 18px 50px rgba(17,17,27,.18)}
+@media (max-width: 1100px){.f-logwrap{position:absolute;right:0;top:0;bottom:0;z-index:25;box-shadow:-24px 0 60px rgba(17,17,27,.18)}}
+a{color:var(--foreground)}a:hover{color:var(--primary-hover)}
+button,textarea{font-family:inherit}
+button.f-seg:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.f-root:focus{outline:none}
+.f-row{transition:background var(--dur-micro) ease}
+.f-row:hover{background:var(--muted)}
+.f-btn{transition:transform var(--dur-micro) ease,background var(--dur-micro) ease,border-color var(--dur-micro) ease}
+.f-btn:active{transform:scale(.97)}
+.f-ghostbtn:hover{border-color:var(--foreground)}
+.f-ink:hover{background:var(--primary-hover)}
+.f-layer{will-change:transform,opacity;backface-visibility:hidden}
+@keyframes fSlide{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.f-slide{animation:fSlide var(--dur-ui) var(--ease-ui)}
+@keyframes fSlideR{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.f-slide-out{animation:fSlideR var(--dur-ui) var(--ease-ui) reverse forwards}
+.f-dismiss{animation:fSlideR var(--dur-spatial) var(--ease-spatial) reverse forwards}
+@keyframes fRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.f-rise{animation:fRise var(--dur-ui) var(--ease-ui)}
+@keyframes fRiseR{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.f-fall{animation:fRiseR var(--dur-ui) var(--ease-ui) reverse forwards}
+.f-bubble-you{background:var(--muted);color:var(--foreground);align-self:flex-end;border-radius:12px 12px 4px 12px}
+.f-bubble-agent{background:var(--popover);color:var(--foreground);align-self:flex-start;border:1px solid var(--border);border-radius:12px 12px 12px 4px}
+@keyframes fDots{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.f-dot{width:5px;height:5px;border-radius:50%;background:var(--muted-foreground);animation:fDots 1.2s infinite}
+.f-ev{transition:background var(--dur-micro) ease}
+.f-issue-link:hover{color:var(--foreground)!important;text-decoration-color:currentColor!important}
+.f-edit-btn{opacity:0;transition:opacity var(--dur-micro) ease}
+.f-editable:hover .f-edit-btn,.f-edit-btn:focus-visible{opacity:1}
+.f-editable h1:hover{text-decoration:underline;text-decoration-color:var(--input);text-underline-offset:6px}
+@media (hover: none){.f-edit-btn{opacity:1}}
+.f-ev:hover{background:var(--muted)}
+@keyframes fGrow{from{opacity:0;transform:scale(.6) translate(20%,-12%)}to{opacity:1;transform:none}}
+.f-grow{animation:fGrow var(--dur-spatial) var(--ease-spatial);transform-origin:100% 0}
+@keyframes fGrowR{from{opacity:0;transform:scale(.6) translate(20%,-12%)}to{opacity:1;transform:none}}
+.f-shrink{animation:fGrowR var(--dur-spatial) var(--ease-spatial) reverse forwards;transform-origin:100% 0}
+.f-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (prefers-reduced-motion: reduce){
+.f-slide,.f-slide-out,.f-rise,.f-fall,.f-dot{animation:none}
+.f-logwrap{transition:none !important}
+}
+</style>
+</helmet>
+<div ref="{{refs.root}}" class="f-root" tabindex="0" onKeyDown="{{onKeyDown}}" onKeyUp="{{onKeyUp}}" style="{{themeVars}} color-scheme: {{scheme}}; position: relative; min-height: 100vh; display: flex; flex-direction: column; background: var(--background); color: var(--foreground); font-family: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <header style="position: relative; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 24px; border-bottom: 1px solid var(--input); background: var(--background)">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="13" r="2.4" fill="var(--foreground)"></circle><circle cx="12" cy="8" r="1.6" fill="var(--foreground)"></circle><circle cx="16.5" cy="14" r="2" fill="var(--foreground)"></circle><circle cx="12" cy="17.5" r="1.2" fill="var(--foreground)"></circle><circle cx="19.5" cy="9" r="1.1" fill="var(--signal)"></circle></svg>
+      <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">acme/storefront</span>
+    </div>
+    <div role="group" aria-label="View" style="display: flex; padding: 3px; border: 1px solid var(--input); border-radius: 8px; background: var(--muted)">
+      <button class="f-btn f-seg" aria-pressed="{{queuePressed}}" onClick="{{toQueue}}" style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; border: none; border-radius: 6px; background: {{queueTabBg}}; color: {{queueTabFg}}; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: {{queueTabShadow}}">Issues</button>
+      <button class="f-btn f-seg" aria-pressed="{{floorPressed}}" onClick="{{toFloor}}" style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; border: none; border-radius: 6px; background: {{floorTabBg}}; color: {{floorTabFg}}; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: {{floorTabShadow}}">Agents
+        <sc-if value="{{hasNeeds}}" hint-placeholder-val="{{ true }}"><span aria-label="{{needsAria}}" style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--signal-soft); box-shadow: inset 0 0 0 1px var(--signal); color: var(--foreground); font-size: 12px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">{{needCount}}</span></sc-if>
+      </button>
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    <span style="font-size: 13px; color: var(--muted-foreground)">{{mergedText}}</span>
+    <div style="display: flex; align-items: center; gap: 8px">
+    <button class="f-btn f-ghostbtn" onClick="{{toggleTheme}}" aria-label="{{themeAria}}" title="{{themeAria}}" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--input); border-radius: 8px; background: transparent; color: var(--foreground); font-size: 13px; cursor: pointer">
+      <sc-if value="{{isDark}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg></sc-if>
+      <sc-if value="{{isLight}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+    </button>
+    <button class="f-btn f-ghostbtn" aria-label="{{logAria}}" title="Activity (A)" aria-pressed="{{logPressed}}" onClick="{{toggleLog}}" style="position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid {{logBorder}}; border-radius: 8px; background: {{logBg}}; color: var(--foreground); cursor: pointer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+      <sc-if value="{{hasUnseen}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--muted); box-shadow: 0 0 0 2px var(--background); color: var(--foreground); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">{{unseen}}</span></sc-if>
+    </button>
+    </div>
+  </header>
+
+  <div style="position: relative; display: flex; flex: 1 1 auto; min-height: 720px">
+  <div ref="{{refs.stage}}" style="position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; perspective: 1400px; perspective-origin: 50% 30%">
+
+    <section ref="{{refs.floor}}" class="f-layer" aria-label="Agents" style="position: absolute; inset: 0; background: var(--floor); pointer-events: {{floorPe}}">
+      <canvas ref="{{refs.canvas}}" onClick="{{canvasClick}}" onPointerMove="{{canvasMove}}" onPointerLeave="{{canvasLeave}}" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"></canvas>
+
+      <div role="group" aria-label="View" style="position: absolute; left: 24px; bottom: 20px; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--input); border-radius: 8px; background: var(--muted)">
+        <button class="f-btn f-seg" aria-label="Angled view" title="Angled view" aria-pressed="{{angledPressed}}" onClick="{{setAngled}}" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: {{angledBg}}; box-shadow: {{angledShadow}}; color: {{angledFg}}; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h8l5 13H3z"></path><path d="M12 6v13"></path></svg></button>
+        <button class="f-btn f-seg" aria-label="Overhead view" title="Overhead view" aria-pressed="{{overheadPressed}}" onClick="{{setOverhead}}" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: {{overheadBg}}; box-shadow: {{overheadShadow}}; color: {{overheadFg}}; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M12 4v16"></path><path d="M4 12h16"></path></svg></button>
+      </div>
+
+      <nav aria-label="Running and queue" style="position: absolute; left: 16px; top: 16px; width: 320px; max-width: calc(100% - 32px); max-height: calc(100% - 96px); overflow-y: auto; overflow-x: hidden; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--background); border: 1px solid var(--input); border-radius: 12px">
+        <section aria-label="Running" style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 8px; min-height: 32px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Running</h2>
+            <span style="font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{runningText}}</span>
+            <span style="flex: 1 1 auto"></span>
+            <div role="group" aria-label="Agent limit" title="How many agents run at once" style="display: flex; align-items: center; border: 1px solid var(--input); border-radius: 8px; background: var(--background)">
+              <button class="f-btn" aria-label="Fewer agents" onClick="{{capDown}}" style="width: 30px; height: 30px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+              <span style="min-width: 18px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums">{{cap}}</span>
+              <button class="f-btn" aria-label="More agents" onClick="{{capUp}}" style="width: 30px; height: 30px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+            </div>
+          </div>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+            <sc-for list="{{agentRows}}" as="ar" hint-placeholder-count="4">
+              <li class="f-rise">
+                <button class="f-row" onClick="{{ar.open}}" aria-current="{{ar.current}}" style="width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: none; border-radius: 6px; background: {{ar.bg}}; color: var(--foreground); text-align: left; cursor: pointer">
+                  <span style="display: grid; grid-template-columns: 8px auto minmax(0, 1fr); align-items: center; gap: 8px; width: 100%">
+                    <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{ar.dot}}"></span>
+                    <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">#{{ar.num}}</span>
+                    <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ar.title}}</span>
+                  </span>
+                  <span style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 108px; align-items: center; gap: 4px; width: 100%">
+                    <sc-for list="{{ar.segs}}" as="sg" hint-placeholder-count="4"><span style="height: 3px; border-radius: 2px; background: var(--input); overflow: hidden"><span style="display: block; height: 3px; width: {{sg.fill}}%; background: {{sg.color}}"></span></span></sc-for>
+                    <span style="font-size: 12px; color: var(--muted-foreground); text-align: right; white-space: nowrap">{{ar.state}}</span>
+                  </span>
+                </button>
+              </li>
+            </sc-for>
+          </ul>
+          <sc-if value="{{noneRunning}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 4px 8px; font-size: 13px; color: var(--muted-foreground)">Nothing running.</p></sc-if>
+        </section>
+
+        <section aria-label="Queue" style="display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border)">
+          <button class="f-btn" aria-expanded="{{qFExpanded}}" onClick="{{qFToggle}}" style="display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0; border: none; background: transparent; color: var(--foreground); cursor: pointer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{qFRot}}deg); transition: transform var(--dur-ui) var(--ease-ui)"><path d="m9 6 6 6-6 6"></path></svg>
+            <span style="font-size: 16px; font-weight: 600">Queue</span>
+            <span style="font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{queueLen}}</span>
+          </button>
+          <sc-if value="{{qFOpen}}" hint-placeholder-val="{{ true }}">
+            <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+              <sc-for list="{{queueRows}}" as="qr" hint-placeholder-count="2">
+                <li class="{{qr.cls}}" style="display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0 6px 8px">
+                  <span style="font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{qr.pos}}</span>
+                  <button onClick="{{qr.pick}}" style="display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: none; background: transparent; color: var(--foreground); text-align: left; cursor: pointer">
+                    <span style="font-size: 13px; font-weight: {{qr.weight}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{qr.title}}</span>
+                    <span style="font-size: 12px; color: var(--muted-foreground)">#{{qr.num}}{{qr.noteMark}}</span>
+                  </button>
+                  <span style="display: flex">
+                    <button class="f-btn f-ghostbtn" aria-label="Move up" onClick="{{qr.up}}" style="width: 32px; height: 32px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button>
+                    <button class="f-btn f-ghostbtn" aria-label="Move down" onClick="{{qr.down}}" style="width: 32px; height: 32px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                  </span>
+                </li>
+              </sc-for>
+            </ol>
+            <sc-if value="{{queueEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 4px 8px; font-size: 13px; color: var(--muted-foreground)">Nothing queued.</p></sc-if>
+          </sc-if>
+        </section>
+      </nav>
+
+      <sc-if value="{{hasFocus}}" hint-placeholder-val="{{ false }}">
+        <div class="{{mCls}}" aria-hidden="false" style="position: absolute; inset: 12px; z-index: 15; pointer-events: none; border-radius: 12px; clip-path: {{mClip}}; background: {{mBg}}; transition: {{mTrans}}; box-shadow: {{mShadow}}">
+          <aside ref="{{refs.panel}}" class="{{panelCls}}" aria-label="Agent detail" aria-hidden="{{pHidden}}" style="position: absolute; right: 0; top: 0; width: 360px; max-width: 100%; max-height: 100%; opacity: {{pOp}}; transition: {{pTrans}}; pointer-events: {{pPe}}; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; padding: 0; background: var(--card); border: 1px solid var(--input); border-radius: 12px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 0">
+            <div style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border)">
+              <span style="font-size: 12px; color: var(--muted-foreground)"><button class="f-btn f-issue-link" onClick="{{f.openIssue}}" title="Open issue #{{f.num}}" style="padding: 0; border: none; background: transparent; color: var(--muted-foreground); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 3px">#{{f.num}}</button> · {{f.area}}</span>
+              <span style="flex: 1 1 auto"></span>
+              <button class="f-btn f-ghostbtn" aria-label="Open workspace" title="Open workspace (E)" onClick="{{toggleExpand}}" style="width: 32px; height: 32px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></button>
+              <button class="f-btn f-ghostbtn" aria-label="Close" title="Close (Esc)" onClick="{{closeFocus}}" style="width: 32px; height: 32px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <h2 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25">{{f.title}}</h2>
+              <div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{f.statusDot}}"></span>{{f.statusText}}</div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+              <sc-for list="{{f.bar}}" as="b" hint-placeholder-count="4">
+                <div style="display: flex; flex-direction: column; gap: 8px">
+                  <div style="height: 4px; border-radius: 2px; background: var(--input); overflow: hidden"><div style="height: 4px; width: {{b.fill}}%; background: {{b.color}}"></div></div>
+                  <span style="font-size: 12px; color: {{b.labelColor}}">{{b.name}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <sc-if value="{{f.hasLast}}" hint-placeholder-val="{{ false }}">
+              <div class="f-bubble-agent" style="box-sizing: border-box; min-width: 0; padding: 10px 12px; font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; max-width: 100%">
+                <span>{{f.lastText}}</span>
+                <sc-if value="{{f.lastHasCode}}" hint-placeholder-val="{{ false }}"><pre style="margin: 0; padding: 8px 10px; background: var(--code); color: var(--code-foreground); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.6">{{f.lastCode}}</pre></sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{f.typing}}" hint-placeholder-val="{{ false }}">
+              <div class="f-bubble-agent" role="status" aria-label="Agent is typing" style="display: flex; gap: 4px; padding: 12px"><span class="f-dot"></span><span class="f-dot" style="animation-delay: .15s"></span><span class="f-dot" style="animation-delay: .3s"></span></div>
+            </sc-if>
+            </div>
+          </aside>
+          <sc-if value="{{hasWs}}" hint-placeholder-val="{{ false }}">
+            <div role="dialog" aria-label="Change workspace" aria-hidden="{{wHidden}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--input); border-radius: 12px; opacity: {{wOp}}; transition: {{wTrans}}; pointer-events: {{wPe}}">
+              <div style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border)">
+                <button class="f-btn f-issue-link" onClick="{{f.openIssue}}" title="Open issue #{{f.num}}" style="padding: 0; border: none; background: transparent; color: var(--muted-foreground); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 3px">#{{f.num}}</button>
+                <h2 style="margin: 0; min-width: 0; flex: 0 1 auto; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.title}}</h2>
+                <span style="display: flex; align-items: center; gap: 8px; flex: 0 0 auto; font-size: 13px; color: var(--muted-foreground)"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{f.statusDot}}"></span>{{f.statusText}}</span>
+                <sc-if value="{{ws.hasFiles}}" hint-placeholder-val="{{ true }}">
+                  <span aria-hidden="true" style="color: var(--input)">·</span>
+                  <span aria-label="{{ws.summaryAria}}" style="flex: 0 0 auto; display: flex; gap: 8px; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap">{{ws.filesText}} <span style="color: var(--diff-add-foreground)">{{ws.addsText}}</span><span style="color: var(--diff-del-foreground)">{{ws.delsText}}</span></span>
+                </sc-if>
+                <span style="flex: 1 1 auto"></span>
+                <sc-if value="{{f.review}}" hint-placeholder-val="{{ false }}">
+                  <button class="f-btn f-ink" onClick="{{f.approve}}" style="min-height: 32px; padding: 0 12px; border: none; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 500; cursor: pointer">Approve and merge</button>
+                  <span aria-hidden="true" style="width: 1px; height: 20px; background: var(--border); margin: 0 4px"></span>
+                </sc-if>
+                <button class="f-btn f-ghostbtn" onClick="{{toggleExpand}}" aria-label="Back to panel" title="Back to panel (E)" style="width: 32px; height: 32px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"></path><path d="M20 10h-6V4"></path><path d="M14 10l7-7"></path><path d="M3 21l7-7"></path></svg></button>
+                <button class="f-btn f-ghostbtn" onClick="{{closeFocus}}" aria-label="Close" title="Close (Esc)" style="width: 32px; height: 32px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+              </div>
+    
+              <div style="flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: wrap; overflow: auto">
+                <section aria-label="Workspace" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; min-height: 100%">
+                  <div style="display: flex; align-items: stretch; min-height: 44px; padding: 0 16px 0 8px; border-bottom: 1px solid var(--border)">
+                  <div role="tablist" aria-label="Workspace views" style="display: flex; align-items: stretch; gap: 4px">
+                    <sc-for list="{{wsTabs}}" as="tb" hint-placeholder-count="3">
+                      <button role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" class="f-btn" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border: none; border-bottom: 2px solid {{tb.bar}}; margin-bottom: -1px; background: transparent; color: {{tb.color}}; font-size: 13px; font-weight: {{tb.weight}}; cursor: pointer">
+                        {{tb.label}}
+                        <sc-if value="{{tb.live}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--foreground)"></span></sc-if>
+                      </button>
+                    </sc-for>
+                  </div>
+                  <span style="flex: 1 1 auto"></span>
+                  <sc-if value="{{tabChanges}}" hint-placeholder-val="{{ true }}">
+                    <button role="switch" aria-checked="{{ws.followPressed}}" onClick="{{ws.toggleFollow}}" class="f-btn" style="align-self: center; display: flex; align-items: center; gap: 8px; padding: 0; min-height: 32px; border: none; background: transparent; color: var(--muted-foreground); font-size: 13px; cursor: pointer">
+                      <span aria-hidden="true" style="position: relative; width: 26px; height: 16px; border-radius: 999px; background: {{ws.followTrack}}; transition: background var(--dur-ui) ease"><span style="position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--card); transform: translateX({{ws.followKnob}}px); transition: transform var(--dur-ui) var(--ease-ui)"></span></span>
+                      Follow agent
+                    </button>
+                  </sc-if>
+                </div>
+
+                  <sc-if value="{{tabTerminal}}" hint-placeholder-val="{{ false }}">
+                    <div role="tabpanel" aria-label="Terminal" onClick="{{termFocus}}" style="flex: 1 1 auto; min-height: 320px; display: flex; flex-direction: column; background: var(--code); cursor: text">
+                      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 6px 8px 6px 16px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground); border-bottom: 1px solid var(--border)">
+                        <span>~/worktrees/{{term.dir}}</span>
+                        <span style="display: flex; align-items: center; gap: 8px">
+                          <span>{{term.status}}</span>
+                          <sc-if value="{{term.canPause}}" hint-placeholder-val="{{ true }}">
+                            <button class="f-btn f-ghostbtn" aria-pressed="{{term.pausePressed}}" onClick="{{term.togglePause}}" style="min-height: 32px; padding: 0 10px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--code-foreground); font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; cursor: pointer">{{term.pauseLabel}}</button>
+                          </sc-if>
+                        </span>
+                      </div>
+                      <div aria-live="polite" style="flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column-reverse; padding: 12px 16px 8px">
+                        <div role="log" aria-label="Terminal output" style="display: flex; flex-direction: column; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.8">
+                          <sc-for list="{{term.lines}}" as="tl" hint-placeholder-count="6">
+                            <div class="f-rise" style="display: grid; grid-template-columns: 16px minmax(0, 1fr); color: {{tl.color}}; font-weight: {{tl.weight}}">
+                              
+                              <span style="color: var(--muted-foreground)">{{tl.prompt}}</span>
+                              <span style="white-space: pre-wrap; word-break: break-word">{{tl.text}}<sc-if value="{{tl.caret}}" hint-placeholder-val="{{ false }}"><span class="f-caret" aria-hidden="true" style="display: inline-block; width: 7px; height: 13px; margin-left: 4px; vertical-align: -2px; background: var(--code-foreground)"></span></sc-if></span>
+                            </div>
+                          </sc-for>
+                        </div>
+                      </div>
+                      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; padding: 6px 16px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-top: 1px solid var(--border)">
+                        
+                        <span style="color: var(--code-foreground)">❯</span>
+                        <label for="f-term" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Run a command in the worktree</label>
+                        <input id="f-term" ref="{{refs.termInput}}" value="{{termDraft}}" onInput="{{termInput}}" onKeyDown="{{termKey}}" autocomplete="off" spellcheck="false" placeholder="type a command · try git status or help" style="min-width: 0; min-height: 32px; padding: 0; border: none; background: transparent; color: var(--code-foreground); font-family: inherit; font-size: inherit; outline: none; caret-color: var(--code-foreground)">
+                      </div>
+                    </div>
+                  </sc-if>
+    
+                  <sc-if value="{{tabSpec}}" hint-placeholder-val="{{ false }}">
+                    <div role="tabpanel" aria-label="Spec" style="flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: wrap">
+                      <nav aria-label="Change documents" style="flex: 1 1 220px; max-width: 260px; min-width: 0; padding: 8px 0; border-right: 1px solid var(--border); display: flex; flex-direction: column">
+                        <sc-for list="{{spec.docs}}" as="sd" hint-placeholder-count="4">
+                          <button class="f-row" onClick="{{sd.pick}}" aria-current="{{sd.current}}" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 16px 0 13px; border: none; border-left: 3px solid {{sd.bar}}; background: {{sd.bg}}; color: var(--foreground); text-align: left; cursor: pointer">
+                            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{sd.name}}</span>
+                            <span style="font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{sd.meta}}</span>
+                          </button>
+                        </sc-for>
+                      </nav>
+                      <div style="flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column; background: var(--popover); overflow: auto">
+                        <div style="position: sticky; top: 0; z-index: 1; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--popover); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">{{spec.path}}</div>
+                        <article style="max-width: 680px; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.6">
+                          <sc-for list="{{spec.blocks}}" as="bl" hint-placeholder-count="6">
+                            <sc-if value="{{bl.isH1}}" hint-placeholder-val="{{ false }}"><h3 style="margin: 0 0 4px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3">{{bl.text}}</h3></sc-if>
+                            <sc-if value="{{bl.isH2}}" hint-placeholder-val="{{ false }}"><h4 style="margin: 12px 0 0; font-size: 16px; font-weight: 600">{{bl.text}}</h4></sc-if>
+                            <sc-if value="{{bl.isH3}}" hint-placeholder-val="{{ false }}"><h5 style="margin: 8px 0 0; font-size: 14px; font-weight: 600">{{bl.text}}</h5></sc-if>
+                            <sc-if value="{{bl.isP}}" hint-placeholder-val="{{ true }}"><p style="margin: 0">{{bl.text}}</p></sc-if>
+                            <sc-if value="{{bl.isLi}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: 16px minmax(0, 1fr)"><span aria-hidden="true" style="color: var(--muted-foreground)">•</span><span>{{bl.text}}</span></div></sc-if>
+                            <sc-if value="{{bl.isFile}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: 16px minmax(0, 1fr)"><span aria-hidden="true" style="color: var(--muted-foreground)">•</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{bl.text}}</span></div></sc-if>
+                            <sc-if value="{{bl.isOp}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; padding: 2px 8px; border: 1px solid var(--input); border-radius: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">{{bl.text}}</span></sc-if>
+                            <sc-if value="{{bl.isScenario}}" hint-placeholder-val="{{ false }}">
+                              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding: 12px 16px; border-left: 2px solid var(--input); background: var(--card)">
+                                <span style="font-weight: 600">{{bl.name}}</span>
+                                <span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">WHEN</span> {{bl.when}}</span>
+                                <span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">THEN</span> {{bl.then}}</span>
+                              </div>
+                            </sc-if>
+                            <sc-if value="{{bl.isTask}}" hint-placeholder-val="{{ false }}">
+                              <div style="display: grid; grid-template-columns: 20px 32px minmax(0, 1fr); align-items: start; color: {{bl.color}}; font-weight: {{bl.weight}}">
+                                <span style="display: flex; padding-top: 3px">
+                                  <sc-if value="{{bl.done}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Done"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="m8 12 3 3 5-6"></path></svg></sc-if>
+                                  <sc-if value="{{bl.todo}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="To do"><rect x="3" y="3" width="18" height="18" rx="3"></rect></svg></sc-if>
+                                </span>
+                                <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground); padding-top: 2px">{{bl.num}}</span>
+                                <span>{{bl.text}}</span>
+                              </div>
+                            </sc-if>
+                          </sc-for>
+                        </article>
+                      </div>
+                    </div>
+                  </sc-if>
+    
+                  <sc-if value="{{tabChanges}}" hint-placeholder-val="{{ true }}">
+                  <div role="tabpanel" aria-label="Changes" style="flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: wrap">
+                  <nav aria-label="Changed files" style="flex: 1 1 220px; max-width: 260px; min-width: 0; padding: 8px 0; border-right: 1px solid var(--border); display: flex; flex-direction: column">
+                    <sc-for list="{{ws.files}}" as="wf" hint-placeholder-count="3">
+                      <button class="f-row" onClick="{{wf.pick}}" aria-current="{{wf.current}}" style="display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 14px 8px 11px; border: none; border-left: 3px solid {{wf.bar}}; background: {{wf.bg}}; color: var(--foreground); text-align: left; cursor: pointer">
+                        <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">{{wf.letter}}</span>
+                        <span style="display: flex; flex-direction: column; min-width: 0">
+                          <span style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{wf.name}}<sc-if value="{{wf.editing}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; color: var(--foreground); padding: 0 5px; border: 1px solid var(--foreground); border-radius: 999px">editing</span></sc-if></span>
+                          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{wf.dir}}</span>
+                        </span>
+                        <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap"><span style="color: var(--diff-add-foreground)">{{wf.adds}}</span> <span style="color: var(--diff-del-foreground)">{{wf.dels}}</span></span>
+                      </button>
+                    </sc-for>
+                  </nav>
+    
+                  <div style="flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column; background: var(--popover)">
+                    <sc-if value="{{ws.hasFiles}}" hint-placeholder-val="{{ true }}">
+                      <div style="position: sticky; top: 0; z-index: 1; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--popover); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">{{ws.file.path}}</div>
+                      <div style="overflow-x: auto; padding-bottom: 24px">
+                        <sc-for list="{{ws.file.hunks}}" as="hk" hint-placeholder-count="1">
+                          <div style="padding: 6px 16px; background: var(--muted); color: var(--muted-foreground); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: pre">{{hk.header}}</div>
+                          <sc-for list="{{hk.lines}}" as="ln" hint-placeholder-count="6">
+                            <div class="{{ln.cls}}" style="display: grid; grid-template-columns: 40px 40px 18px minmax(max-content, 1fr); background: {{ln.bg}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.75">
+                              <span style="padding-right: 8px; text-align: right; color: var(--muted-foreground); user-select: none">{{ln.o}}</span>
+                              <span style="padding-right: 8px; text-align: right; color: var(--muted-foreground); user-select: none">{{ln.n}}</span>
+                              <span style="color: {{ln.signColor}}; user-select: none">{{ln.sign}}</span>
+                              <span style="white-space: pre; padding-right: 24px; color: var(--foreground)">{{ln.text}}</span>
+                            </div>
+                          </sc-for>
+                        </sc-for>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{ws.noFiles}}" hint-placeholder-val="{{ false }}">
+                      <div style="padding: 48px 24px; color: var(--muted-foreground); font-size: 14px">{{ws.emptyText}}</div>
+                    </sc-if>
+                  </div>
+                  </div>
+                  </sc-if>
+                </section>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+    </section>
+
+    <section ref="{{refs.queue}}" class="f-layer" aria-label="Issues" style="position: absolute; inset: 0; overflow: auto; background: var(--background); transform-origin: 50% 100%; pointer-events: {{queuePe}}; box-shadow: 0 -30px 60px rgba(17,17,27,.08)">
+      <div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: 100%">
+
+        <nav aria-label="Backlog" style="flex: 1 1 300px; max-width: 360px; min-width: 0; border-right: 1px solid var(--input); display: flex; flex-direction: column">
+          <div style="padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">Backlog</h2>
+              <span style="font-size: 12px; color: var(--muted-foreground)">{{backlogMeta}}</span>
+            </div>
+          </div>
+          <ol style="list-style: none; margin: 0; padding: 0; flex: 1 1 auto; overflow: auto; border-top: 1px solid var(--input)">
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+              <li class="{{r.cls}}" style="border-bottom: 1px solid var(--border)">
+                <button class="f-row" onClick="{{r.pick}}" aria-current="{{r.current}}" style="width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 16px 16px 16px 13px; border: none; border-left: 3px solid {{r.bar}}; background: {{r.bg}}; color: var(--foreground); text-align: left; cursor: pointer">
+                  <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground); padding-top: 3px">#{{r.num}}</span>
+                  <span style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+                    <span class="f-clamp" style="font-size: 14px; font-weight: 500; line-height: 1.35">{{r.title}}</span>
+                    <span style="display: flex; flex-wrap: wrap; gap: 4px">
+                      <sc-for list="{{r.labels}}" as="lb" hint-placeholder-count="2"><span style="padding: 2px 8px; border-radius: 999px; font-size: 12px; {{lb.style}}">{{lb.name}}</span></sc-for>
+                    </span>
+                    <span style="font-size: 12px; color: var(--muted-foreground)">{{r.meta}}</span>
+                  </span>
+                </button>
+              </li>
+            </sc-for>
+          </ol>
+          <sc-if value="{{backlogEmpty}}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0; padding: 24px 20px; color: var(--muted-foreground)">Nothing left in the backlog.</p>
+          </sc-if>
+        </nav>
+
+        <article aria-label="Issue" style="flex: 999 1 440px; min-width: 0; overflow: auto">
+          <sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+            <div style="max-width: 760px; padding: 28px 40px 64px; display: flex; flex-direction: column; gap: 24px">
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <span style="font-size: 13px; color: var(--muted-foreground)"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">#{{sel.num}}</span> · opened {{sel.age}} ago by {{sel.author}} · {{sel.where}}</span>
+                <sc-if value="{{sel.viewTitle}}" hint-placeholder-val="{{ true }}">
+                  <div class="f-editable" style="display: flex; align-items: flex-start; gap: 8px">
+                    <h1 onClick="{{sel.startTitle}}" title="Click to edit" style="margin: 0; flex: 1 1 auto; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; cursor: text">{{sel.title}}</h1>
+                    <button class="f-btn f-ghostbtn f-edit-btn" aria-label="Edit title" onClick="{{sel.startTitle}}" style="flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted-foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{sel.editingTitle}}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; align-items: center; gap: 8px">
+                    <label for="f-title" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Issue title</label>
+                    <input id="f-title" ref="{{refs.titleInput}}" value="{{sel.titleDraft}}" onInput="{{sel.titleInput}}" onKeyDown="{{sel.titleKey}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; margin: 0 0 0 -11px; padding: 4px 8px; border: 1px solid var(--ring); border-radius: 8px; background: var(--popover); color: var(--foreground); font-family: inherit; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; outline: none">
+                    <button class="f-btn f-ink" onClick="{{sel.saveTitle}}" aria-label="Save title" title="Save (Enter)" style="flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: none; background: var(--primary); color: var(--primary-foreground)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+                    <button class="f-btn f-ghostbtn" onClick="{{sel.cancelEdit}}" aria-label="Cancel" title="Cancel (Esc)" style="flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid var(--input); background: transparent; color: var(--foreground)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                  </div>
+                </sc-if>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                  <sc-for list="{{sel.labels}}" as="lb" hint-placeholder-count="3"><span style="padding: 2px 8px; border-radius: 999px; font-size: 12px; {{lb.style}}">{{lb.name}}</span></sc-for>
+                </div>
+              </div>
+
+              <div style="position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -12px; padding: 12px 0; background: var(--background); border-bottom: 1px solid var(--input)">
+                <sc-if value="{{sel.inBacklog}}" hint-placeholder-val="{{ true }}">
+                  <button class="f-btn f-ink" onClick="{{queueSel}}" title="Queue (Q)" style="min-height: 36px; padding: 0 16px; border: none; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 500; cursor: pointer">Queue</button>
+                </sc-if>
+                <sc-if value="{{sel.inRunning}}" hint-placeholder-val="{{ false }}">
+                  <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-foreground); margin-right: 4px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{sel.runDot}}"></span>{{sel.runText}}</span>
+                  <button class="f-btn f-ink" onClick="{{sel.openAgent}}" style="min-height: 36px; padding: 0 16px; border: none; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 500; cursor: pointer">Open in Agents</button>
+                </sc-if>
+                <sc-if value="{{sel.isMerged}}" hint-placeholder-val="{{ false }}">
+                  <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-foreground)"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--diff-add-foreground)"></span>Merged</span>
+                </sc-if>
+                <sc-if value="{{sel.inQueue}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 13px; color: var(--muted-foreground); margin-right: 4px">{{sel.queueText}}</span>
+                  <button class="f-btn f-ghostbtn" onClick="{{unqueueSel}}" style="min-height: 36px; padding: 0 16px; border: 1px solid var(--input); border-radius: 8px; background: transparent; color: var(--foreground); font-size: 13px; cursor: pointer">Remove from queue</button>
+                </sc-if>
+              </div>
+
+              <sc-if value="{{sel.viewBody}}" hint-placeholder-val="{{ true }}">
+                <div class="f-editable" style="position: relative">
+                  <button class="f-btn f-ghostbtn f-edit-btn" aria-label="Edit description" title="Edit description" onClick="{{sel.startBody}}" style="position: absolute; top: -4px; right: -40px; flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted-foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+                  <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.6">
+                <sc-for list="{{sel.body}}" as="bk" hint-placeholder-count="2">
+                  <sc-if value="{{bk.isP}}" hint-placeholder-val="{{ true }}"><p style="margin: 0">{{bk.text}}</p></sc-if>
+                  <sc-if value="{{bk.isCode}}" hint-placeholder-val="{{ false }}"><pre style="margin: 0; padding: 14px 16px; background: var(--code); color: var(--code-foreground); border-radius: 8px; overflow-x: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.6">{{bk.text}}</pre></sc-if>
+                  <sc-if value="{{bk.isList}}" hint-placeholder-val="{{ false }}"><ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px"><sc-for list="{{bk.items}}" as="li" hint-placeholder-count="3"><li>{{li}}</li></sc-for></ul></sc-if>
+                </sc-for>
+              </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{sel.editingBody}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; align-items: flex-start; gap: 8px">
+                  <label for="f-body" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Description, Markdown</label>
+                  <textarea id="f-body" ref="{{refs.bodyInput}}" value="{{sel.bodyDraft}}" onInput="{{sel.bodyInput}}" onKeyDown="{{sel.bodyKey}}" rows="10" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; margin: 0 0 0 -11px; resize: vertical; padding: 10px; border: 1px solid var(--ring); border-radius: 8px; background: var(--popover); color: var(--foreground); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.6; outline: none"></textarea>
+                  <button class="f-btn f-ink" onClick="{{sel.saveBody}}" aria-label="Save description" title="Save (⌘ Enter)" style="flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: none; background: var(--primary); color: var(--primary-foreground)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+                  <button class="f-btn f-ghostbtn" onClick="{{sel.cancelEdit}}" aria-label="Cancel" title="Cancel (Esc)" style="flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid var(--input); background: transparent; color: var(--foreground)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                </div>
+              </sc-if>
+
+              <section aria-label="Comments" style="display: flex; flex-direction: column; gap: 12px; padding-top: 8px; border-top: 1px solid var(--input)">
+                <h2 style="margin: 0; font-size: 14px; font-weight: 600">{{sel.commentTitle}}</h2>
+                <sc-for list="{{sel.comments}}" as="cm" hint-placeholder-count="2">
+                  <div class="f-rise" style="display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px">
+                    <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: {{cm.avBg}}; color: {{cm.avFg}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">{{cm.initial}}</span>
+                    <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; background: {{cm.bg}}; border: 1px solid var(--border); border-radius: 8px">
+                      <span style="font-size: 12px; color: var(--muted-foreground)"><strong style="color: var(--foreground); font-weight: 600">{{cm.who}}</strong> · {{cm.when}}</span>
+                      <span style="font-size: 14px; line-height: 1.5">{{cm.text}}</span>
+                    </div>
+                  </div>
+                </sc-for>
+                <div style="display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px">
+                  <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: var(--muted); color: var(--foreground); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">Y</span>
+                  <div style="display: flex; flex-direction: column; gap: 8px">
+                    <label for="f-comment" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add a comment</label>
+                    <textarea id="f-comment" value="{{sel.commentDraft}}" onInput="{{sel.commentInput}}" onKeyDown="{{sel.commentKey}}" rows="3" placeholder="Add a comment" style="width: 100%; box-sizing: border-box; resize: vertical; min-height: 72px; padding: 12px 16px; border: 1px solid var(--input); border-radius: 8px; background: var(--popover); color: var(--foreground); font-size: 14px; line-height: 1.5"></textarea>
+                    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px">
+                      <button class="f-btn f-ink" onClick="{{sel.postComment}}" disabled="{{sel.commentEmpty}}" style="min-height: 32px; padding: 0 12px; border: none; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 500; cursor: pointer; opacity: {{sel.commentOp}}">Comment</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </sc-if>
+          <sc-if value="{{noSel}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 64px 40px; color: var(--muted-foreground)">Pick an issue to read it.</div>
+          </sc-if>
+        </article>
+
+        <aside aria-label="Running and queue" style="flex: 1 1 280px; max-width: 340px; min-width: 0; border-left: 1px solid var(--input); background: var(--muted); padding: 16px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
+        <section aria-label="Running" style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 8px; min-height: 32px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Running</h2>
+            <span style="font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{runningText}}</span>
+            <span style="flex: 1 1 auto"></span>
+            <div role="group" aria-label="Agent limit" title="How many agents run at once" style="display: flex; align-items: center; border: 1px solid var(--input); border-radius: 8px; background: var(--background)">
+              <button class="f-btn" aria-label="Fewer agents" onClick="{{capDown}}" style="width: 30px; height: 30px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+              <span style="min-width: 18px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums">{{cap}}</span>
+              <button class="f-btn" aria-label="More agents" onClick="{{capUp}}" style="width: 30px; height: 30px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+            </div>
+          </div>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+            <sc-for list="{{agentRows}}" as="ar" hint-placeholder-count="4">
+              <li class="f-rise">
+                <button class="f-row" onClick="{{ar.open}}" aria-current="{{ar.current}}" style="width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: none; border-radius: 6px; background: {{ar.bg}}; color: var(--foreground); text-align: left; cursor: pointer">
+                  <span style="display: grid; grid-template-columns: 8px auto minmax(0, 1fr); align-items: center; gap: 8px; width: 100%">
+                    <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{ar.dot}}"></span>
+                    <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground)">#{{ar.num}}</span>
+                    <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ar.title}}</span>
+                  </span>
+                  <span style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 108px; align-items: center; gap: 4px; width: 100%">
+                    <sc-for list="{{ar.segs}}" as="sg" hint-placeholder-count="4"><span style="height: 3px; border-radius: 2px; background: var(--input); overflow: hidden"><span style="display: block; height: 3px; width: {{sg.fill}}%; background: {{sg.color}}"></span></span></sc-for>
+                    <span style="font-size: 12px; color: var(--muted-foreground); text-align: right; white-space: nowrap">{{ar.state}}</span>
+                  </span>
+                </button>
+              </li>
+            </sc-for>
+          </ul>
+          <sc-if value="{{noneRunning}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 4px 8px; font-size: 13px; color: var(--muted-foreground)">Nothing running.</p></sc-if>
+        </section>
+
+        <section aria-label="Queue" style="display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border)">
+          <button class="f-btn" aria-expanded="{{qIExpanded}}" onClick="{{qIToggle}}" style="display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0; border: none; background: transparent; color: var(--foreground); cursor: pointer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{qIRot}}deg); transition: transform var(--dur-ui) var(--ease-ui)"><path d="m9 6 6 6-6 6"></path></svg>
+            <span style="font-size: 16px; font-weight: 600">Queue</span>
+            <span style="font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{queueLen}}</span>
+          </button>
+          <sc-if value="{{qIOpen}}" hint-placeholder-val="{{ true }}">
+            <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+              <sc-for list="{{queueRows}}" as="qr" hint-placeholder-count="2">
+                <li class="{{qr.cls}}" style="display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0 6px 8px">
+                  <span style="font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums">{{qr.pos}}</span>
+                  <button onClick="{{qr.pick}}" style="display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: none; background: transparent; color: var(--foreground); text-align: left; cursor: pointer">
+                    <span style="font-size: 13px; font-weight: {{qr.weight}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{qr.title}}</span>
+                    <span style="font-size: 12px; color: var(--muted-foreground)">#{{qr.num}}{{qr.noteMark}}</span>
+                  </button>
+                  <span style="display: flex">
+                    <button class="f-btn f-ghostbtn" aria-label="Move up" onClick="{{qr.up}}" style="width: 32px; height: 32px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button>
+                    <button class="f-btn f-ghostbtn" aria-label="Move down" onClick="{{qr.down}}" style="width: 32px; height: 32px; border: none; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                  </span>
+                </li>
+              </sc-for>
+            </ol>
+            <sc-if value="{{queueEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 4px 8px; font-size: 13px; color: var(--muted-foreground)">Nothing queued.</p></sc-if>
+          </sc-if>
+        </section>
+        </aside>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="f-logwrap" aria-hidden="{{logHidden}}" style="flex: 0 0 auto; width: {{logW}}px; max-width: 100%; overflow: hidden; visibility: {{logVis}}; transition: width var(--dur-spatial) var(--ease-spatial), visibility 0s linear {{logVisDelay}}">
+    <aside aria-label="Activity" style="width: 340px; height: 100%; box-sizing: border-box; border-left: 1px solid var(--input); background: var(--card); display: flex; flex-direction: column; min-height: 0">
+      <div style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border)">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Activity</h2>
+          <button class="f-btn f-ghostbtn" aria-label="Close activity" onClick="{{toggleLog}}" style="width: 34px; height: 34px; border: 1px solid var(--input); border-radius: 8px; background: transparent; color: var(--foreground); cursor: pointer; display: flex; align-items: center; justify-content: center">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+      </div>
+      <ol aria-live="polite" style="list-style: none; margin: 0; padding: 6px 8px 24px; flex: 1 1 auto; overflow: auto; max-height: 100%">
+        <sc-for list="{{events}}" as="ev" hint-placeholder-count="6">
+          <li class="f-rise">
+            <button class="f-ev" onClick="{{ev.open}}" style="width: 100%; display: grid; grid-template-columns: 34px 14px minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 12px; border: none; border-radius: 8px; background: transparent; color: var(--foreground); text-align: left; cursor: pointer">
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted-foreground); padding-top: 3px">{{ev.when}}</span>
+              <span aria-hidden="true" style="width: 8px; height: 8px; margin-top: 6px; box-sizing: border-box; border-radius: 50%; background: {{ev.dotBg}}; border: 1.5px solid {{ev.dotBorder}}"></span>
+              <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                <span style="font-size: 13px; color: {{ev.color}}"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">#{{ev.num}}</span> {{ev.text}}</span>
+                <span style="font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ev.title}}</span>
+              </span>
+            </button>
+          </li>
+        </sc-for>
+      </ol>
+    </aside>
+  </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;system&quot;,&quot;latte&quot;,&quot;mocha&quot;],&quot;default&quot;:&quot;system&quot;},&quot;signal&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;peach&quot;,&quot;mauve&quot;,&quot;teal&quot;,&quot;pink&quot;,&quot;yellow&quot;],&quot;default&quot;:&quot;peach&quot;},&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900}}">
+var F_STAGES = ['Plan', 'Code', 'Test', 'Review'];
+var F_INK = [76, 79, 105];
+
+var F_THEMES = {
+  latte: { name: 'Latte', dark: false,
+    'background': '#e6e9ef', 'foreground': '#4c4f69', 'card': '#eff1f5', 'popover': '#eff1f5',
+    'muted': '#dce0e8', 'muted-foreground': '#5c5f77', 'border': '#ccd0da', 'input': '#bcc0cc',
+    'primary': '#4c4f69', 'primary-foreground': '#eff1f5', 'primary-hover': '#5c5f77', 'ring': '#7287fd',
+    'signal': '#fe640b', 'signal-soft': 'rgba(254,100,11,.14)',
+    'floor': '#dce0e8', 'code': '#dce0e8', 'code-foreground': '#4c4f69',
+    'diff-add': 'rgba(64,160,43,.14)', 'diff-add-foreground': '#40a02b', 'diff-del': 'rgba(210,15,57,.10)', 'diff-del-foreground': '#d20f39',
+    red: '#d20f39', mauve: '#8839ef', blue: '#1e66f5', yellow: '#df8e1d', green: '#40a02b', overlay: '#7c7f93', peach: '#fe640b', teal: '#179299', pink: '#ea76cb' },
+  mocha: { name: 'Mocha', dark: true,
+    'background': '#181825', 'foreground': '#cdd6f4', 'card': '#1e1e2e', 'popover': '#313244',
+    'muted': '#313244', 'muted-foreground': '#a6adc8', 'border': '#313244', 'input': '#45475a',
+    'primary': '#cdd6f4', 'primary-foreground': '#1e1e2e', 'primary-hover': '#b4befe', 'ring': '#b4befe',
+    'signal': '#fab387', 'signal-soft': 'rgba(250,179,135,.16)',
+    'floor': '#11111b', 'code': '#11111b', 'code-foreground': '#cdd6f4',
+    'diff-add': 'rgba(166,227,161,.12)', 'diff-add-foreground': '#a6e3a1', 'diff-del': 'rgba(243,139,168,.12)', 'diff-del-foreground': '#f38ba8',
+    red: '#f38ba8', mauve: '#cba6f7', blue: '#89b4fa', yellow: '#f9e2af', green: '#a6e3a1', overlay: '#9399b2', peach: '#fab387', teal: '#94e2d5', pink: '#f5c2e7' }
+};
+var F_THEME_KEYS = ['background', 'foreground', 'card', 'popover', 'muted', 'muted-foreground', 'border', 'input', 'primary', 'primary-foreground', 'primary-hover', 'ring', 'signal', 'signal-soft', 'floor', 'code', 'code-foreground', 'diff-add', 'diff-add-foreground', 'diff-del', 'diff-del-foreground'];
+var F_LABEL_TONE = { 'p1': 'mauve', 'bug': 'red', 'feature': 'blue', 'chore': 'overlay', 'good first issue': 'green', 'needs info': 'yellow' };
+function fLabel(name, th) {
+  th = th || F_THEMES.latte;
+  var tone = F_LABEL_TONE[name];
+  if (name === 'p1' && th.signalKey === 'mauve') { return { name: name, style: 'background: transparent; color: var(--foreground); border: 1px solid var(--foreground)' }; }
+  if (!tone) { return { name: name, style: 'background: transparent; color: var(--muted-foreground); border: 1px solid var(--input)' }; }
+  var c = fRgb(th[tone]);
+  return { name: name, style: 'background: ' + fRgba(c, th.dark ? 0.18 : 0.14) + '; color: var(--foreground); border: 1px solid ' + fRgba(c, 0.5) };
+}
+
+var F_AGENTS = [
+  { num: 418, title: 'Cart total ignores bundle discounts', area: 'cart', stage: 1, prog: 0.3, willAsk: true,
+    question: 'Bundle discounts are computed in two places. Consolidate into pricing/bundle.ts, or patch cart/totals.ts only?',
+    a1: 'Consolidate', a2: 'Patch only',
+    files: ['src/cart/totals.ts', 'src/pricing/bundle.ts', 'src/cart/totals.test.ts', 'src/pricing/rules.ts'] },
+  { num: 407, title: 'Flaky test: checkout webhook retries', area: 'checkout', stage: 2, prog: 0.15, willAsk: false,
+    files: ['src/checkout/webhooks.ts', 'test/checkout/webhooks.test.ts', 'src/lib/retry.ts', 'test/helpers/clock.ts'] },
+  { num: 421, title: 'Add CSV export to orders table', area: 'admin', stage: 3, prog: 0, willAsk: false,
+    files: ['src/admin/orders/export.ts', 'src/admin/orders/table.tsx', 'src/lib/csv.ts', 'src/admin/orders/export.test.ts'] },
+  { num: 399, title: 'Move session store to Redis', area: 'auth', stage: 0, prog: 0.4, willAsk: false,
+    files: ['src/auth/session.ts', 'src/config/redis.ts', 'src/auth/middleware.ts', 'docs/deploy.md'] }
+];
+
+var F_RUNNING_ISSUES = {
+  418: { labels: ['bug', 'area: cart'], author: 'lena-v', age: '4d',
+    body: [{ p: 'A bundle with a 20% discount is charged at full price in the cart, but the discount shows up again at checkout. Customers see two different totals for the same order.' }, { p: 'Repro: add both items of the Starter bundle to the cart, compare the cart total with the checkout total.' }],
+    comments: [{ who: 'mira-k', when: '3d', text: 'Support has had four tickets about this since Monday.' }] },
+  407: { labels: ['chore', 'area: checkout'], author: 'dev-ola', age: '1w',
+    body: [{ p: 'The webhook retry test fails about one run in ten on CI. It waits on real timers, so slow runners time out before the second delivery.' }],
+    comments: [] },
+  421: { labels: ['feature', 'area: admin'], author: 'sam-r', age: '6d',
+    body: [{ p: 'Admins need to export the orders table, as currently filtered, to CSV for the finance team.' }, { list: ['Respect the active search', 'Escape quotes and commas', 'Download as orders.csv'] }],
+    comments: [{ who: 'lena-v', when: '5d', text: 'Finance only needs the visible columns, not every field.' }] },
+  399: { labels: ['chore', 'area: auth'], author: 'dev-ola', age: '2w',
+    body: [{ p: 'Sessions live in process memory, so every deploy signs everyone out. Move them to Redis so they survive restarts and work across instances.' }],
+    comments: [] }
+};
+
+var F_BACKLOG = [
+  { num: 426, title: 'Search returns stale results after a product edit', area: 'search', labels: ['bug', 'p1', 'area: search'], author: 'mira-k', age: '3d',
+    body: [
+      { p: 'After editing a product’s title in the admin, storefront search keeps returning the old title for up to an hour. Category pages show the new title immediately.' },
+      { p: 'Steps: edit any product title, save, then search for the new title on the storefront. No results. Searching the old title still finds it.' },
+      { code: 'const key = `search:${query}:${locale}`\n// product edits never touch this key' },
+      { p: 'Expected: search reflects edits within a few seconds, like category pages do.' }
+    ],
+    comments: [
+      { who: 'dev-ola', when: '2d', text: 'Confirmed. The product.updated event fires, but nothing listens to it on the search side.' },
+      { who: 'mira-k', when: '1d', text: 'This is hitting merchandising hard during the sale prep. Bumping to p1.' }
+    ],
+    read: { clear: true, size: 'S', files: ['src/search/indexer.ts', 'src/products/events.ts', 'src/search/cache.ts'] } },
+  { num: 431, title: 'Rate limit the public products API', area: 'api', labels: ['feature', 'p1', 'area: api'], author: 'sam-r', age: '1w',
+    body: [
+      { p: 'A partner integration is polling /v1/products several hundred times a minute and it shows up in our p95s. We should add rate limiting to the public API before the next partner launch.' },
+      { list: ['Return 429 with a Retry-After header', 'Limits configurable without a deploy', 'Document limits in the API reference'] }
+    ],
+    comments: [
+      { who: 'dev-ola', when: '5d', text: 'Redis is already available from the session work, so a token bucket there would be cheap.' }
+    ],
+    read: { clear: false, size: 'M', files: ['src/api/middleware/rateLimit.ts', 'src/api/router.ts', 'docs/api/limits.md'],
+      q: 'Should limits apply per API key or per IP address?', o1: 'Per API key', o2: 'Per IP' } },
+  { num: 433, title: 'Uploads over 10 MB fail without an error', area: 'uploads', labels: ['bug', 'area: uploads'], author: 'jun-p', age: '2d',
+    body: [
+      { p: 'Uploading a product image larger than 10 MB shows the spinner forever. The network tab shows a 413 that the UI never handles.' },
+      { p: 'We should show a clear error and ideally resize large images on the client before upload.' }
+    ],
+    comments: [],
+    read: { clear: true, size: 'S', files: ['src/uploads/ImageDrop.tsx', 'src/uploads/client.ts'] } },
+  { num: 429, title: 'Dark mode preference doesn’t persist across devices', area: 'settings', labels: ['bug', 'area: settings'], author: 'lena-v', age: '5d',
+    body: [
+      { p: 'Theme is saved to localStorage only, so signing in on a second device resets it. It should be stored on the account.' }
+    ],
+    comments: [
+      { who: 'sam-r', when: '4d', text: 'There’s already a preferences table, this just never got wired up.' }
+    ],
+    read: { clear: true, size: 'S', files: ['src/settings/theme.ts', 'src/api/preferences.ts'] } },
+  { num: 444, title: 'Product images load twice on mobile Safari', area: 'web', labels: ['bug', 'area: web'], author: 'jun-p', age: '1d',
+    body: [
+      { p: 'On iOS Safari every product image is requested twice: once at the small size and once at full size. Looks like srcset and the lazy loader are both firing.' }
+    ],
+    comments: [],
+    read: { clear: true, size: 'S', files: ['src/web/ProductImage.tsx', 'src/web/lazy.ts'] } },
+  { num: 442, title: 'Upgrade to Node 22', area: 'infra', labels: ['chore', 'area: infra'], author: 'dev-ola', age: '4d',
+    body: [
+      { p: 'Node 18 reaches end of life soon. Move CI, the Dockerfile and the engines field to Node 22 and fix anything that breaks.' }
+    ],
+    comments: [],
+    read: { clear: true, size: 'M', files: ['Dockerfile', '.github/workflows/ci.yml', 'package.json'] } },
+  { num: 435, title: 'Typo in the password reset email', area: 'email', labels: ['chore', 'good first issue'], author: 'lena-v', age: '6h',
+    body: [{ p: 'The reset email says “recieve”. Small thing, but it’s in every reset email we send.' }],
+    comments: [],
+    read: { clear: true, size: 'XS', files: ['emails/password-reset.mjml'] } },
+  { num: 437, title: 'Paginate the admin audit log', area: 'admin', labels: ['feature', 'needs info', 'area: admin'], author: 'sam-r', age: '2w',
+    body: [{ p: 'The audit log page loads every event at once and is getting slow for older stores.' }],
+    comments: [],
+    read: { clear: false, size: 'M', files: ['src/admin/audit/AuditLog.tsx', 'src/api/audit.ts'],
+      q: 'Cursor pagination with infinite scroll, or numbered pages?', o1: 'Infinite scroll', o2: 'Numbered pages' } },
+  { num: 440, title: 'Support Apple Pay at checkout', area: 'checkout', labels: ['feature', 'needs info', 'area: checkout'], author: 'mira-k', age: '3w',
+    body: [{ p: 'Merchants keep asking for Apple Pay. Our payment provider supports it, but we haven’t decided whether it should replace the express checkout button or sit beside it.' }],
+    comments: [
+      { who: 'lena-v', when: '2w', text: 'Needs a design decision before anyone starts on this.' }
+    ],
+    read: { clear: false, size: 'L', files: ['src/checkout/Express.tsx', 'src/payments/provider.ts', 'src/checkout/domain-verification.ts'],
+      q: 'Replace the express checkout button, or add Apple Pay beside it?', o1: 'Add beside it', o2: 'Replace it' } }
+];
+
+var F_DIFFS = {
+  418: [
+    { path: 'src/pricing/bundle.ts', status: 'M', hunks: [
+      { h: '@@ -18,9 +18,17 @@ export function bundlePrice(items: CartItem[])', l: [
+        [' ', '  const bundles = groupByBundle(items)'],
+        [' ', '  let total = 0'],
+        ['-', '  for (const b of bundles) total += b.price'],
+        ['+', '  for (const b of bundles) {'],
+        ['+', '    const discount = b.discount ?? 0'],
+        ['+', '    total += b.price * (1 - discount)'],
+        ['+', '  }'],
+        [' ', '  return total'],
+        [' ', '}'],
+        ['+', ''],
+        ['+', 'export function applyBundleDiscounts(items: CartItem[]) {'],
+        ['+', '  return bundlePrice(items)'],
+        ['+', '}']
+      ] }
+    ] },
+    { path: 'src/cart/totals.ts', status: 'M', hunks: [
+      { h: '@@ -1,4 +1,5 @@', l: [
+        [' ', 'import { Cart } from \'./types\''],
+        ['+', 'import { applyBundleDiscounts } from \'../pricing/bundle\'']
+      ] },
+      { h: '@@ -80,14 +81,9 @@ export function cartTotal(cart: Cart)', l: [
+        [' ', '  const items = cart.items'],
+        ['-', '  // TODO: are bundle discounts also applied in pricing?'],
+        ['-', '  const bundled = items.filter(i => i.bundleId)'],
+        ['-', '  const bundleSum = bundled.reduce((s, i) => s + i.price, 0)'],
+        ['-', '  const rest = items.filter(i => !i.bundleId)'],
+        ['+', '  const bundleSum = applyBundleDiscounts(items.filter(i => i.bundleId))'],
+        ['+', '  const rest = items.filter(i => !i.bundleId)'],
+        [' ', '  const restSum = rest.reduce((s, i) => s + i.price, 0)'],
+        [' ', '  return bundleSum + restSum']
+      ] }
+    ] },
+    { path: 'src/cart/totals.test.ts', status: 'M', hunks: [
+      { h: '@@ -42,6 +42,16 @@ describe(\'cartTotal\', () => {', l: [
+        [' ', '  })'],
+        ['+', ''],
+        ['+', '  it(\'applies bundle discounts once\', () => {'],
+        ['+', '    const cart = makeCart(['],
+        ['+', '      item({ price: 40, bundleId: \'b1\' }),'],
+        ['+', '      item({ price: 60, bundleId: \'b1\' }),'],
+        ['+', '    ], { bundles: { b1: { discount: 0.2 } } })'],
+        ['+', '    expect(cartTotal(cart)).toBe(80)'],
+        ['+', '  })'],
+        [' ', '})']
+      ] }
+    ] }
+  ],
+  407: [
+    { path: 'src/lib/retry.ts', status: 'M', hunks: [
+      { h: '@@ -12,7 +12,9 @@ export async function retry(fn, opts)', l: [
+        [' ', '  for (let attempt = 1; attempt <= opts.max; attempt++) {'],
+        [' ', '    try { return await fn() } catch (err) {'],
+        ['-', '      await sleep(opts.base * attempt)'],
+        ['+', '      if (attempt === opts.max) throw err'],
+        ['+', '      const delay = opts.base * 2 ** (attempt - 1)'],
+        ['+', '      await opts.clock.sleep(delay)'],
+        [' ', '    }'],
+        [' ', '  }']
+      ] }
+    ] },
+    { path: 'test/checkout/webhooks.test.ts', status: 'M', hunks: [
+      { h: '@@ -30,8 +30,9 @@ describe(\'deliver\', () => {', l: [
+        [' ', '  it(\'retries failed deliveries\', async () => {'],
+        ['-', '    jest.useRealTimers()'],
+        ['+', '    const clock = fakeClock()'],
+        ['+', '    send.mockRejectedValueOnce(new Error(\'503\'))'],
+        ['-', '    await deliver(event)'],
+        ['+', '    await deliver(event, { clock })'],
+        ['+', '    await clock.runAll()'],
+        [' ', '    expect(send).toHaveBeenCalledTimes(2)'],
+        [' ', '  })']
+      ] }
+    ] }
+  ],
+  421: [
+    { path: 'src/lib/csv.ts', status: 'A', hunks: [
+      { h: '@@ -0,0 +1,6 @@', l: [
+        ['+', 'export function toCsv(rows: Record<string, unknown>[]) {'],
+        ['+', '  if (!rows.length) return \'\''],
+        ['+', '  const cols = Object.keys(rows[0])'],
+        ['+', '  const esc = (v: unknown) => `"${String(v ?? \'\').replace(/"/g, \'""\')}"`'],
+        ['+', '  return [cols.join(\',\'), ...rows.map(r => cols.map(c => esc(r[c])).join(\',\'))].join(\'\\n\')'],
+        ['+', '}']
+      ] }
+    ] },
+    { path: 'src/admin/orders/table.tsx', status: 'M', hunks: [
+      { h: '@@ -54,6 +54,9 @@ export function OrdersTable()', l: [
+        [' ', '      <Toolbar>'],
+        [' ', '        <Search value={query} onChange={setQuery} />'],
+        ['+', '        <Button variant="outline" onClick={() => download(toCsv(rows), \'orders.csv\')}>'],
+        ['+', '          Export CSV'],
+        ['+', '        </Button>'],
+        [' ', '      </Toolbar>']
+      ] }
+    ] },
+    { path: 'src/admin/orders/export.test.ts', status: 'A', hunks: [
+      { h: '@@ -0,0 +1,5 @@', l: [
+        ['+', 'import { toCsv } from \'../../lib/csv\''],
+        ['+', ''],
+        ['+', 'it(\'escapes quotes\', () => {'],
+        ['+', '  expect(toCsv([{ a: \'say "hi"\' }])).toBe(\'a\\n"say ""hi"""\')'],
+        ['+', '})']
+      ] }
+    ] }
+  ]
+};
+
+var F_SPECS = {
+  418: { goal: 'Cart totals apply bundle discounts exactly once, using the shared pricing logic.',
+    steps: ['Find every place bundle discounts are applied', 'Move the calculation into pricing/bundle.ts', 'Cover a discounted bundle in the cart tests', 'Open a pull request'],
+    criteria: ['A discounted bundle is charged once, at the discounted price', 'Cart and checkout totals agree', 'A test covers a discounted bundle'] },
+  407: { goal: 'Webhook retry tests pass reliably by using a fake clock instead of real timers.',
+    steps: ['Reproduce the flaky failure', 'Inject a clock into retry()', 'Switch the webhook tests to the fake clock', 'Open a pull request'],
+    criteria: ['Retries use exponential backoff', 'The test suite passes 50 runs in a row', 'No real timers in webhook tests'] },
+  421: { goal: 'Admins can export the orders table, as currently filtered, to CSV.',
+    steps: ['Check how the table is filtered', 'Add a CSV helper and export button', 'Test quoting and escaping', 'Open a pull request'],
+    criteria: ['Export respects the active search', 'Values with quotes and commas are escaped', 'File downloads as orders.csv'] },
+  399: { goal: 'Sessions are stored in Redis so they survive deploys and work across instances.',
+    steps: ['Map how sessions are read and written', 'Add a Redis session store', 'Run auth tests against Redis', 'Open a pull request'],
+    criteria: ['Sessions persist across a restart', 'Existing logins stay valid after migration', 'Deploy docs mention the new config'] }
+};
+
+function fSpec(fa) {
+  var sp = F_SPECS[fa.num] || {
+    goal: 'Resolve “' + fa.title + '” without changing unrelated behavior.',
+    steps: ['Read the issue and the related code', 'Make the change in ' + (fa.files[0] ? fa.files[0].name : 'the ' + fa.area + ' module'), 'Add a test for the reported case', 'Open a pull request'],
+    criteria: ['The reported behavior is fixed', 'A test covers the reported case', 'Existing tests still pass']
+  };
+  var done = fa.status === 'review' ? 4 : fa.stage;
+  var met = fa.status === 'review' ? sp.criteria.length : (fa.stage >= 2 ? Math.max(1, Math.round(fa.prog * sp.criteria.length)) : 0);
+  var decisions = (fa.chat || []).filter(function (m) { return m.from === 'you'; }).map(function (m) { return m.text; });
+  return {
+    goal: sp.goal,
+    steps: sp.steps.map(function (t, i) {
+      var st = i < done ? 'done' : (i === done ? 'now' : 'next');
+      return { text: t, isDone: st === 'done', isNow: st === 'now', isNext: st === 'next', color: st === 'next' ? 'var(--muted-foreground)' : 'var(--foreground)', weight: st === 'now' ? 600 : 400 };
+    }),
+    criteria: sp.criteria.map(function (t, i) { var ok = i < met; return { text: t, ok: ok, notOk: !ok, color: ok ? 'var(--foreground)' : 'var(--muted-foreground)' }; }),
+    metText: met + ' of ' + sp.criteria.length,
+    decisions: decisions,
+    hasDecisions: decisions.length > 0,
+    noDecisions: decisions.length === 0
+  };
+}
+
+function fShell(a, raw) {
+  var cmd = raw.trim();
+  var slug = 'agent/' + a.num + '-' + a.area;
+  var ws = fBuildWs(a, { follow: true }, { setState: function () { } });
+  var changed = [];
+  var src = F_DIFFS[a.num] || fGenericDiff(a);
+  ws.files.forEach(function (wf) {
+    var full = wf.dir + wf.name, st = 'M';
+    src.forEach(function (sf) { if (sf.path === full) { st = sf.status; } });
+    changed.push({ path: full, adds: parseInt(wf.adds.slice(1), 10), dels: parseInt(wf.dels.slice(1), 10), status: st });
+  });
+  var out = function (k, t) { return { kind: k, text: t }; };
+  var parts = cmd.split(/\s+/), head = parts[0];
+  if (cmd === 'help') {
+    return [out('out', 'This shell runs inside the agent’s worktree. Try:'), out('out', '  git status   git diff --stat   git log --oneline'), out('out', '  ls [dir]   cat <file>   pnpm test   pwd   clear')];
+  }
+  if (cmd === 'pwd') { return [out('out', '/worktrees/' + slug.replace('/', '-'))]; }
+  if (head === 'echo') { return [out('out', parts.slice(1).join(' '))]; }
+  if (head === 'ls') {
+    var dir = (parts[1] || '').replace(/\/$/, '');
+    var names = {};
+    a.files.forEach(function (f) {
+      var p = f.name;
+      if (dir && p.indexOf(dir + '/') !== 0) { return; }
+      var rest = dir ? p.slice(dir.length + 1) : p;
+      var seg = rest.split('/')[0];
+      names[seg + (rest.indexOf('/') >= 0 ? '/' : '')] = true;
+    });
+    if (!dir) { names['package.json'] = true; names['README.md'] = true; }
+    var list = Object.keys(names).sort();
+    return list.length ? [out('out', list.join('   '))] : [out('err', 'ls: ' + dir + ': No such file or directory')];
+  }
+  if (head === 'git' && parts[1] === 'status') {
+    var r = [out('out', 'On branch ' + slug)];
+    if (!changed.length) { r.push(out('out', 'nothing to commit, working tree clean')); return r; }
+    r.push(out('out', 'Changes not staged for commit:'));
+    changed.forEach(function (c) { r.push(out('err', '        ' + (c.status === 'A' ? 'new file:   ' : 'modified:   ') + c.path)); });
+    return r;
+  }
+  if (head === 'git' && parts[1] === 'diff') {
+    if (!changed.length) { return []; }
+    var ad = 0, de = 0, r2 = [];
+    changed.forEach(function (c) {
+      ad += c.adds; de += c.dels;
+      r2.push(out('out', ' ' + c.path + ' | ' + (c.adds + c.dels) + ' ' + new Array(c.adds + 1).join('+') + new Array(c.dels + 1).join('-')));
+    });
+    r2.push(out('out', ' ' + changed.length + ' files changed, ' + ad + ' insertions(+), ' + de + ' deletions(-)'));
+    if (parts[2] !== '--stat') { r2.push(out('out', 'Full diff is in the Changes tab.')); }
+    return r2;
+  }
+  if (head === 'git' && parts[1] === 'log') {
+    var r3 = [];
+    if (a.status === 'review' || a.stage >= 2) { r3.push(out('ok', 'a41c9e2 (HEAD -> ' + slug + ') ' + a.title.toLowerCase())); }
+    r3.push(out('out', '9f8e7d6 (origin/main) Merge pull request #415'));
+    r3.push(out('out', '3b2a1c0 Bump vitest to 2.1'));
+    return r3;
+  }
+  if (head === 'cat') {
+    var target = parts[1] || '';
+    var hit = null;
+    src.forEach(function (sf) { if (sf.path === target) { hit = sf; } });
+    if (hit) {
+      var r4 = [];
+      hit.hunks.forEach(function (h) { h.l.forEach(function (ln) { if (ln[0] !== '-') { r4.push(out('out', ln[1] || ' ')); } }); });
+      return r4;
+    }
+    var known = a.files.some(function (f) { return f.name === target; });
+    return known ? [out('out', '… file unchanged on this branch')] : [out('err', 'cat: ' + target + ': No such file or directory')];
+  }
+  if ((head === 'pnpm' || head === 'npm' || head === 'yarn') && (parts[1] === 'test' || parts[1] === 'vitest')) {
+    if (a.status === 'review' || a.stage >= 2) { return [out('ok', ' ✓ ' + changed.length + ' files · Tests  14 passed (14)')]; }
+    if (a.stage === 1) { return [out('out', ' ✓ 12 passed'), out('err', ' ✗ 2 failed · change in progress')]; }
+    return [out('ok', ' ✓ Tests  12 passed (12) · no changes yet')];
+  }
+  if (head === 'git' || head === 'pnpm' || head === 'npm' || head === 'node' || head === 'rg' || head === 'grep') {
+    return [out('out', '(simulated) ran in the worktree')];
+  }
+  return [out('err', 'zsh: command not found: ' + head)];
+}
+
+function fTerm(fa) {
+  var slug = 'agent/' + fa.num + '-' + fa.area;
+  var f0 = fa.files[0] ? fa.files[0].name : 'src/' + fa.area + '/index.ts';
+  var f1 = fa.files[1] ? fa.files[1].name : f0;
+  var t = fa.files[2] ? fa.files[2].name : 'test/' + fa.area + '.test.ts';
+  var script = [
+    [0, 0, 'cmd', 'git switch -c ' + slug],
+    [0, 0, 'out', 'Switched to a new branch \'' + slug + '\''],
+    [0, 0.2, 'cmd', 'rg -n "' + fa.area + '" src --type ts | head'],
+    [0, 0.25, 'out', f0 + ':18:  ' + fa.area + ' logic starts here'],
+    [0, 0.25, 'out', f1 + ':80:  second reference'],
+    [1, 0, 'cmd', 'edit ' + f0],
+    [1, 0.35, 'cmd', 'edit ' + f1],
+    [1, 0.7, 'cmd', 'pnpm tsc --noEmit'],
+    [1, 0.8, 'ok', 'No type errors'],
+    [2, 0, 'cmd', 'pnpm vitest run ' + fa.area],
+    [2, 0.3, 'out', ' ✓ ' + t + ' (6)'],
+    [2, 0.6, 'out', ' ✓ ' + f1.replace(/\.tsx?$/, '') + '.test.ts (8)'],
+    [2, 0.9, 'ok', ' Tests  14 passed (14)'],
+    [3, 0, 'cmd', 'git push -u origin ' + slug],
+    [3, 0, 'cmd', 'gh pr create --fill'],
+    [3, 0, 'ok', 'Opened pull request for #' + fa.num]
+  ];
+  var cur = fa.status === 'review' ? 3.99 : fa.stage + fa.prog;
+  var shown = script.filter(function (e) { return e[0] + e[1] <= cur + 0.0001; });
+  var mine = fa.term || [];
+  var clr = fa.clearAt || { agent: 0, you: 0 };
+  var last = shown[shown.length - 1];
+  var running = fa.status === 'working' && !fa.paused && last && last[2] === 'cmd';
+  var mk = function (who, kind, text) {
+    var cmd = kind === 'cmd';
+    return { who: cmd ? who : '', prompt: cmd ? (who === 'you' ? '❯' : '$') : '', text: text,
+      color: cmd ? 'var(--code-foreground)' : (kind === 'ok' ? 'var(--diff-add-foreground)' : (kind === 'err' ? 'var(--diff-del-foreground)' : 'var(--muted-foreground)')),
+      weight: cmd && who === 'you' ? 500 : 400, caret: false };
+  };
+  var lines = [];
+  var pushMine = function (anchor) {
+    mine.forEach(function (m, j) { if (j >= clr.you && m.anchor === anchor) { lines.push(mk('you', m.kind, m.text)); } });
+  };
+  pushMine(0);
+  for (var i = 0; i < shown.length; i++) {
+    if (i >= clr.agent) { lines.push(mk('agent', shown[i][2], shown[i][3])); }
+    pushMine(i + 1);
+  }
+  if (running) {
+    for (var k = lines.length - 1; k >= 0; k--) { if (lines[k].who === 'agent') { if (k === lines.length - 1) { lines[k].caret = true; } break; } }
+  }
+  var hist = mine.filter(function (m) { return m.kind === 'cmd'; }).map(function (m) { return m.text; });
+  return {
+    lines: lines,
+    shown: shown.length,
+    history: hist,
+    running: running,
+    paused: !!fa.paused,
+    canPause: fa.status === 'working',
+    status: fa.status === 'blocked' ? 'agent has a question' : (fa.paused ? 'agent paused' : (running ? 'agent running' : (fa.status === 'review' ? 'agent finished' : 'agent idle')))
+  };
+}
+
+var F_OSPEC = {
+  418: {
+    id: 'fix-cart-bundle-discounts',
+    why: 'Bundle discounts are applied in two places, cart/totals.ts and pricing/bundle.ts. A discounted bundle can be charged at full price in the cart and at the discounted price at checkout, so merchants see totals that disagree.',
+    what: ['Compute bundle discounts only in pricing/bundle.ts', 'Have cartTotal call the shared pricing function', 'Add a regression test for a discounted bundle'],
+    specs: [{ cap: 'cart-pricing', op: 'MODIFIED', req: 'Bundle discount', body: 'The system SHALL apply a bundle’s discount exactly once when computing cart and checkout totals.',
+      scenarios: [['Discounted bundle in cart', 'a cart contains a full bundle with a 20% discount', 'the cart total equals the discounted bundle price'], ['Cart and checkout agree', 'the same cart reaches checkout', 'the checkout total equals the cart total']] }],
+    design: { context: 'Discount rules live in two modules that have drifted apart. Pricing already owns every other discount rule.',
+      goals: ['One source of truth for bundle pricing'], nongoals: ['Changing how bundles are defined or stored'],
+      decisions: [['Consolidate into pricing/bundle.ts', 'The cart should only sum prices it is given. Keeping all discount rules in pricing makes the behaviour testable in one place.']],
+      risks: ['Callers that relied on cartTotal’s old rounding may shift by a cent. Covered by the existing checkout suite.'] },
+    tasks: [['Implementation', ['Remove bundle math from cart/totals.ts', 'Export applyBundleDiscounts from pricing/bundle.ts', 'Call it from cartTotal']], ['Tests', ['Add a discounted bundle test', 'Run the cart and checkout suites']], ['Review', ['Open a pull request']]]
+  },
+  399: {
+    id: 'move-session-store-to-redis',
+    why: 'Sessions live in process memory, so every deploy signs users out and sessions don’t work across instances.',
+    what: ['Add a Redis-backed session store', 'Switch the auth middleware to the new store', 'Document the new configuration'],
+    specs: [{ cap: 'auth-sessions', op: 'MODIFIED', req: 'Session persistence', body: 'The system SHALL keep a signed-in session valid across deploys and across instances.',
+      scenarios: [['Survives a deploy', 'a user is signed in and the app restarts', 'the user is still signed in']] }],
+    design: { context: 'Redis is already provisioned for caching.', goals: ['Sessions survive restarts and scale out'], nongoals: ['Changing session lifetime or cookie format'],
+      decisions: [['Reuse the cache Redis with a separate key prefix', 'Avoids a second instance; the prefix keeps eviction policies separate.']],
+      risks: ['Existing in-memory sessions are lost once at cutover. Ship outside peak hours.'] },
+    tasks: [['Implementation', ['Add RedisSessionStore', 'Wire it into the auth middleware', 'Add REDIS_SESSION_PREFIX config']], ['Tests', ['Run auth tests against Redis']], ['Docs', ['Update deploy docs']], ['Review', ['Open a pull request']]]
+  }
+};
+
+function fOpenSpec(fa, s, self) {
+  var base = F_OSPEC[fa.num];
+  if (!base) {
+    var sp = F_SPECS[fa.num] || {
+      goal: 'Resolve “' + fa.title + '” without changing unrelated behaviour.',
+      steps: ['Read the issue and the related code', 'Make the change in ' + (fa.files[0] ? fa.files[0].name : 'the ' + fa.area + ' module'), 'Add a test for the reported case', 'Open a pull request'],
+      criteria: ['The reported behaviour is fixed', 'A test covers the reported case', 'Existing tests still pass']
+    };
+    var words = fa.title.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 5);
+    var verbs = ['add', 'move', 'support', 'upgrade', 'paginate', 'rate', 'remove', 'update'];
+    base = {
+      id: (verbs.indexOf(words[0]) >= 0 ? '' : 'fix-') + words.join('-'),
+      why: sp.goal,
+      what: sp.steps.slice(1, 3),
+      specs: [{ cap: fa.area, op: 'MODIFIED', req: fa.title, body: 'The system SHALL behave as described in issue #' + fa.num + '.',
+        scenarios: sp.criteria.slice(0, 2).map(function (c, i) { return ['Case ' + (i + 1), 'the reported steps are followed', c.charAt(0).toLowerCase() + c.slice(1)]; }) }],
+      design: null,
+      tasks: [['Implementation', sp.steps.slice(1, 3)], ['Tests', [sp.steps[2] ? 'Run the ' + fa.area + ' suite' : 'Run the tests']], ['Review', ['Open a pull request']]]
+    };
+  }
+  var flat = [];
+  base.tasks.forEach(function (sec) { sec[1].forEach(function () { flat.push(1); }); });
+  var total = flat.length;
+  var frac = fa.status === 'review' ? 1 : (fa.stage === 0 ? 0 : Math.min(0.95, (fa.stage - 1 + fa.prog) / 2.1));
+  var done = fa.status === 'review' ? total : Math.floor(total * frac);
+  var working = fa.status === 'working' && !fa.paused && fa.stage > 0;
+
+  var B = function (type, props) { var b = { isH1: false, isH2: false, isH3: false, isP: false, isLi: false, isFile: false, isTask: false, isScenario: false, isOp: false }; b[type] = true; for (var k in props) { b[k] = props[k]; } return b; };
+  var docs = [];
+  var prop = [B('isH1', { text: fa.title }), B('isH2', { text: 'Why' }), B('isP', { text: base.why }), B('isH2', { text: 'What changes' })];
+  base.what.forEach(function (w) { prop.push(B('isLi', { text: w })); });
+  prop.push(B('isH2', { text: 'Impact' }));
+  prop.push(B('isLi', { text: 'Affected specs: ' + base.specs.map(function (d) { return d.cap; }).join(', ') }));
+  fa.files.slice(0, 3).forEach(function (f) { prop.push(B('isFile', { text: f.name })); });
+  docs.push({ key: 'proposal', name: 'proposal.md', meta: '', blocks: prop });
+
+  base.specs.forEach(function (d) {
+    var bl = [B('isOp', { text: d.op + ' Requirements' }), B('isH3', { text: 'Requirement: ' + d.req }), B('isP', { text: d.body })];
+    d.scenarios.forEach(function (sc) { bl.push(B('isScenario', { name: 'Scenario: ' + sc[0], when: sc[1], then: sc[2] })); });
+    docs.push({ key: 'spec-' + d.cap, name: 'specs/' + d.cap + '/spec.md', meta: d.op.toLowerCase(), blocks: bl });
+  });
+
+  if (base.design) {
+    var dz = base.design, dl = [B('isH2', { text: 'Context' }), B('isP', { text: dz.context }), B('isH2', { text: 'Goals / Non-goals' })];
+    dz.goals.forEach(function (g) { dl.push(B('isLi', { text: 'Goal: ' + g })); });
+    dz.nongoals.forEach(function (g) { dl.push(B('isLi', { text: 'Non-goal: ' + g })); });
+    dl.push(B('isH2', { text: 'Decisions' }));
+    dz.decisions.forEach(function (d) { dl.push(B('isH3', { text: d[0] })); dl.push(B('isP', { text: d[1] })); });
+    dl.push(B('isH2', { text: 'Risks / Trade-offs' }));
+    dz.risks.forEach(function (r) { dl.push(B('isLi', { text: r })); });
+    docs.push({ key: 'design', name: 'design.md', meta: '', blocks: dl });
+  }
+
+  var tl = [], n = 0;
+  base.tasks.forEach(function (sec, si) {
+    tl.push(B('isH2', { text: (si + 1) + '. ' + sec[0] }));
+    sec[1].forEach(function (t, ti) {
+      var isDone = n < done, isNow = !isDone && n === done && working;
+      tl.push(B('isTask', { num: (si + 1) + '.' + (ti + 1), text: t, done: isDone, todo: !isDone, weight: isNow ? 600 : 400, color: isDone ? 'var(--muted-foreground)' : 'var(--foreground)' }));
+      n += 1;
+    });
+  });
+  docs.push({ key: 'tasks', name: 'tasks.md', meta: done + '/' + total, blocks: tl });
+
+  var pick = s.specDoc || 'proposal';
+  var cur = null;
+  docs.forEach(function (d) { if (d.key === pick) { cur = d; } });
+  if (!cur) { cur = docs[0]; }
+  return {
+    id: base.id,
+    path: 'openspec/changes/' + base.id + '/' + cur.name,
+    taskMeta: done + '/' + total,
+    blocks: cur.blocks,
+    docs: docs.map(function (d) {
+      var on = d === cur;
+      return { name: d.name, meta: d.meta, bg: on ? 'var(--popover)' : 'transparent', bar: on ? 'var(--foreground)' : 'transparent', current: on ? 'true' : 'false',
+        pick: function () { self.setState({ specDoc: d.key }); } };
+    })
+  };
+}
+
+function fBodyToMd(body) {
+  return body.map(function (b) {
+    if (b.code) { return '```\n' + b.code + '\n```'; }
+    if (b.list) { return b.list.map(function (i) { return '- ' + i; }).join('\n'); }
+    return b.p || '';
+  }).join('\n\n');
+}
+function fMdToBody(md) {
+  var lines = String(md || '').replace(/\r/g, '').split('\n'), out = [], para = [], i = 0;
+  var flush = function () {
+    if (!para.length) { return; }
+    if (para.every(function (l) { return /^\s*[-*] /.test(l); })) { out.push({ list: para.map(function (l) { return l.replace(/^\s*[-*] /, ''); }) }); }
+    else { out.push({ p: para.join(' ') }); }
+    para = [];
+  };
+  while (i < lines.length) {
+    var l = lines[i];
+    if (/^```/.test(l)) {
+      flush(); var code = []; i += 1;
+      while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i += 1; }
+      out.push({ code: code.join('\n') }); i += 1; continue;
+    }
+    if (!l.trim()) { flush(); } else { para.push(l); }
+    i += 1;
+  }
+  flush();
+  return out;
+}
+
+function fGenericDiff(a) {
+  var area = a.area || 'core';
+  var f0 = a.files[0] ? a.files[0].name : 'src/' + area + '/index.ts';
+  var f1 = a.files[1] ? a.files[1].name : 'src/' + area + '/' + area + '.test.ts';
+  return [
+    { path: f0, status: 'M', hunks: [
+      { h: '@@ -10,6 +10,9 @@ export async function handle(req: Request)', l: [
+        [' ', '  const input = parse(req)'],
+        ['-', '  const result = await ' + area + '.load(input)'],
+        ['+', '  const result = await ' + area + '.load(input, { fresh: true })'],
+        ['+', '  if (!result) {'],
+        ['+', '    return problem(404, \'' + area + ' not found\')'],
+        ['+', '  }'],
+        [' ', '  return json(result)'],
+        [' ', '}']
+      ] }
+    ] },
+    { path: f1, status: 'M', hunks: [
+      { h: '@@ -24,3 +24,10 @@', l: [
+        [' ', '})'],
+        ['+', ''],
+        ['+', 'it(\'covers the reported case\', async () => {'],
+        ['+', '  const res = await handle(request(\'/' + area + '/missing\'))'],
+        ['+', '  expect(res.status).toBe(404)'],
+        ['+', '})']
+      ] }
+    ] }
+  ];
+}
+
+function fBuildWs(fa, s, self) {
+  var src = F_DIFFS[fa.num] || fGenericDiff(fa);
+  var frac = 0;
+  if (fa.status === 'review' || fa.stage >= 2) { frac = 1; }
+  else if (fa.stage === 1) { frac = 0.12 + 0.88 * fa.prog; }
+  var total = 0;
+  src.forEach(function (f) { f.hunks.forEach(function (h) { total += h.l.length; }); });
+  var budget = Math.round(total * frac);
+  var live = fa.status === 'working' && fa.stage === 1 && budget < total;
+  var files = [], cursorPath = null, allAdd = 0, allDel = 0;
+  src.forEach(function (f) {
+    var hunks = [], adds = 0, dels = 0;
+    f.hunks.forEach(function (h) {
+      if (budget <= 0) { return; }
+      var m = /@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(h.h);
+      var o = m ? parseInt(m[1], 10) : 1, n = m ? parseInt(m[2], 10) : 1;
+      var take = Math.min(budget, h.l.length);
+      budget -= take;
+      var lines = h.l.slice(0, take).map(function (ln) {
+        var t = ln[0], row;
+        if (t === '+') { row = { o: '', n: n, sign: '+', bg: 'var(--diff-add)', signColor: 'var(--diff-add-foreground)', cls: '' }; n += 1; adds += 1; }
+        else if (t === '-') { row = { o: o, n: '', sign: '−', bg: 'var(--diff-del)', signColor: 'var(--diff-del-foreground)', cls: '' }; o += 1; dels += 1; }
+        else { row = { o: o, n: n, sign: '', bg: 'transparent', signColor: 'var(--muted-foreground)', cls: '' }; o += 1; n += 1; }
+        row.text = ln[1] === '' ? ' ' : ln[1];
+        row.caret = false;
+        return row;
+      });
+      hunks.push({ header: h.h, lines: lines });
+    });
+    if (hunks.length) {
+      allAdd += adds; allDel += dels;
+      files.push({ path: f.path, status: f.status, hunks: hunks, adds: adds, dels: dels });
+      cursorPath = f.path;
+    }
+  });
+  if (live && files.length) {
+    var lf = files[files.length - 1], lh = lf.hunks[lf.hunks.length - 1];
+  } else { cursorPath = null; }
+  var follow = s.follow !== false;
+  var selPath = follow && cursorPath ? cursorPath : s.diffFile;
+  var chosen = null;
+  files.forEach(function (f) { if (f.path === selPath) { chosen = f; } });
+  if (!chosen && files.length) { chosen = files[0]; }
+  return {
+    hasFiles: files.length > 0,
+    noFiles: files.length === 0,
+    emptyText: fa.stage === 0 ? 'Still planning. Changes appear here as soon as it starts writing.' : 'No changes yet.',
+    totals: files.length ? files.length + (files.length === 1 ? ' file' : ' files') + ' · +' + allAdd + ' −' + allDel : 'no changes yet',
+    filesText: files.length + (files.length === 1 ? ' file' : ' files'),
+    addsText: '+' + allAdd, delsText: '−' + allDel,
+    summaryAria: files.length + (files.length === 1 ? ' file' : ' files') + ' changed, ' + allAdd + ' additions, ' + allDel + ' deletions',
+    live: live,
+    followPressed: follow ? 'true' : 'false',
+    followTrack: follow ? 'var(--foreground)' : 'var(--input)',
+    followKnob: follow ? 12 : 0,
+    toggleFollow: function () { self.setState({ follow: !follow, diffFile: chosen ? chosen.path : null }); },
+    files: files.map(function (f) {
+      var cut = f.path.lastIndexOf('/');
+      var on = chosen && chosen.path === f.path;
+      return {
+        dir: cut >= 0 ? f.path.slice(0, cut + 1) : '', name: cut >= 0 ? f.path.slice(cut + 1) : f.path,
+        letter: f.status, adds: '+' + f.adds, dels: '−' + f.dels,
+        editing: live && f.path === cursorPath,
+        bg: on ? 'var(--popover)' : 'transparent', bar: on ? 'var(--foreground)' : 'transparent', current: on ? 'true' : 'false',
+        pick: function () { self.setState({ follow: false, diffFile: f.path }); }
+      };
+    }),
+    file: chosen ? { path: chosen.path, hunks: chosen.hunks } : { path: '', hunks: [] }
+  };
+}
+
+var F_FILTERS = ['all', 'p1', 'bug', 'feature', 'chore'];
+
+function fRgb(hex) {
+  var h = String(hex || '#E5441D').replace('#', '');
+  if (h.length === 3) { h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; }
+  var n = parseInt(h, 16);
+  if (isNaN(n)) { n = 0xE5441D; }
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function fRgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+function fLaneX(i) { return -3 + i * 2; }
+function fFlowX(stage, prog) { return -4 + (stage + prog) * 2; }
+var F_HALF = 4;
+var F_DEPTH = 6;
+var F_FIT = 5.1;
+var F_TX = -0.55;
+var F_MORPH_MS = 360;
+
+class Component extends DCLogic {
+
+  getRefs() {
+    if (this._refs) { return this._refs; }
+    var self = this;
+    this._refs = {
+      root: function (el) { self.rootEl = el; },
+      stage: function (el) { self.stageEl = el; },
+      floor: function (el) { self.floorEl = el; self.layerStyled = false; },
+      queue: function (el) { self.queueEl = el; self.layerStyled = false; },
+      termInput: function (el) { self.termInputEl = el; },
+      titleInput: function (el) { self.titleInputEl = el; },
+      bodyInput: function (el) { self.bodyInputEl = el; },
+      panel: function (el) { self.panelEl = el; },
+      canvas: function (el) { self.canvas = el; }
+    };
+    return this._refs;
+  }
+
+  mkAgent(src) {
+    var area = src.area || 'core';
+    var files = src.files || ['src/' + area + '/index.ts', 'src/' + area + '/' + area + '.service.ts', 'test/' + area + '/' + area + '.test.ts', 'src/lib/http.ts'];
+    var rd = src.read || null;
+    var ask = typeof src.willAsk === 'boolean' ? src.willAsk : (rd ? (!!rd.q && !src.answered) : Math.random() < 0.45);
+    var q = src.question || (rd && rd.q) || ('The ' + area + ' module has no tests yet. Add a baseline suite before changing it?');
+    var o1 = src.a1 || (rd && rd.o1) || 'Add tests first', o2 = src.a2 || (rd && rd.o2) || 'Just fix it';
+    return {
+      num: src.num, title: src.title, area: area,
+      stage: src.stage || 0, prog: src.prog || 0,
+      status: src.stage === 3 ? 'review' : 'working',
+      willAsk: ask, asked: false,
+      question: q, a1: o1, a2: o2, typing: false,
+      chat: src.stage === 3 ? [{ from: 'agent', text: 'Pull request is up. Tests pass. The interesting part is in ' + files[0] + '.' }] : [],
+      files: files.map(function (n) { return { name: n, heat: 0 }; }),
+      x: fFlowX(src.stage || 0, src.prog || 0), z: 3.5, row: -1, speed: 0.045 + Math.random() * 0.035,
+      fileT: 0, leaveT: 0, parts: [], spawnRect: null
+    };
+  }
+
+  componentDidMount() {
+    var self = this;
+    this.getRefs();
+    this.sim = F_AGENTS.map(function (a) { return self.mkAgent(a); });
+    this.issueStore = {};
+    F_AGENTS.forEach(function (a) { var d = F_RUNNING_ISSUES[a.num] || {}; self.issueStore[a.num] = { num: a.num, title: a.title, area: a.area, labels: d.labels || [], author: d.author || 'unknown', age: d.age || '', body: d.body || [], comments: d.comments || [] }; });
+    this.cam = { tx: F_TX, tz: F_DEPTH / 2, pitch: 0.7, dist: 11, zoom: 1, ax: null, ay: null };
+    this.user = { tx: 0, pitch: 0, zoom: 1 };
+    var now = Date.now();
+    this.evId = 0;
+    this.events = [
+      { id: 'e1', t: now - 14 * 60000, num: 399, title: 'Move session store to Redis', kind: 'start', text: 'started from the queue' },
+      { id: 'e2', t: now - 9 * 60000, num: 418, title: 'Cart total ignores bundle discounts', kind: 'stage', text: 'moved to Code' },
+      { id: 'e3', t: now - 6 * 60000, num: 407, title: 'Flaky test: checkout webhook retries', kind: 'stage', text: 'moved to Test' },
+      { id: 'e4', t: now - 4 * 60000, num: 433, title: 'Uploads over 10 MB fail without an error', kind: 'you', text: 'queued by you' },
+      { id: 'e5', t: now - 2 * 60000, num: 421, title: 'Add CSV export to orders table', kind: 'pr', text: 'is ready for review' }
+    ];
+    if (typeof this.preset !== 'number') { this.preset = 0.7; }
+    this.t = 0;
+    this.lastT = 0;
+    this.hover = null;
+    this.merged = 0;
+    this.mergedLog = [{ num: 402 }, { num: 409 }, { num: 412 }, { num: 415 }];
+    this.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.frameFn = function (t) {
+      try { self.frame(t); } catch (e) { }
+      self.raf = requestAnimationFrame(self.frameFn);
+    };
+    this.raf = requestAnimationFrame(this.frameFn);
+    this.pubTimer = setInterval(function () { self.publish(); }, 300);
+    this.publish();
+    try { if (this.rootEl) { this.rootEl.focus({ preventScroll: true }); } } catch (e) { }
+  }
+
+  componentWillUnmount() {
+    cancelAnimationFrame(this.raf);
+    clearInterval(this.pubTimer);
+    (this.timers || []).forEach(function (t) { clearTimeout(t); });
+  }
+
+  later(fn, ms) { if (!this.timers) { this.timers = []; } this.timers.push(setTimeout(fn, ms)); }
+
+  find(num) { for (var i = 0; i < this.sim.length; i++) { if (this.sim[i].num === num) { return this.sim[i]; } } return null; }
+
+  publish() {
+    var snap = this.sim.filter(function (a) { return a.status !== 'leaving'; }).map(function (a) {
+      return {
+        num: a.num, title: a.title, area: a.area, stage: a.stage, prog: a.prog, status: a.status,
+        question: a.question, a1: a.a1, a2: a.a2, typing: a.typing,
+        chat: a.chat.map(function (m) { return { from: m.from, text: m.text, code: m.code || '', opts: !!m.opts }; }),
+        term: (a.term || []).slice(), clearAt: a.clearAt || null, paused: !!a.paused,
+        files: a.files.map(function (f) { return { name: f.name, heat: f.heat }; })
+      };
+    });
+    this.setState({ snap: snap, merged: this.merged, events: (this.events || []).slice(-80) });
+    this.feed();
+  }
+
+  geo() {
+    var el = this.floorEl;
+    if (!el || !this.cam) { return null; }
+    var W = el.offsetWidth, H = el.offsetHeight;
+    if (!W || !H) { return null; }
+    var c = this.cam;
+    var sp = Math.sin(c.pitch), cpp = Math.cos(c.pitch);
+    var fy = c.dist * sp, fz = F_DEPTH / 2 - c.dist * cpp;
+    var raw = function (x, y, z) {
+      var ry = y - fy, rz = z - fz;
+      var zc = rz * cpp - ry * sp;
+      var yc = ry * cpp + rz * sp;
+      return { x: x / zc, y: -yc / zc };
+    };
+    var nb = raw(F_FIT, 0, 0), ft = raw(F_FIT, 0, F_DEPTH);
+    var F0 = Math.min(0.72 * H / (nb.y - ft.y), 0.9 * W / (2 * Math.max(nb.x, ft.x)));
+    var defAx = W * 0.5;
+    var defAy = H * 0.5 - F0 * (nb.y + ft.y) / 2;
+    if (c.ax === null) { c.ax = defAx; c.ay = defAy; }
+    return { W: W, H: H, F: F0 * c.zoom, F0: F0, defAx: defAx, defAy: defAy, sp: sp, cp: cpp, cy: c.dist * sp, cz: c.tz - c.dist * cpp };
+  }
+
+  proj(x, z, y, G) {
+    G = G || this.geo();
+    var c = this.cam;
+    var rx = x - c.tx, ry = (y || 0) - G.cy, rz = z - G.cz;
+    var zc = rz * G.cp - ry * G.sp;
+    if (zc < 0.5) { zc = 0.5; }
+    var yc = ry * G.cp + rz * G.sp;
+    return { x: c.ax + rx / zc * G.F, y: c.ay - yc / zc * G.F, s: Math.max(0.35, Math.min(1.6, 8 / zc * c.zoom)) };
+  }
+
+  landing() {
+    var saved = this.cam;
+    this.cam = { tx: F_TX, tz: F_DEPTH / 2, pitch: this.preset || 0.7, dist: saved ? saved.dist : 11, zoom: 1, ax: null, ay: null };
+    var G = this.geo();
+    var p = G ? this.proj(-3.7, 1.6, 0.32, G) : { x: 400, y: 400 };
+    this.cam = saved;
+    return p;
+  }
+
+  addAgent(issue, rect) {
+    var a = this.mkAgent(issue);
+    a.x = -3.7;
+    a.z = 1.6;
+    a.spawnRect = rect || null;
+    a.burst = 1;
+    this.sim.push(a);
+    if (!this.issueStore) { this.issueStore = {}; }
+    this.issueStore[issue.num] = Object.assign({}, issue);
+    this.logEvt(a.num, a.title, 'start', issue.manual ? 'started by you' : 'started from the queue');
+    this.publish();
+  }
+
+  stepView(dt) {
+    var target = this.cfg ? this.cfg.viewTarget : 0;
+    if (typeof this.vt !== 'number') { this.vt = target; this.layerStyled = false; }
+    var prev = this.vt;
+    if (this.reduced) { this.vt = target; }
+    else {
+      var step = dt / 0.48;
+      if (this.vt < target) { this.vt = Math.min(target, this.vt + step); }
+      else if (this.vt > target) { this.vt = Math.max(target, this.vt - step); }
+    }
+    if (prev === this.vt && this.layerStyled) { return; }
+    this.layerStyled = true;
+    var t = this.vt;
+    // easeInOutCubic is symmetric, so going back plays the exact same motion in reverse
+    var p = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    var q = this.queueEl, f = this.floorEl;
+    if (q) {
+      q.style.transform = p <= 0.0001 ? 'none' : 'translate3d(0,' + (104 * p).toFixed(2) + '%,0) rotateX(' + (-82 * p).toFixed(2) + 'deg)';
+      var fade = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
+      q.style.opacity = String(Math.max(0, fade).toFixed(3));
+      q.style.visibility = p >= 0.999 ? 'hidden' : 'visible';
+    }
+    if (f) {
+      var b = 1 - p;
+      f.style.transform = b <= 0.0001 ? 'none' : 'translate3d(0,' + (-4 * b).toFixed(2) + '%,' + (-420 * b).toFixed(1) + 'px)';
+      f.style.visibility = p <= 0.001 ? 'hidden' : 'visible';
+    }
+  }
+
+  stepSim(dt) {
+    var sim = this.sim;
+    for (var i = sim.length - 1; i >= 0; i--) {
+      var a = sim[i];
+      if (a.status === 'working' && !a.paused) {
+        a.prog += dt * a.speed * (a.stage === 0 ? 1.4 : 1);
+        if (a.stage === 1 && a.willAsk && !a.asked && a.prog > 0.45) { a.status = 'blocked'; }
+        if (a.prog >= 1) {
+          if (a.stage < 2) { a.stage += 1; a.prog = 0; }
+          else { a.stage = 3; a.prog = 0; a.status = 'review'; }
+        }
+        a.fileT -= dt;
+        if (a.fileT <= 0) {
+          var pick = a.files[Math.floor(Math.random() * a.files.length)];
+          pick.heat = 1;
+          a.fileT = 0.5 + Math.random() * 0.9;
+        }
+      }
+      var key = a.stage + ':' + a.status;
+      if (a.key !== undefined && a.key !== key) { a.burst = 1; this.onTransition(a); }
+      a.key = key;
+      var decay = Math.pow(0.6, dt);
+      a.files.forEach(function (f) { f.heat *= decay; });
+      if (a.status === 'leaving') {
+        a.leaveT += dt;
+        if (a.leaveT > 1.6) { sim.splice(i, 1); }
+      }
+    }
+    var used = {};
+    for (var q = 0; q < sim.length; q++) { if (sim[q].row >= 0 && sim[q].status !== 'leaving') { if (used[sim[q].row]) { sim[q].row = -1; } else { used[sim[q].row] = true; } } }
+    var maxRow = 0;
+    for (var w = 0; w < sim.length; w++) {
+      var aw = sim[w];
+      if (aw.row < 0 && aw.status !== 'leaving') { var rr = 0; while (used[rr]) { rr += 1; } aw.row = rr; used[rr] = true; }
+      if (aw.row > maxRow) { maxRow = aw.row; }
+    }
+    var gap = maxRow > 0 ? Math.min(1.25, 3.6 / maxRow) : 0;
+    for (var j = 0; j < sim.length; j++) {
+      var b = sim[j];
+      var needs = b.status === 'blocked' || b.status === 'review';
+      var tx, tz;
+      if (b.status === 'leaving') { tx = b.x + 6; tz = b.z; }
+      else if (b.status === 'review') { tx = fFlowX(3, 0.3 + (b.row % 3) * 0.25); tz = 0.55; }
+      else if (needs) { tx = fFlowX(b.stage, b.prog); tz = 0.55; }
+      else { tx = fFlowX(b.stage, b.prog); tz = 2.1 + b.row * gap; }
+      var k = Math.min(1, dt * (b.status === 'leaving' ? 1.2 : 1.6));
+      b.x += (tx - b.x) * k;
+      b.z += (tz - b.z) * k;
+    }
+  }
+
+  frame(t) {
+    var dt = this.lastT ? Math.min(0.05, (t - this.lastT) / 1000) : 0.016;
+    this.lastT = t;
+    this.t += dt;
+    this.stepView(dt);
+    this.stepSim(dt);
+    var c = this.canvas;
+    var G = this.geo();
+    if (!c || !G || !G.W) { return; }
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var cw = Math.round(G.W * dpr), ch = Math.round(G.H * dpr);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    var ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, G.W, G.H);
+
+    var cfg = this.cfg || { k: 1, sig: [229, 68, 29], focus: null };
+    var focusA = cfg.focus != null ? this.find(cfg.focus) : null;
+    var U = this.user, cm = this.cam;
+    var wide = G.W > 760;
+    var basePitch = Math.max(0.35, Math.min(1.35, this.preset + U.pitch));
+    var want = { tx: F_TX, tz: F_DEPTH / 2, pitch: this.preset, zoom: 1, ax: G.defAx, ay: G.defAy };
+    var ck = Math.min(1, dt * (this.dragging ? 14 : 3.2));
+    cm.tx += (want.tx - cm.tx) * ck;
+    cm.tz += (want.tz - cm.tz) * ck;
+    cm.pitch += (want.pitch - cm.pitch) * ck;
+    cm.zoom += (want.zoom - cm.zoom) * ck;
+    cm.ax += (want.ax - cm.ax) * ck;
+    cm.ay += (want.ay - cm.ay) * ck;
+    G = this.geo();
+
+    this.drawFloor(ctx, G, cfg);
+    this.drawTrails(ctx, G, cfg, focusA);
+    this.drawDeck(ctx, G, cfg, dt);
+    this.drawCat(ctx, G, cfg, dt);
+    var order = this.sim.slice().sort(function (p, q) { return q.z - p.z; });
+    for (var i = 0; i < order.length; i++) { this.drawAgent(ctx, G, order[i], dt, cfg, focusA); }
+    if (this.canvas) { this.canvas.style.cursor = this.hover != null ? 'pointer' : 'default'; }
+  }
+
+  drawFloor(ctx, G, cfg) {
+    var self = this;
+    var P = function (x, z) { return self.proj(x, z, 0, G); };
+    var H2 = F_HALF, D = F_DEPTH, EXT = 6;
+    var quad = function (x0, z0, x1, z1) {
+      var a = P(x0, z0), b = P(x1, z0), c = P(x1, z1), d = P(x0, z1);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+    };
+    for (var zi = 0; zi < 4; zi++) {
+      quad(-H2 + zi * 2, 0, -H2 + zi * 2 + 2, D);
+      ctx.fillStyle = zi % 2 === 0 ? fRgba(cfg.panelRgb, 0.85) : fRgba(cfg.bgRgb, 0.6);
+      ctx.fill();
+    }
+    quad(-H2, 0, H2, 1.15);
+    ctx.fillStyle = fRgba(cfg.sig, 0.08); ctx.fill();
+    var e0 = P(-H2, 1.15), e1 = P(H2, 1.15);
+    ctx.strokeStyle = fRgba(cfg.sig, 0.45); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(e0.x, e0.y); ctx.lineTo(e1.x, e1.y); ctx.stroke();
+
+    ctx.lineWidth = 1;
+    for (var z = 0; z <= D + EXT; z++) {
+      var al = z <= D ? (z === 0 || z === D ? 0.18 : 0.06) : 0.06 * (1 - (z - D) / EXT);
+      var q0 = P(-H2, z), q1 = P(H2, z);
+      ctx.strokeStyle = fRgba(cfg.ink, al);
+      ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); ctx.stroke();
+    }
+    for (var i = 0; i <= 4; i++) {
+      var x = -H2 + i * 2;
+      var p0 = P(x, 0), p1 = P(x, D);
+      ctx.strokeStyle = fRgba(cfg.ink, i === 0 || i === 4 ? 0.18 : 0.1);
+      ctx.setLineDash(i === 0 || i === 4 ? [] : [3, 5]);
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    var t = cfg.calm ? 0 : this.t;
+    for (var j = 0; j < 3; j++) {
+      var bx = -H2 + (j + 1) * 2;
+      for (var c = 0; c < 3; c++) {
+        var u = ((t * 0.35 + c / 3 + j * 0.17) % 1);
+        var ch = P(bx - 0.35 + u * 0.7, 0.6 + ((c * 1.7 + j) % 5));
+        ctx.fillStyle = fRgba(cfg.ink, 0.18 * Math.sin(u * Math.PI));
+        ctx.beginPath(); ctx.moveTo(ch.x + 5 * ch.s, ch.y); ctx.lineTo(ch.x - 2 * ch.s, ch.y - 3.5 * ch.s); ctx.lineTo(ch.x - 2 * ch.s, ch.y + 3.5 * ch.s); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'center';
+    for (var k = 0; k < 4; k++) {
+      var lp = P(fLaneX(k), 0);
+      ctx.fillStyle = fRgba(cfg.ink, 0.9);
+      ctx.font = '500 13px "Instrument Sans", system-ui, sans-serif';
+      ctx.fillText(F_STAGES[k], lp.x, lp.y + 22);
+      ctx.fillStyle = fRgba(cfg.ink, 0.45);
+      ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText('0' + (k + 1), lp.x, lp.y + 37);
+    }
+    var mp = P(H2, 0);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = fRgba(cfg.ink, 0.45);
+    ctx.font = '12px "Instrument Sans", system-ui, sans-serif';
+    ctx.fillText('merged →', mp.x + 10, mp.y + 22);
+
+    var rows = [[0.55, 'Needs you', true], [3.6, 'Working', false]];
+    for (var r = 0; r < rows.length; r++) {
+      var rp = P(-H2, rows[r][0]);
+      var inside = rp.x < 110;
+      ctx.textAlign = inside ? 'left' : 'right';
+      ctx.font = (rows[r][2] ? '500 ' : '') + '12px "Instrument Sans", system-ui, sans-serif';
+      ctx.fillStyle = rows[r][2] ? fRgba(cfg.sig, 0.95) : fRgba(cfg.ink, 0.45);
+      ctx.fillText(rows[r][1], inside ? rp.x + 10 : rp.x - 14, rp.y + 4);
+    }
+  }
+
+  drawTrails(ctx, G, cfg, focusA) {
+    for (var i = 0; i < this.sim.length; i++) {
+      var a = this.sim[i];
+      var needs = a.status === 'blocked' || a.status === 'review';
+      var fade = a.status === 'leaving' ? Math.max(0, 1 - a.leaveT / 0.8) : 1;
+      var dim = focusA && focusA !== a ? 0.3 : 1;
+      var s0 = this.proj(-F_HALF, a.z, 0, G), s1 = this.proj(Math.min(a.x, F_HALF), a.z, 0, G);
+      var grad = ctx.createLinearGradient(s0.x, s0.y, s1.x, s1.y + 0.01);
+      var col = needs ? cfg.sig : cfg.ink;
+      grad.addColorStop(0, fRgba(col, 0));
+      grad.addColorStop(1, fRgba(col, (needs ? 0.5 : 0.28) * fade * dim));
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(1, 2.4 * s1.s);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.lineTo(s1.x, s1.y); ctx.stroke();
+      for (var b = 1; b <= 3; b++) {
+        var bx = -F_HALF + b * 2;
+        if (a.x > bx) {
+          var tk = this.proj(bx, a.z, 0, G);
+          ctx.fillStyle = fRgba(col, 0.55 * fade * dim);
+          ctx.beginPath(); ctx.arc(tk.x, tk.y, Math.max(1.5, 2.6 * tk.s), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+
+  petCat() {
+    var cat = this.cat;
+    if (!cat || cat.state === 'leaving') { return; }
+    cat.hearts = cat.hearts || [];
+    if (cat.hearts.length < 3) { cat.hearts.push({ t: 0, dx: (Math.random() - 0.5) * 16 }); }
+    cat.purr = 0.96;
+    cat.twitch = 0.36;
+  }
+
+  catShape() {
+    if (this._catPts) { return this._catPts; }
+    var pts = [], i, a;
+    var ring = function (cx, cy, rx, ry, n, tag, a0, a1) {
+      a0 = a0 || 0; a1 = a1 == null ? Math.PI * 2 : a1;
+      for (var k = 0; k < n; k++) { var u = a0 + (a1 - a0) * (k / (a1 - a0 === Math.PI * 2 ? n : n - 1)); pts.push([cx + Math.cos(u) * rx, cy + Math.sin(u) * ry, tag]); }
+    };
+    // soft loaf of a body
+    ring(10, 6, 38, 20, 32, 'b');
+    // fluffy tail curling round the front, two strands for thickness
+    for (i = 0; i <= 16; i++) {
+      var t = i / 16, x = 44 - t * 62, y = 16 + Math.sin(t * Math.PI) * 11;
+      pts.push([x, y, i > 12 ? 'tt' : 't']); pts.push([x + 1.5, y + 3, i > 12 ? 'tt' : 't']);
+    }
+    // big round head
+    ring(-32, -6, 21, 19, 30, 'h');
+    // rounded ears
+    var ear = function (bx, tipx, tipy, ex, tag) {
+      for (var k = 0; k <= 5; k++) { var u = k / 5; pts.push([bx + (tipx - bx) * u, -18 + (tipy + 18) * u, tag]); pts.push([tipx + (ex - tipx) * u, tipy + (-20 - tipy) * u, tag]); }
+    };
+    ear(-49, -46, -37, -36, 'el');
+    ear(-28, -18, -37, -15, 'er');
+    // sleepy closed eyes: little smiles
+    ring(-40, -6, 4, 2.6, 6, 'e', 0.15, Math.PI - 0.15);
+    ring(-24, -6, 4, 2.6, 6, 'e', 0.15, Math.PI - 0.15);
+    // tiny nose and blushing cheeks
+    pts.push([-32, 0, 'n'], [-31, 0.6, 'n'], [-33, 0.6, 'n']);
+    ring(-46, 3, 3.5, 2, 5, 'k'); ring(-18, 3, 3.5, 2, 5, 'k');
+    // tucked front paws
+    ring(-38, 13, 5, 3, 8, 'p'); ring(-25, 14, 5, 3, 8, 'p');
+    this._catPts = pts;
+    return pts;
+  }
+
+  drawCat(ctx, G, cfg, dt) {
+    var active = 0;
+    for (var i = 0; i < this.sim.length; i++) { if (this.sim[i].status !== 'leaving') { active += 1; } }
+    var idle = active === 0 && this.getQueue().length === 0 && !this.entering && !this.pendingStart;
+    this.idleT = idle ? (this.idleT || 0) + dt : 0;
+    var want = this.catPreview || this.idleT > 1.5;
+    var cat = this.cat;
+    if (want && (!cat || cat.state === 'leaving')) {
+      var shape = this.catShape();
+      var W = G.W, H = G.H;
+      var parts = shape.map(function (p) { var sx = Math.random() * W, sy = H * (0.35 + Math.random() * 0.5); return { x: sx, y: sy, vx: 0, vy: 0, ox: p[0], oy: p[1], tag: p[2], r: Math.random() }; });
+      cat = this.cat = { state: 'forming', t: 0, parts: parts, zT: 0, zs: [], twitch: 0 };
+    } else if (!want && cat && cat.state !== 'leaving') {
+      cat.state = 'leaving'; cat.t = 0;
+    }
+    if (!cat) { return; }
+    cat.t += dt;
+    var C = this.proj(0, 3, 0.02, G), sc = C.s * 1.15;
+    this.catAt = cat.state !== 'leaving' ? { x: C.x, y: C.y, sc: sc } : null;
+    cat.purr = Math.max(0, (cat.purr || 0) - dt);
+    var purr = this.reduced ? 0 : Math.min(1, cat.purr / 0.3);
+    var breathe = this.reduced ? 1 : 1 + Math.sin(this.t * 1.1) * 0.025;
+    var m = this.mouse;
+    if (m && cat.state !== 'leaving' && Math.abs(m.x - C.x) < 70 * sc && Math.abs(m.y - C.y) < 40 * sc && cat.twitch <= 0) { cat.twitch = 0.36; }
+    cat.twitch = Math.max(0, cat.twitch - dt);
+    var tw = cat.twitch > 0 ? Math.sin((0.36 - cat.twitch) / 0.36 * Math.PI) : 0;
+    var exit = this.proj(-3.7, 1.6, 0.32, G);
+    var done = true;
+    ctx.lineCap = 'round';
+    for (var j = 0; j < cat.parts.length; j++) {
+      var p = cat.parts[j], tx, ty, alpha;
+      if (cat.state === 'leaving') {
+        tx = exit.x + (p.r - 0.5) * 30; ty = exit.y + (p.r - 0.5) * 12;
+        alpha = Math.max(0, 1 - cat.t / 0.96);
+      } else {
+        var ox = p.ox, oy = p.oy;
+        if (purr > 0) { ox += Math.sin(this.t * 61 + j * 1.7) * 0.9 * purr; oy += Math.cos(this.t * 53 + j * 2.3) * 0.9 * purr; }
+        var headish = p.tag === 'h' || p.tag === 'el' || p.tag === 'er' || p.tag === 'e' || p.tag === 'n' || p.tag === 'k';
+        if (p.tag === 'er') { ox += tw * 3; oy -= tw * 3; }
+        if (p.tag === 'b' || p.tag === 't' || p.tag === 'tt') { ox *= breathe; oy *= breathe; }
+        if (p.tag === 'tt' && !this.reduced) { oy += Math.sin(this.t * 2.2) * 2.5; }
+        if (headish && !this.reduced) { oy += Math.sin(this.t * 1.1 + 0.6) * 0.8; }
+        tx = C.x + ox * sc; ty = C.y + oy * sc;
+        alpha = Math.min(1, cat.t / 1.2) * 0.8;
+      }
+      var px = p.x, py = p.y;
+      if (this.reduced) { p.x = tx; p.y = ty; }
+      else {
+        var k = cat.state === 'forming' || cat.state === 'sleeping' ? 10 : 18;
+        p.vx += (tx - p.x) * k * dt; p.vy += (ty - p.y) * k * dt;
+        var d = Math.pow(0.02, dt); p.vx *= d; p.vy *= d;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      if (Math.abs(tx - p.x) + Math.abs(ty - p.y) > 2) { done = false; }
+      var RB = cfg.rainbow || [cfg.ink], nR = RB.length;
+      var hf = ((((p.ox + 60) / 120) * nR + (this.reduced ? 0 : this.t * 0.25)) % nR + nR) % nR;
+      var h0 = Math.floor(hf), h1 = (h0 + 1) % nR, hu = hf - h0;
+      var rc = [RB[h0][0] + (RB[h1][0] - RB[h0][0]) * hu, RB[h0][1] + (RB[h1][1] - RB[h0][1]) * hu, RB[h0][2] + (RB[h1][2] - RB[h0][2]) * hu].map(Math.round);
+      if (p.tag === 'n' || p.tag === 'k') { rc = cfg.pinkRgb || rc; }
+      ctx.strokeStyle = fRgba(rc, alpha * (p.tag === 'k' ? 0.7 : 1));
+      ctx.lineWidth = p.tag === 'e' ? 1.4 : 1.9;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(p.x + 0.01, p.y + 0.01); ctx.stroke();
+    }
+    if (cat.state === 'forming' && done && cat.t > 1) { cat.state = 'sleeping'; }
+    if (cat.state === 'leaving' && cat.t > 0.96) { this.cat = null; return; }
+    // hearts from petting
+    cat.hearts = cat.hearts || [];
+    for (var hI = cat.hearts.length - 1; hI >= 0; hI--) {
+      var hh = cat.hearts[hI]; hh.t += dt;
+      var hu = hh.t / 1.44;
+      if (hu >= 1) { cat.hearts.splice(hI, 1); continue; }
+      var hx = C.x + (-32 + hh.dx) * sc + (this.reduced ? 0 : Math.sin(hu * 6 + hh.dx) * 4);
+      var hy = C.y - 30 * sc - (this.reduced ? 0 : hu * 46 * sc);
+      var hs = 5 * sc * (0.8 + 0.4 * Math.min(1, hu * 4));
+      ctx.fillStyle = fRgba(cfg.pinkRgb || cfg.ink, 0.9 * Math.sin(hu * Math.PI));
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + hs * 0.9);
+      ctx.bezierCurveTo(hx - hs * 1.6, hy - hs * 0.1, hx - hs * 0.7, hy - hs * 1.3, hx, hy - hs * 0.45);
+      ctx.bezierCurveTo(hx + hs * 0.7, hy - hs * 1.3, hx + hs * 1.6, hy - hs * 0.1, hx, hy + hs * 0.9);
+      ctx.fill();
+    }
+    if (cat.state === 'sleeping' && !this.reduced) {
+      cat.zT -= dt;
+      if (cat.zT <= 0) { cat.zs.push({ t: 0, x: C.x - 36 * sc, y: C.y - 30 * sc }); cat.zT = 2.4; }
+      ctx.textAlign = 'center';
+      for (var z = cat.zs.length - 1; z >= 0; z--) {
+        var Z = cat.zs[z]; Z.t += dt;
+        if (Z.t > 2.4) { cat.zs.splice(z, 1); continue; }
+        var u = Z.t / 2.4;
+        ctx.fillStyle = fRgba(cfg.subRgb, 0.7 * Math.sin(u * Math.PI));
+        ctx.font = (10 + u * 6) + 'px "Instrument Sans", system-ui, sans-serif';
+        ctx.fillText('z', Z.x - u * 14 * sc, Z.y - u * 40 * sc);
+      }
+    }
+  }
+
+  drawAgent(ctx, G, a, dt, cfg, focusA) {
+    var P = this.proj(a.x, a.z, 0.32, G);
+    var F0 = this.proj(a.x, a.z, 0, G);
+    var sc = P.s;
+    var needs = a.status === 'blocked' || a.status === 'review';
+    var col = needs ? cfg.sig : cfg.ink;
+    var dim = focusA && focusA !== a ? 0.28 : 1;
+    var depthA = Math.min(1, 0.35 + 0.75 * sc) * dim;
+    var fade = a.status === 'leaving' ? Math.max(0, 1 - a.leaveT / 1.3) : 1;
+
+    ctx.fillStyle = fRgba(needs ? cfg.sig : cfg.ink, 0.07 * depthA * fade);
+    ctx.beginPath(); ctx.ellipse(F0.x, F0.y, 44 * sc, 12 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    if (this.hover === a.num || (focusA === a)) {
+      ctx.strokeStyle = fRgba(col, 0.5);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(F0.x, F0.y, 52 * sc, 15 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    var N = Math.round(42 * cfg.k);
+    while (a.parts.length < N) {
+      var sr = a.spawnRect;
+      var px, py;
+      if (sr) { px = sr.cx + (Math.random() - 0.5) * sr.w; py = sr.cy + (Math.random() - 0.5) * sr.h; }
+      else { px = P.x + (Math.random() - 0.5) * 50 * sc; py = P.y + (Math.random() - 0.5) * 20 * sc; }
+      a.parts.push({ x: px, y: py, px: px, py: py, vx: sr ? (Math.random() - 0.5) * 120 : 0, vy: sr ? -Math.random() * 120 : 0, a: Math.random() * Math.PI * 2, r: Math.random(), sp: (0.7 + Math.random() * 0.9) * (Math.random() < 0.5 ? 1 : -1), out: 0 });
+    }
+    a.spawnRect = null;
+    if (a.parts.length > N) { a.parts.length = N; }
+
+    var T = this.t;
+    var calm = cfg.calm;
+    var still = calm && focusA && focusA !== a;
+    a.burst = Math.max(0, (a.burst || 0) - dt * 1.3);
+    var bu = a.burst * a.burst * (3 - 2 * a.burst);
+    var pulse = 0;
+    if (needs) {
+      var ph = ((T + a.num * 0.37) % 2.2) / 2.2;
+      pulse = ph < 0.35 ? Math.sin(ph / 0.35 * Math.PI) : 0;
+      ctx.strokeStyle = fRgba(cfg.sig, 0.4 * (1 - ph) * (still ? 0.5 : 1));
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(F0.x, F0.y, 40 * sc * (1 + ph * 1.4), 11 * sc * (1 + ph * 1.4), 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    var br = still ? 0 : Math.sin(T * 0.7 + a.num) * 0.04;
+    var NP = a.parts.length;
+    ctx.lineCap = 'round';
+    for (var i = 0; i < a.parts.length; i++) {
+      var p = a.parts[i];
+      var tx, ty, R;
+      if (calm && a.status !== 'leaving') {
+        if (!still) { p.a += p.sp * dt * (0.05 + bu * 1.6); }
+        var ox, oy;
+        if (a.status === 'blocked' || a.status === 'review') {
+          R = (4 + p.r * 9) * sc * (1 + pulse * 0.6);
+        } else {
+          R = (6 + p.r * 14) * sc;
+        }
+        ox = Math.cos(p.a) * R * 1.5; oy = Math.sin(p.a) * R * 0.6;
+        var scl = 1 + br + bu * 0.9;
+        tx = P.x + ox * scl;
+        ty = P.y + oy * scl;
+      } else if (a.status === 'working') {
+        p.a += p.sp * dt * (a.stage === 0 ? 0.55 : 1.1);
+        R = (12 + p.r * 22) * sc;
+        if (a.stage === 0) { R *= 0.7; }
+        if (a.stage === 2) { R *= 1 + 0.28 * Math.sin(T * 5 + p.r * 9); }
+        if (p.out > 0) { p.out -= dt; R *= 2.6; }
+        else if (a.stage === 1 && Math.random() < dt * 0.3) { p.out = 0.3 + Math.random() * 0.2; }
+        tx = P.x + Math.cos(p.a) * R * 1.7;
+        ty = P.y + Math.sin(p.a) * R * 0.5;
+      } else if (a.status === 'blocked') {
+        p.a += dt * 0.6;
+        R = (5 + p.r * 9) * sc;
+        tx = P.x + Math.cos(p.a) * R * 1.5 + (Math.random() - 0.5) * 7 * sc;
+        ty = P.y + Math.sin(p.a) * R * 0.7 + (Math.random() - 0.5) * 7 * sc;
+      } else if (a.status === 'review') {
+        var ang = (i / a.parts.length) * Math.PI * 2 + T * 0.45;
+        R = 26 * sc;
+        tx = P.x + Math.cos(ang) * R * 1.7;
+        ty = P.y + Math.sin(ang) * R * 0.5;
+      } else {
+        tx = P.x + (40 + a.leaveT * (420 + p.r * 520)) * sc;
+        ty = P.y - (10 + p.r * 30) * sc * a.leaveT * 2 + Math.sin(i) * 5;
+      }
+      p.px = p.x; p.py = p.y;
+      if (this.reduced) { p.x = tx; p.y = ty; }
+      else {
+        p.vx += (tx - p.x) * 80 * dt;
+        p.vy += (ty - p.y) * 80 * dt;
+        var damp = Math.pow(0.003, dt);
+        p.vx *= damp; p.vy *= damp;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      var al = depthA * fade * (0.55 + p.r * 0.45);
+      ctx.strokeStyle = fRgba(col, al);
+      ctx.lineWidth = 1.1 + sc * 1.1;
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x + 0.01, p.y + 0.01); ctx.stroke();
+    }
+
+    if (a.status === 'leaving') { return; }
+    var fs = Math.max(10, Math.min(13, 9 + sc * 3));
+    var ly = F0.y + 22 * sc + 12;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    var title = a.title;
+    ctx.font = '500 ' + fs + 'px "Instrument Sans", system-ui, sans-serif';
+    var maxW = 180 * Math.max(0.7, sc);
+    while (title.length > 6 && ctx.measureText(title).width > maxW) { title = title.slice(0, -2); }
+    if (title !== a.title) { title = title.replace(/\s+$/, '') + '…'; }
+    var showTitle = needs || this.hover === a.num || focusA === a || this.sim.length <= 5;
+    if (!showTitle) {
+      ctx.font = (fs - 1) + 'px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = fRgba(cfg.ink, depthA * 0.7);
+      ctx.fillText('#' + a.num, P.x, ly);
+      return;
+    }
+    ctx.fillStyle = fRgba(cfg.ink, Math.min(1, depthA + 0.15));
+    ctx.fillText(title, P.x, ly);
+    ctx.font = (fs - 1) + 'px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle = fRgba(cfg.ink, Math.min(1, depthA * 0.75));
+    var sub = '#' + a.num + (a.status === 'blocked' ? ' · has a question' : (a.status === 'review' ? ' · ready for review' : (a.paused ? ' · paused' : '')));
+    ctx.fillText(sub, P.x, ly + fs + 3);
+  }
+
+  hit(ev) {
+    var G = this.geo();
+    if (!G || !this.canvas) { return null; }
+    var r = this.canvas.getBoundingClientRect();
+    var s = r.width / (this.canvas.offsetWidth || r.width) || 1;
+    var x = (ev.clientX - r.left) / s, y = (ev.clientY - r.top) / s;
+    var best = null, bd = 1e9;
+    for (var i = 0; i < this.sim.length; i++) {
+      var a = this.sim[i];
+      if (a.status === 'leaving') { continue; }
+      var P = this.proj(a.x, a.z, 0.32, G);
+      var d = Math.hypot(x - P.x, (y - P.y) * 1.3);
+      var lim = 48 * P.s + 14;
+      if (d < lim && d < bd) { bd = d; best = a.num; }
+    }
+    return best;
+  }
+
+  logEvt(num, title, kind, text) {
+    this.evId = (this.evId || 0) + 1;
+    if (!this.events) { this.events = []; }
+    this.events.push({ id: 'n' + this.evId, t: Date.now(), num: num, title: title, kind: kind, text: text });
+    if (this.events.length > 120) { this.events.shift(); }
+  }
+
+  onTransition(a) {
+    if (a.status === 'blocked') {
+      this.logEvt(a.num, a.title, 'question', 'has a question');
+      a.chat.push({ from: 'agent', text: a.question, code: a.num === 418 ? 'cart/totals.ts:88\npricing/bundle.ts:23' : '', opts: true });
+    } else if (a.status === 'review') {
+      this.logEvt(a.num, a.title, 'pr', 'is ready for review');
+      a.chat.push({ from: 'agent', text: 'Pull request is up. Tests pass. The interesting part is in ' + a.files[0].name + '.' });
+    } else if (a.status === 'working') {
+      this.logEvt(a.num, a.title, 'stage', 'moved to ' + F_STAGES[a.stage]);
+    }
+  }
+
+  sendChat(num, text, silent) {
+    var a = this.find(num);
+    var self = this;
+    if (!a || !text) { return; }
+    a.chat.push({ from: 'you', text: text });
+    if (!silent) { this.logEvt(a.num, a.title, 'you', 'you: “' + (text.length > 48 ? text.slice(0, 46) + '…' : text) + '”'); }
+    a.typing = true;
+    this.publish();
+    this.later(function () {
+      a.typing = false;
+      var reply;
+      if (a.status === 'blocked') {
+        reply = 'Got it. Going with “' + text.replace(/\.$/, '') + '”. Picking the change back up now.';
+        a.status = 'working'; a.asked = true; a.key = a.stage + ':working';
+        self.logEvt(a.num, a.title, 'answer', 'resumed after your answer');
+      } else if (a.status === 'review') {
+        reply = 'Understood. I’ll revise and push again.';
+      } else {
+        reply = 'Noted. I’ll fold that in before running the tests.';
+      }
+      a.chat.push({ from: 'agent', text: reply });
+      self.publish();
+    }, 1200);
+  }
+
+  runCmd(num, text) {
+    var a = this.find(num);
+    if (!a || !text.trim()) { return; }
+    if (!a.term) { a.term = []; }
+    var shown = fTerm(a).shown;
+    if (text.trim() === 'clear') { a.clearAt = { agent: shown, you: a.term.length }; this.publish(); return; }
+    a.term.push({ anchor: shown, kind: 'cmd', text: text.trim() });
+    fShell(a, text).forEach(function (o) { a.term.push({ anchor: shown, kind: o.kind, text: o.text }); });
+    this.publish();
+  }
+
+  togglePause(num) {
+    var a = this.find(num);
+    if (!a) { return; }
+    a.paused = !a.paused;
+    this.logEvt(a.num, a.title, 'you', a.paused ? 'paused by you' : 'resumed by you');
+    this.publish();
+  }
+
+  panelClip() {
+    var el = this.panelEl;
+    var W = el ? el.offsetWidth : 360, H = el ? el.offsetHeight : 320;
+    return 'inset(0px 0px calc(100% - ' + H + 'px) calc(100% - ' + W + 'px) round 12px)';
+  }
+
+  closeFocus() {
+    var st = this.state || {};
+    var self = this;
+    if (st.focus == null || st.closing || st.morph) { return; }
+    if (st.expanded) {
+      // one motion: the workspace leaves the same way the panel does, without shrinking back first
+      this.setState({ closing: 'ws' });
+      this.later(function () {
+        self.setState({ focus: null, expanded: false, closing: null, fromWs: false, wsMounted: false, morph: null, clip: null });
+        try { if (self.rootEl) { self.rootEl.focus({ preventScroll: true }); } } catch (e) { }
+      }, this.reduced ? 0 : 360);
+      return;
+    }
+    this.setState({ closing: 'panel' });
+    this.later(function () {
+      self.setState({ focus: null, expanded: false, closing: null, fromWs: false, wsMounted: false, morph: null, clip: null });
+      try { if (self.rootEl) { self.rootEl.focus({ preventScroll: true }); } } catch (e) { }
+    }, this.reduced ? 0 : 240);
+  }
+
+  toggleExpand() {
+    var st = this.state || {};
+    var self = this;
+    if (st.focus == null || st.closing || st.morph) { return; }
+    var rect = this.panelClip();
+    if (!st.expanded) {
+      this.setState({ wsMounted: true, morph: 'expand', mphase: 0, clip: rect, wsTab: 'spec', fromWs: true });
+      this.later(function () { self.setState({ expanded: true, mphase: 1, clip: 'inset(0px 0px 0px 0px round 12px)' }); }, 30);
+      this.later(function () { self.setState({ morph: null }); }, 30 + F_MORPH_MS);
+    } else {
+      this.setState({ expanded: false, morph: 'collapse', mphase: 1, clip: rect });
+      this.later(function () { self.setState({ morph: null, wsMounted: false, clip: null }); }, F_MORPH_MS);
+    }
+  }
+
+  exitThen(num, fn) {
+    var self = this;
+    this.setState({ exiting: num });
+    this.later(function () { fn(); self.setState({ exiting: null }); }, this.reduced ? 0 : 240);
+  }
+
+  act(num, what) {
+    var a = this.find(num);
+    if (!a) { return; }
+    if (what === 'approve') { a.status = 'leaving'; a.leaveT = 0; a.row = -1; this.merged += 1; (this.mergedLog = this.mergedLog || []).push({ num: a.num }); this.closeFocus(); this.logEvt(a.num, a.title, 'merged', 'merged by you'); }
+    if (what === 'changes') { a.status = 'working'; a.stage = 1; a.prog = 0.2; a.asked = true; a.key = '1:working'; this.logEvt(a.num, a.title, 'you', 'changes requested by you'); this.sendChat(num, 'Requested changes on the pull request.', true); }
+    this.publish();
+  }
+
+  startIssue(it) {
+    var self = this;
+    var pk = (this.state || {}).picks || {};
+    this.setState({ view: 'floor' });
+    if (this.entering || this.pendingStart) {
+      var rest = this.getQueue().filter(function (x) { return x.num !== it.num; });
+      this.setState({ queue: [it].concat(rest) });
+      return;
+    }
+    this.pendingStart = true;
+    this.exitThen(it.num, function () { self.setState({ queue: self.getQueue().filter(function (x) { return x.num !== it.num; }) }); });
+    this.later(function () {
+      self.pendingStart = false;
+      self.entering = { issue: Object.assign({}, it, { manual: true, answered: !!pk[it.num] }), t: 0 };
+    }, this.reduced ? 0 : 480);
+  }
+
+  handOff(issue, ev) {
+    var s = this.state || {};
+    issue = Object.assign({}, issue, { manual: true, answered: !!(s.picks || {})[issue.num] });
+    if (s.handing) { return; }
+    var self = this;
+    var row = ev && ev.getBoundingClientRect ? ev : null;
+    var st = this.stageEl;
+    var removeIt = function () {
+      self.setState({ queue: self.getQueue().filter(function (x) { return x.num !== issue.num; }) });
+    };
+    if (!row || !st || this.reduced || this.props.intensity === 'off') {
+      removeIt();
+      this.setState({ view: 'floor', focus: null });
+      this.later(function () { var L = self.landing(); self.addAgent(issue, { cx: L.x, cy: L.y, w: 60, h: 12 }); }, 200);
+      return;
+    }
+    var R = st.getBoundingClientRect();
+    var sc = R.width / (st.offsetWidth || R.width) || 1;
+    var rr = row.getBoundingClientRect();
+    var g = { num: issue.num, title: issue.title, x: (rr.left - R.left) / sc, y: (rr.top - R.top) / sc, w: rr.width / sc, h: rr.height / sc };
+    g.tf = 'translate3d(0,0,0)'; g.tr = 'none'; g.op = 1; g.sh = '0 1px 2px rgba(21,23,26,.1)';
+    this.setState({ handing: issue.num, ghost: g, focus: null });
+    this.later(function () {
+      self.setState({ ghost: Object.assign({}, g, { tf: 'translate3d(0,-10px,40px) scale(1.02)', tr: 'transform .16s ease-out, box-shadow .16s ease-out', sh: '0 24px 48px rgba(21,23,26,.18)' }) });
+    }, 20);
+    this.later(function () {
+      var L = self.landing();
+      var dx = L.x - (g.x + g.w / 2), dy = L.y - (g.y + g.h / 2);
+      removeIt();
+      self.setState({
+        view: 'floor',
+        ghost: Object.assign({}, g, {
+          tf: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) rotateX(66deg) scale(.28)',
+          tr: 'transform .56s cubic-bezier(.55,0,.2,1), opacity .18s ease .5s, box-shadow .3s ease',
+          op: 0, sh: '0 2px 6px rgba(21,23,26,.1)'
+        })
+      });
+      self.later(function () {
+        self.addAgent(issue, { cx: L.x, cy: L.y, w: g.w * 0.28, h: 14 });
+      }, 600);
+      self.later(function () { self.setState({ ghost: null, handing: null }); }, 800);
+    }, 190);
+  }
+
+  getBacklog() {
+    var s = this.state || {};
+    if (s.backlog) { return s.backlog; }
+    return F_BACKLOG.filter(function (x) { return x.num !== 433 && x.num !== 435; });
+  }
+
+  getQueue() {
+    var s = this.state || {};
+    if (s.queue) { return s.queue; }
+    return F_BACKLOG.filter(function (x) { return x.num === 433 || x.num === 435; });
+  }
+
+  drawCard(ctx, x, y, s, it, alpha) {
+    var w = 124 * s, h = 38 * s, r = 6 * s;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var cfg = this.cfg;
+    ctx.fillStyle = cfg.raisedHex;
+    ctx.strokeStyle = fRgba(cfg.ink, 0.45);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x - w / 2, y - h / 2, w, h, r); } else { ctx.rect(x - w / 2, y - h / 2, w, h); }
+    ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = fRgba(cfg.subRgb, 1);
+    ctx.font = Math.max(8, 9 * s) + 'px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillText('#' + it.num, x - w / 2 + 8 * s, y - 3 * s);
+    ctx.fillStyle = fRgba(cfg.ink, 1);
+    ctx.font = '500 ' + Math.max(9, 11 * s) + 'px "Instrument Sans", system-ui, sans-serif';
+    var t = it.title;
+    while (t.length > 4 && ctx.measureText(t).width > w - 16 * s) { t = t.slice(0, -2); }
+    if (t !== it.title) { t = t.replace(/\s+$/, '') + '…'; }
+    ctx.fillText(t, x - w / 2 + 8 * s, y + 11 * s);
+    ctx.restore();
+  }
+
+  drawDeck(ctx, G, cfg, dt) {
+    var q = this.getQueue();
+    var DX = -4.85;
+    var lp = this.proj(DX, 0, 0, G);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = fRgba(cfg.ink, 0.55);
+    ctx.font = '500 13px "Instrument Sans", system-ui, sans-serif';
+    ctx.fillText('Queue', lp.x, lp.y + 22);
+    ctx.fillStyle = fRgba(cfg.ink, 0.4);
+    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillText(q.length ? String(q.length) : 'empty', lp.x, lp.y + 37);
+    var exitingNum = (this.state || {}).exiting;
+    var top = q[0] && q[0].num !== exitingNum ? q[0] : q[1];
+    if (top) {
+      var P = this.proj(DX, 1.6, 0.05, G);
+      this.drawCard(ctx, P.x, P.y, P.s, top, 1);
+    }
+    var e = this.entering;
+    if (e) {
+      e.t += this.reduced ? 1 : dt / 0.96;
+      var from = this.proj(DX, 1.6, 0.05, G), to = this.proj(-3.7, 1.6, 0.32, G);
+      var u = Math.min(1, e.t), k = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      var x = from.x + (to.x - from.x) * k;
+      var y = from.y + (to.y - from.y) * k - Math.sin(u * Math.PI) * 34;
+      var sc = from.s * (1 - 0.55 * k);
+      this.drawCard(ctx, x, y, sc, e.issue, u < 0.8 ? 1 : (1 - u) / 0.2);
+      if (e.t >= 1) {
+        this.addAgent(e.issue, { cx: to.x, cy: to.y, w: 64 * to.s, h: 14 });
+        this.entering = null;
+      }
+    }
+  }
+
+  feed() {
+    var cfg = this.cfg || {};
+    if (!cfg.auto || this.entering || this.pendingStart || !this.sim) { return; }
+    var active = this.sim.filter(function (a) { return a.status !== 'leaving'; }).length;
+    var q = this.getQueue();
+    if (active < (cfg.cap || 4) && q.length) {
+      var pk = (this.state || {}).picks || {};
+      var first = q[0], self = this;
+      this.entering = { issue: Object.assign({}, first, { answered: !!pk[first.num] }), t: 0 };
+      this.exitThen(first.num, function () { self.setState({ queue: self.getQueue().filter(function (x) { return x.num !== first.num; }) }); });
+    }
+  }
+
+  renderVals() {
+    var refs = this.getRefs();
+    var s = this.state || {};
+    var self = this;
+    var pref = s.theme || (this.props.theme ?? 'system');
+    var sysDark = false;
+    try { sysDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { }
+    var themeKey = pref === 'system' ? (sysDark ? 'mocha' : 'latte') : pref;
+    var th0 = F_THEMES[themeKey] || F_THEMES.latte;
+    var sigKey = this.props.signal ?? 'peach';
+    var sigHex = th0[sigKey] || th0.peach;
+    var sigRgb0 = fRgb(sigHex);
+    var th = Object.assign({}, th0, { signalKey: sigKey, signal: sigHex, 'signal-soft': fRgba(sigRgb0, th0.dark ? 0.16 : 0.14) });
+    var signal = 'var(--signal)';
+    var sig = fRgb(th.signal);
+    var view = s.view || 'issues';
+    var peek = false;
+    var focus = s.focus != null ? s.focus : null;
+    var preset = s.preset || 'angled';
+    this.preset = preset === 'overhead' ? 1.22 : 0.7;
+    var cap = typeof s.cap === 'number' ? s.cap : 4;
+    var auto = true;
+    var viewTarget = view === 'floor' ? 1 : 0;
+    this.cfg = { viewTarget: viewTarget, rainbow: ['red', 'peach', 'yellow', 'green', 'teal', 'blue', 'mauve'].map(function (k) { return fRgb(th[k]); }), pinkRgb: fRgb(th.pink), ink: fRgb(th.foreground), subRgb: fRgb(th['muted-foreground']), panelRgb: fRgb(th.card), bgRgb: fRgb(th.background), raisedHex: th.card, calm: true, k: 1, sig: sig, focus: view === 'floor' ? focus : null, cap: cap, auto: auto };
+
+    var backlog = this.getBacklog();
+    var queue = this.getQueue();
+    var notes = s.notes || {};
+    var picks = s.picks || {};
+    var extra = s.extra || {};
+    var filter = s.filter || 'all';
+    var snap = s.snap || [];
+    var needs = snap.filter(function (a) { return a.status === 'blocked' || a.status === 'review'; });
+    var working = snap.filter(function (a) { return a.status === 'working'; });
+
+    var setLists = function (b, q, sel) {
+      var next = { backlog: b, queue: q };
+      if (sel !== undefined) { next.sel = sel; }
+      self.setState(next);
+    };
+    var visible = backlog.filter(function (it) { return filter === 'all' || it.labels.indexOf(filter) >= 0; });
+    var selNum = s.sel !== undefined ? s.sel : (visible[0] ? visible[0].num : null);
+    var findIn = function (list, n) { for (var i = 0; i < list.length; i++) { if (list[i].num === n) { return i; } } return -1; };
+    var bi = findIn(backlog, selNum), qi = findIn(queue, selNum);
+    var store = this.issueStore || {};
+    var selIt = bi >= 0 ? backlog[bi] : (qi >= 0 ? queue[qi] : (selNum != null && store[selNum] ? store[selNum] : null));
+    var selAgent = null;
+    if (selIt && bi < 0 && qi < 0) { (s.snap || []).forEach(function (a) { if (a.num === selIt.num) { selAgent = a; } }); }
+
+    var nextSelAfter = function (n) {
+      var vis = visible.filter(function (x) { return x.num !== n; });
+      var idx = findIn(visible, n);
+      if (!vis.length) { return null; }
+      return vis[Math.min(Math.max(0, idx), vis.length - 1)].num;
+    };
+    var queueIt = function (it, top) {
+      var b = self.getBacklog().filter(function (x) { return x.num !== it.num; });
+      var q = self.getQueue().filter(function (x) { return x.num !== it.num; });
+      q = top ? [it].concat(q) : q.concat([it]);
+      self.exitThen(it.num, function () { setLists(b, q, nextSelAfter(it.num)); });
+      self.logEvt(it.num, it.title, 'you', top ? 'queued next by you' : 'queued by you');
+    };
+    var snoozeIt = function (it) {
+      var b = self.getBacklog().filter(function (x) { return x.num !== it.num; });
+      self.exitThen(it.num, function () { self.setState({ backlog: b, sel: nextSelAfter(it.num), snoozed: ((self.state || {}).snoozed || 0) + 1 }); });
+      self.logEvt(it.num, it.title, 'you', 'set aside by you');
+    };
+    var askIt = function (it) {
+      var ex = Object.assign({}, self.state && self.state.extra);
+      var q = it.read && it.read.q ? ' ' + it.read.q : ' Could you add steps to reproduce and what “done” looks like?';
+      ex[it.num] = (ex[it.num] || []).concat([{ who: 'you', when: 'now', text: 'Before we hand this to an agent:' + q, mine: true }]);
+      self.setState({ extra: ex });
+      self.logEvt(it.num, it.title, 'you', 'you asked the author for detail');
+    };
+    var moveQ = function (n, d) {
+      var q = self.getQueue().slice();
+      var i = findIn(q, n), j = i + d;
+      if (i < 0 || j < 0 || j >= q.length) { return; }
+      var t = q[i]; q[i] = q[j]; q[j] = t;
+      self.setState({ queue: q });
+    };
+    var unqueue = function (it) {
+      var q = self.getQueue().filter(function (x) { return x.num !== it.num; });
+      self.exitThen(it.num, function () { self.setState({ queue: q, backlog: [it].concat(self.getBacklog()) }); });
+      self.logEvt(it.num, it.title, 'you', 'moved back to backlog');
+    };
+    var startNow = function (it) {
+      self.startIssue(it);
+    };
+
+    var rows = visible.map(function (it) {
+      var on = it.num === selNum;
+      var cc = it.comments.length + (extra[it.num] || []).length;
+      return {
+        num: it.num, title: it.title,
+        labels: it.labels.map(function (l) { return fLabel(l, th); }),
+        meta: it.author + ' · ' + it.age + (cc ? ' · ' + cc + (cc === 1 ? ' comment' : ' comments') : ''),
+        current: on ? 'true' : 'false',
+        cls: s.exiting === it.num ? 'f-fall' : 'f-rise',
+        bg: on ? 'var(--popover)' : 'transparent',
+        bar: on ? 'var(--foreground)' : 'transparent',
+        pick: function () { self.setState({ sel: it.num }); }
+      };
+    });
+
+    var sel = null;
+    if (selIt) {
+      var rd = selIt.read || { clear: true, size: 'M', files: [] };
+      var pk = picks[selIt.num];
+      var cms = selIt.comments.concat(extra[selIt.num] || []);
+      var editing = s.editing && s.editing.num === selIt.num ? s.editing : null;
+      var replaceIssue = function (num, patch) {
+        var fix = function (list) { return list.map(function (x) { return x.num === num ? Object.assign({}, x, patch) : x; }); };
+        if (self.issueStore && self.issueStore[num]) { self.issueStore[num] = Object.assign({}, self.issueStore[num], patch); var sa = self.find(num); if (sa && patch.title) { sa.title = patch.title; } }
+        self.setState({ backlog: fix(self.getBacklog()), queue: fix(self.getQueue()), editing: null });
+      };
+      var focusLater = function (key) { self.later(function () { try { var el = self[key]; if (el) { el.focus({ preventScroll: true }); if (el.select && key === 'titleInputEl') { el.select(); } } } catch (e) { } }, 0); };
+      var drafts = s.cDrafts || {};
+      var cDraft = drafts[selIt.num] || '';
+      var post = function () {
+        var txt = (((self.state || {}).cDrafts || {})[selIt.num] || '').trim();
+        if (!txt) { return; }
+        var ex = Object.assign({}, (self.state || {}).extra);
+        ex[selIt.num] = (ex[selIt.num] || []).concat([{ who: 'you', when: 'now', text: txt, mine: true }]);
+        var d2 = Object.assign({}, (self.state || {}).cDrafts); d2[selIt.num] = '';
+        self.setState({ extra: ex, cDrafts: d2 });
+        self.logEvt(selIt.num, selIt.title, 'you', 'you commented');
+      };
+      var saveTitle = function () {
+        var t = ((self.state || {}).editing || {}).title;
+        if (!t || !t.trim()) { self.setState({ editing: null }); return; }
+        replaceIssue(selIt.num, { title: t.trim() });
+        self.logEvt(selIt.num, t.trim(), 'you', 'title edited by you');
+      };
+      var saveBody = function () {
+        var md = ((self.state || {}).editing || {}).body || '';
+        replaceIssue(selIt.num, { body: fMdToBody(md) });
+        self.logEvt(selIt.num, selIt.title, 'you', 'description edited by you');
+      };
+      var cancelEdit = function () { self.setState({ editing: null }); };
+      var mkOpt = function (n) {
+        var on = pk === n;
+        return { pressed: on ? 'true' : 'false', border: on ? 'var(--foreground)' : 'var(--input)', bg: on ? 'var(--muted)' : 'transparent', color: 'var(--foreground)' };
+      };
+      var o1 = mkOpt(1), o2 = mkOpt(2);
+      var answered = !rd.clear && !!pk;
+      sel = {
+        num: selIt.num, title: selIt.title, age: selIt.age, author: selIt.author,
+        where: bi >= 0 ? 'in backlog' : (qi >= 0 ? 'queued' : (selAgent ? 'running' : 'merged')),
+        inRunning: !!selAgent, isMerged: bi < 0 && qi < 0 && !selAgent,
+        runText: selAgent ? (selAgent.status === 'blocked' ? 'Running · has a question' : (selAgent.status === 'review' ? 'Running · ready for review' : 'Running · ' + ['planning', 'coding', 'testing', 'review'][selAgent.stage])) : '',
+        runDot: selAgent && (selAgent.status === 'blocked' || selAgent.status === 'review') ? 'var(--signal)' : 'var(--foreground)',
+        openAgent: function () { self.setState({ view: 'floor', focus: selIt.num, closing: null }); },
+        labels: selIt.labels.map(function (l) { return fLabel(l, th); }),
+        inBacklog: bi >= 0, inQueue: qi >= 0,
+        queueText: qi >= 0 ? 'Queued · ' + (qi === 0 ? 'next to start' : 'position ' + (qi + 1) + ' of ' + queue.length) : '',
+        clarity: rd.clear ? 'Ready to start' : (answered ? 'Question answered' : 'Has an open question'),
+        clarityDot: rd.clear || answered ? 'var(--diff-add-foreground)' : signal,
+        readBorder: rd.clear || answered ? 'var(--input)' : signal,
+        size: rd.size, files: rd.files,
+        hasQ: !rd.clear, q: rd.q || '', o1: rd.o1 || '', o2: rd.o2 || '',
+        o1Pressed: o1.pressed, o1Border: o1.border, o1Bg: o1.bg, o1Color: o1.color,
+        o2Pressed: o2.pressed, o2Border: o2.border, o2Bg: o2.bg, o2Color: o2.color,
+        pick1: function () { var p2 = Object.assign({}, picks); p2[selIt.num] = 1; self.setState({ picks: p2 }); },
+        pick2: function () { var p2 = Object.assign({}, picks); p2[selIt.num] = 2; self.setState({ picks: p2 }); },
+        note: notes[selIt.num] || '',
+        body: selIt.body.map(function (b) { return { isP: !!b.p, isCode: !!b.code, isList: !!b.list, text: b.p || b.code || '', items: b.list || [] }; }),
+        viewTitle: !(editing && editing.field === 'title'), editingTitle: !!(editing && editing.field === 'title'),
+        viewBody: !(editing && editing.field === 'body'), editingBody: !!(editing && editing.field === 'body'),
+        titleDraft: editing && editing.field === 'title' ? editing.title : '',
+        bodyDraft: editing && editing.field === 'body' ? editing.body : '',
+        startTitle: function () { self.setState({ editing: { num: selIt.num, field: 'title', title: selIt.title } }); focusLater('titleInputEl'); },
+        startBody: function () { self.setState({ editing: { num: selIt.num, field: 'body', body: fBodyToMd(selIt.body) } }); focusLater('bodyInputEl'); },
+        titleInput: function (e) { self.setState({ editing: Object.assign({}, (self.state || {}).editing, { title: e.target.value }) }); },
+        bodyInput: function (e) { self.setState({ editing: Object.assign({}, (self.state || {}).editing, { body: e.target.value }) }); },
+        titleKey: function (e) { if (e.key === 'Enter') { e.preventDefault(); saveTitle(); } else if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); } },
+        bodyKey: function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveBody(); } else if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); } },
+        saveTitle: saveTitle, saveBody: saveBody, cancelEdit: cancelEdit,
+        commentDraft: cDraft,
+        commentEmpty: !cDraft.trim(),
+        commentOp: cDraft.trim() ? 1 : 0.5,
+        commentInput: function (e) { var d2 = Object.assign({}, (self.state || {}).cDrafts); d2[selIt.num] = e.target.value; self.setState({ cDrafts: d2 }); },
+        commentKey: function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); post(); } },
+        postComment: post,
+        commentTitle: cms.length ? cms.length + (cms.length === 1 ? ' comment' : ' comments') : 'No comments yet',
+        comments: cms.map(function (c) {
+          return { who: c.who, when: c.when, text: c.text, initial: c.who.charAt(0).toUpperCase(),
+            avBg: c.mine ? 'var(--muted)' : 'var(--border)', avFg: 'var(--foreground)', bg: c.mine ? 'var(--popover)' : 'var(--card)' };
+        })
+      };
+    }
+
+
+    var fa = null;
+    if (focus != null) { for (var i = 0; i < snap.length; i++) { if (snap[i].num === focus) { fa = snap[i]; } } }
+    var f = null;
+    if (fa) {
+      var stTxt = fa.status === 'blocked' ? 'Has a question' : (fa.status === 'review' ? 'Ready for review' : (fa.paused ? 'Paused' : ['Planning', 'Coding', 'Testing', 'Review'][fa.stage]));
+      var lastAgent = null;
+      (fa.chat || []).forEach(function (m) { if (m.from === 'agent') { lastAgent = m; } });
+      f = {
+        num: fa.num, title: fa.title, area: fa.area, statusText: stTxt,
+        statusColor: 'var(--foreground)',
+        statusDot: (fa.status === 'blocked' || fa.status === 'review') ? signal : (fa.paused ? 'var(--muted-foreground)' : 'var(--foreground)'),
+        hasLast: !!lastAgent && !fa.typing, lastText: lastAgent ? lastAgent.text : '', lastCode: lastAgent ? lastAgent.code : '', lastHasCode: !!(lastAgent && lastAgent.code),
+        bar: F_STAGES.map(function (n, j) {
+          var fill = j < fa.stage ? 100 : (j === fa.stage ? (fa.status === 'review' ? 100 : Math.round(fa.prog * 100)) : 0);
+          return { name: n, fill: fill, color: j === fa.stage && fa.status !== 'working' ? signal : 'var(--foreground)', labelColor: j <= fa.stage ? 'var(--foreground)' : 'var(--muted-foreground)' };
+        }),
+        files: fa.files.map(function (x) { return { name: x.name, heat: Math.round(Math.max(4, x.heat * 100)), op: (0.45 + x.heat * 0.55).toFixed(2) }; }),
+        fileCount: Math.max(1, fa.files.length - 1),
+        blocked: fa.status === 'blocked', review: fa.status === 'review',
+        question: fa.question, a1: fa.a1, a2: fa.a2,
+        openIssue: function () { self.setState({ view: 'issues', sel: fa.num }); },
+        answerA: function () { self.sendChat(fa.num, fa.a1); },
+        answerB: function () { self.sendChat(fa.num, fa.a2); },
+        chat: (fa.chat || []).map(function (m) { return { text: m.text, code: m.code, hasCode: !!m.code, cls: m.from === 'you' ? 'f-bubble-you' : 'f-bubble-agent' }; }),
+        typing: !!fa.typing,
+        composerBorder: fa.status === 'blocked' ? signal : 'var(--input)',
+        placeholder: fa.status === 'blocked' ? 'Answer in your own words…' : (fa.status === 'review' ? 'Comment on the pull request…' : 'Steer the agent…'),
+        approve: function () { self.act(fa.num, 'approve'); },
+        changes: function () { self.act(fa.num, 'changes'); }
+      };
+    }
+
+    var wsTab = s.wsTab || 'spec';
+    var wsV = f ? fBuildWs(fa, s, self) : { files: [], file: { hunks: [] }, totals: '' };
+    var termV = f ? fTerm(fa) : { lines: [], running: false, status: '' };
+    termV.branch = f ? 'agent/' + fa.num + '-' + fa.area : '';
+    termV.dir = f ? 'agent-' + fa.num + '-' + fa.area : '';
+    termV.pauseLabel = termV.paused ? 'Resume agent' : 'Pause agent';
+    termV.pausePressed = termV.paused ? 'true' : 'false';
+    termV.togglePause = function (e) { if (e && e.stopPropagation) { e.stopPropagation(); } if (fa) { self.togglePause(fa.num); } };
+    var specV = f ? fOpenSpec(fa, s, self) : { docs: [], blocks: [], taskMeta: '', id: '', path: '' };
+    var g = s.ghost || null;
+    var merged = s.merged || 0;
+    var setView = function (v, fromKey) {
+      self.setState({ view: v });
+      if (fromKey) { try { var ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('f-seg') && self.rootEl) { self.rootEl.focus({ preventScroll: true }); } } catch (e) { } }
+    };
+    var stageNames = ['planning', 'coding', 'testing', 'review'];
+    var snapSorted = snap.slice().sort(function (p, q) {
+      var np = (p.status === 'blocked' || p.status === 'review') ? 0 : 1, nq = (q.status === 'blocked' || q.status === 'review') ? 0 : 1;
+      return np - nq;
+    });
+    var evAll = s.events || this.events || [];
+    var evFilter = 'all';
+    var nowT = Date.now();
+    var rel = function (t) { var d = Math.max(0, Math.round((nowT - t) / 1000)); return d < 10 ? 'now' : (d < 60 ? d + 's' : (d < 3600 ? Math.round(d / 60) + 'm' : Math.round(d / 3600) + 'h')); };
+    var evShown = evAll.filter(function (e) {
+      if (evFilter === 'needs') { return e.kind === 'question' || e.kind === 'pr'; }
+      if (evFilter === 'you') { return e.kind === 'you' || e.kind === 'merged'; }
+      if (evFilter === 'agents') { return e.kind !== 'you' && e.kind !== 'merged'; }
+      return true;
+    }).slice().reverse();
+    var logOpen = s.logOpen === true;
+    var seen = typeof s.seen === 'number' ? s.seen : evAll.length;
+    var unseen = logOpen ? 0 : Math.max(0, evAll.length - seen);
+    var openNum = function (n) {
+      var alive = snap.some(function (a) { return a.num === n; });
+      if (alive) { self.setState({ view: 'floor', focus: n }); }
+      else { self.setState({ view: 'issues', sel: n }); }
+    };
+    var draft = s.draft || '';
+    var send = function () {
+      var fnum = (self.state || {}).focus;
+      var txt = ((self.state || {}).draft || '').trim();
+      if (fnum == null || !txt) { return; }
+      self.sendChat(fnum, txt);
+      self.setState({ draft: '' });
+    };
+
+    return {
+      refs: refs,
+      themeVars: F_THEME_KEYS.map(function (k) { return '--' + k + ': ' + th[k] + ';'; }).join(' '),
+      scheme: th.dark ? 'dark' : 'light',
+      isDark: th.dark, isLight: !th.dark,
+      themeName: th.name,
+      themeAria: 'Switch to ' + (th.dark ? 'Latte' : 'Mocha') + ' theme',
+      toggleTheme: function () { self.setState({ theme: th.dark ? 'latte' : 'mocha' }); },
+      signal: signal,
+      queuePe: view === 'issues' && !peek ? 'auto' : 'none',
+      floorPe: view === 'floor' && !peek ? 'auto' : 'none',
+      queuePressed: view === 'issues' ? 'true' : 'false',
+      floorPressed: view === 'floor' ? 'true' : 'false',
+      queueTabBg: view === 'issues' ? 'var(--card)' : 'transparent',
+      floorTabBg: view === 'floor' ? 'var(--card)' : 'transparent',
+      queueTabFg: view === 'issues' ? 'var(--foreground)' : 'var(--muted-foreground)',
+      floorTabFg: view === 'floor' ? 'var(--foreground)' : 'var(--muted-foreground)',
+      queueTabShadow: view === 'issues' ? '0 0 0 1px var(--input), var(--shadow-sm)' : 'none',
+      floorTabShadow: view === 'floor' ? '0 0 0 1px var(--input), var(--shadow-sm)' : 'none',
+      backlogCount: backlog.length,
+      runningText: snap.length > cap ? snap.length + ' · limit ' + cap : snap.length + ' of ' + cap,
+      needsAria: needs.length + (needs.length === 1 ? ' agent needs' : ' agents need') + ' you',
+      needCount: needs.length,
+      hasNeeds: needs.length > 0,
+      mergedText: merged ? merged + ' merged this session' : '',
+      backlogMeta: backlog.length + ' open',
+      filters: F_FILTERS.map(function (fl) {
+        var on = filter === fl;
+        return { label: fl === 'all' ? 'All' : fl, pressed: on ? 'true' : 'false', bg: on ? 'var(--muted)' : 'transparent', color: 'var(--foreground)', border: on ? 'var(--foreground)' : 'var(--input)',
+          pick: function () { self.setState({ filter: fl, sel: undefined }); } };
+      }),
+      rows: rows,
+      backlogEmpty: rows.length === 0,
+      hasSel: !!sel, noSel: !sel,
+      sel: sel || { labels: [], files: [], body: [], comments: [] },
+      queueSel: function () { if (selIt && bi >= 0) { queueIt(selIt, false); } },
+      queueSelTop: function () { if (selIt && bi >= 0) { queueIt(selIt, true); } },
+      askSel: function () { if (selIt) { askIt(selIt); } },
+      snoozeSel: function () { if (selIt && bi >= 0) { snoozeIt(selIt); } },
+      runSel: function () { if (selIt && qi >= 0) { startNow(selIt); } },
+      topSel: function () { if (selIt && qi > 0) { var q = self.getQueue().filter(function (x) { return x.num !== selIt.num; }); self.setState({ queue: [selIt].concat(q) }); } },
+      unqueueSel: function () { if (selIt && qi >= 0) { unqueue(selIt); } },
+      noteInput: function (e) { if (!selIt) { return; } var n2 = Object.assign({}, (self.state || {}).notes); n2[selIt.num] = e.target.value; self.setState({ notes: n2 }); },
+      cap: cap,
+      capDown: function () { self.setState({ cap: Math.max(1, cap - 1) }); },
+      capUp: function () { self.setState({ cap: Math.min(8, cap + 1) }); },
+      autoAria: auto ? 'true' : 'false',
+      autoTrack: auto ? 'var(--foreground)' : 'var(--input)',
+      autoKnob: auto ? 14 : 0,
+      toggleAuto: function () { self.setState({ auto: !auto }); },
+      floorRows: snapSorted.map(function (a) {
+        var nd = a.status === 'blocked' || a.status === 'review';
+        return {
+          num: a.num, title: a.title,
+          dot: nd ? signal : (a.paused ? 'var(--muted-foreground)' : 'var(--foreground)'),
+          state: a.status === 'blocked' ? 'has a question' : (a.status === 'review' ? 'ready for review' : (a.paused ? 'paused' : stageNames[a.stage])),
+          stateColor: nd ? signal : 'var(--muted-foreground)',
+          segs: [0, 1, 2, 3].map(function (j) {
+            var fill = j < a.stage ? 100 : (j === a.stage ? (a.status === 'review' ? 100 : Math.round(a.prog * 100)) : 0);
+            return { fill: fill, color: nd && j === a.stage ? signal : 'var(--foreground)' };
+          }),
+          open: function () { self.setState({ view: 'floor', focus: a.num }); }
+        };
+      }),
+      queueLen: String(queue.length),
+      queueRows: queue.map(function (it, i) {
+        return {
+          num: it.num, title: it.title, pos: i + 1, size: (it.read || {}).size || 'M',
+          noteMark: notes[it.num] || picks[it.num] ? ' · notes' : '',
+          weight: it.num === selNum ? 600 : 500,
+          cls: s.exiting === it.num ? 'f-fall' : 'f-rise',
+          op: s.handing === it.num ? 0 : 1,
+          pick: function () { self.setState({ sel: it.num, view: 'issues' }); },
+          up: function () { moveQ(it.num, -1); },
+          down: function () { moveQ(it.num, 1); }
+        };
+      }),
+      queueEmpty: queue.length === 0,
+      noneRunning: snap.length === 0,
+      qFOpen: !!s.qOpenF, qFExpanded: s.qOpenF ? 'true' : 'false', qFRot: s.qOpenF ? 90 : 0,
+      qFToggle: function () { self.setState({ qOpenF: !(self.state || {}).qOpenF }); },
+      qIOpen: s.qOpenI !== false, qIExpanded: s.qOpenI !== false ? 'true' : 'false', qIRot: s.qOpenI !== false ? 90 : 0,
+      qIToggle: function () { self.setState({ qOpenI: (self.state || {}).qOpenI === false }); },
+      runningSummary: snap.length + ' running' + (needs.length ? ' · ' + needs.length + ' need' + (needs.length === 1 ? 's' : '') + ' you' : ''),
+      agentRows: snapSorted.map(function (a) {
+        var nd = a.status === 'blocked' || a.status === 'review';
+        var on = focus === a.num;
+        return {
+          num: a.num, title: a.title,
+          dot: nd ? signal : (a.paused ? 'var(--muted-foreground)' : 'var(--foreground)'),
+          state: a.status === 'blocked' ? 'has a question' : (a.status === 'review' ? 'ready for review' : (a.paused ? 'paused' : stageNames[a.stage])),
+          bg: on ? 'var(--muted)' : 'transparent', current: on ? 'true' : 'false',
+          segs: [0, 1, 2, 3].map(function (j) {
+            var fill = j < a.stage ? 100 : (j === a.stage ? (a.status === 'review' ? 100 : Math.round(a.prog * 100)) : 0);
+            return { fill: fill, color: nd && j === a.stage ? signal : 'var(--foreground)' };
+          }),
+          open: function () { self.setState({ view: 'floor', focus: a.num, closing: null }); }
+        };
+      }),
+      hasFocus: !!f,
+      hasPanel: !!f,
+      hasWs: !!f && !!s.wsMounted,
+      ws: wsV,
+      toggleExpand: function () { self.toggleExpand(); },
+      panelCls: s.closing === 'panel' ? 'f-slide-out' : (s.fromWs ? '' : 'f-slide'),
+      mCls: s.closing === 'ws' ? 'f-dismiss' : '',
+      mClip: s.clip || 'none',
+      mBg: s.morph || s.expanded ? 'var(--card)' : 'transparent',
+      mShadow: s.expanded && !s.morph ? 'var(--shadow-lg)' : 'none',
+      mTrans: s.morph && s.mphase === 1 && !this.reduced ? 'clip-path var(--dur-spatial) var(--ease-spatial)' : 'none',
+      pOp: s.expanded ? 0 : 1,
+      pPe: s.expanded || s.morph ? 'none' : 'auto',
+      pHidden: s.expanded ? 'true' : 'false',
+      pTrans: s.morph === 'expand' && s.mphase === 1 ? 'opacity .12s linear 0s' : (s.morph === 'collapse' ? 'opacity .12s linear .24s' : 'none'),
+      wOp: s.expanded ? 1 : 0,
+      wPe: s.expanded && !s.morph ? 'auto' : 'none',
+      wHidden: s.expanded ? 'false' : 'true',
+      wTrans: s.morph === 'expand' && s.mphase === 1 ? 'opacity .24s linear .12s' : (s.morph === 'collapse' ? 'opacity .24s linear 0s' : 'none'),
+      tabChanges: wsTab === 'changes', tabTerminal: wsTab === 'terminal', tabSpec: wsTab === 'spec',
+      term: termV, spec: specV,
+      termDraft: s.termDraft || '',
+      termFocus: function () { try { if (self.termInputEl && document.activeElement !== self.termInputEl) { self.termInputEl.focus({ preventScroll: true }); } } catch (e) { } },
+      termInput: function (e) { self.histIdx = null; self.setState({ termDraft: e.target.value }); },
+      termKey: function (e) {
+        if (!fa) { return; }
+        var hist = termV.history || [];
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var txt = (self.state || {}).termDraft || '';
+          self.histIdx = null;
+          self.setState({ termDraft: '' });
+          self.runCmd(fa.num, txt);
+        } else if (e.key === 'ArrowUp' && hist.length) {
+          e.preventDefault();
+          self.histIdx = self.histIdx == null ? hist.length - 1 : Math.max(0, self.histIdx - 1);
+          self.setState({ termDraft: hist[self.histIdx] });
+        } else if (e.key === 'ArrowDown' && self.histIdx != null) {
+          e.preventDefault();
+          self.histIdx += 1;
+          if (self.histIdx >= hist.length) { self.histIdx = null; self.setState({ termDraft: '' }); }
+          else { self.setState({ termDraft: hist[self.histIdx] }); }
+        } else if (e.key === 'l' && e.ctrlKey) {
+          e.preventDefault();
+          self.runCmd(fa.num, 'clear');
+        }
+      },
+      wsTabs: [['spec', 'Spec', specV.taskMeta, false], ['changes', 'Changes', wsV.totals, wsV.live], ['terminal', 'Terminal', termV.running ? '' : termV.lines.length + ' lines', termV.running]].map(function (t) {
+        var on = wsTab === t[0];
+        return { label: t[1], meta: t[2], live: !!t[3], selected: on ? 'true' : 'false', bar: on ? 'var(--foreground)' : 'transparent', color: on ? 'var(--foreground)' : 'var(--muted-foreground)', weight: on ? 600 : 500,
+          pick: function () { self.setState({ wsTab: t[0] }); } };
+      }),
+      f: f || { bar: [], files: [] },
+      closeFocus: function () { self.closeFocus(); },
+      hasGhost: !!g,
+      g: g || {},
+      logOpen: logOpen,
+      logW: logOpen ? 340 : 0,
+      logVis: logOpen ? 'visible' : 'hidden',
+      logVisDelay: logOpen ? '0s' : '.36s',
+      logHidden: logOpen ? 'false' : 'true',
+      logPressed: logOpen ? 'true' : 'false',
+      logAria: unseen > 0 ? 'Activity, ' + unseen + ' new' : 'Activity',
+      logBg: logOpen ? 'var(--popover)' : 'transparent',
+      logBorder: logOpen ? 'var(--foreground)' : 'var(--input)',
+      hasUnseen: unseen > 0,
+      unseen: unseen,
+      toggleLog: function () { self.setState({ logOpen: !logOpen, seen: evAll.length }); },
+      evFilters: [['all', 'All'], ['needs', 'Needs you']].map(function (p) {
+        var on = evFilter === p[0];
+        return { label: p[1], pressed: on ? 'true' : 'false', bg: on ? 'var(--muted)' : 'transparent', color: 'var(--foreground)', border: on ? 'var(--foreground)' : 'var(--input)',
+          pick: function () { self.setState({ evFilter: p[0] }); } };
+      }),
+      events: evShown.map(function (e) {
+        var nd = e.kind === 'question' || e.kind === 'pr';
+        var mine = e.kind === 'you';
+        return {
+          num: e.num, title: e.title, text: e.text, when: rel(e.t),
+          color: 'var(--foreground)',
+          dotBg: e.kind === 'merged' ? 'var(--diff-add-foreground)' : (nd ? signal : (mine ? 'transparent' : 'var(--muted-foreground)')),
+          dotBorder: e.kind === 'merged' ? 'var(--diff-add-foreground)' : (nd ? signal : (mine ? 'var(--foreground)' : 'var(--muted-foreground)')),
+          open: function () { openNum(e.num); }
+        };
+      }),
+      draft: draft,
+      draftInput: function (e) { self.setState({ draft: e.target.value }); },
+      draftKey: function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } },
+      sendDraft: send,
+      toQueue: function () { setView('issues'); },
+      toFloor: function () { setView('floor'); },
+      onKeyDown: function (e) {
+        var tag = e.target && e.target.tagName;
+        if (tag === 'TEXTAREA' || tag === 'INPUT') { return; }
+        if (e.metaKey || e.ctrlKey || e.altKey) { return; }
+        if (e.key === '1') { setView('issues', true); return; }
+        if (e.key === '2') { setView('floor', true); return; }
+        if (e.key === 'a') { self.setState({ logOpen: !logOpen, seen: evAll.length }); return; }
+        if (e.key === 'Escape') { if ((self.state || {}).expanded) { self.toggleExpand(); } else { self.closeFocus(); } return; }
+        if (e.key === 'e' && view === 'floor' && focus != null) { self.toggleExpand(); return; }
+        if (e.key === 'z' && view === 'floor') {
+          var now = Date.now();
+          self.zKeys = (self.zKeys || []).filter(function (t0) { return now - t0 < 1200; }).concat([now]);
+          if (self.zKeys.length >= 3) { self.zKeys = []; self.catPreview = !self.catPreview; }
+          return;
+        }
+        if (view !== 'issues') { return; }
+        var idx = findIn(visible, selNum);
+        if (e.key === 'j' && visible.length) { self.setState({ sel: visible[Math.min(visible.length - 1, idx + 1)].num }); }
+        else if (e.key === 'k' && visible.length) { self.setState({ sel: visible[Math.max(0, idx - 1)].num }); }
+        else if (e.key === 'q' && selIt && bi >= 0) { queueIt(selIt, false); }
+      },
+      onKeyUp: function () { },
+      angledPressed: preset === 'angled' ? 'true' : 'false',
+      overheadPressed: preset === 'overhead' ? 'true' : 'false',
+      angledBg: preset === 'angled' ? 'var(--card)' : 'transparent',
+      overheadBg: preset === 'overhead' ? 'var(--card)' : 'transparent',
+      angledShadow: preset === 'angled' ? '0 0 0 1px var(--input)' : 'none',
+      overheadShadow: preset === 'overhead' ? '0 0 0 1px var(--input)' : 'none',
+      angledFg: preset === 'angled' ? 'var(--foreground)' : 'var(--muted-foreground)',
+      overheadFg: preset === 'overhead' ? 'var(--foreground)' : 'var(--muted-foreground)',
+      setAngled: function () { self.setState({ preset: 'angled' }); },
+      setOverhead: function () { self.setState({ preset: 'overhead' }); },
+      canvasClick: function (ev) {
+        var hitN = self.hit(ev);
+        var ca = self.catAt;
+        if (hitN == null && ca) {
+          try {
+            var rr = self.canvas.getBoundingClientRect(), kk = rr.width / (self.canvas.offsetWidth || rr.width) || 1;
+            var mx = (ev.clientX - rr.left) / kk, my = (ev.clientY - rr.top) / kk;
+            if (Math.abs(mx - ca.x) < 66 * ca.sc && Math.abs(my - ca.y + 4 * ca.sc) < 38 * ca.sc) { self.petCat(); return; }
+          } catch (e) { }
+        }
+        if (hitN == null && ev.detail === 3) { self.catPreview = !self.catPreview; return; }
+        if (hitN == null) { self.closeFocus(); } else { self.setState({ focus: hitN, closing: null }); }
+      },
+      canvasMove: function (ev) {
+        self.hover = self.hit(ev);
+        try { var r = self.canvas.getBoundingClientRect(), k = r.width / (self.canvas.offsetWidth || r.width) || 1; self.mouse = { x: (ev.clientX - r.left) / k, y: (ev.clientY - r.top) / k }; } catch (e) { }
+      },
+      canvasLeave: function () { self.hover = null; }
+    };
+  }
+}
+
+</script>
+</body>
+</html>
