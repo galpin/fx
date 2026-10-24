@@ -19,12 +19,13 @@ type Props = {
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
   onCreate: (fields: { title: string; body: string }) => Promise<boolean>
+  composing: boolean
+  onCompose: (composing: boolean) => void
 }
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onCreate }: Props) {
-  const [composing, setComposing] = useState(false)
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const issue = issues.find((i) => i.number === selected) ?? null
@@ -39,7 +40,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
         <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-5">
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
           <span className="flex-1 text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
-          <Button variant="outline" onClick={() => setComposing(true)} className="border-input bg-transparent text-[13px]">
+          <Button variant="outline" onClick={() => onCompose(true)} className="border-input bg-transparent text-[13px]">
             <Plus strokeWidth={2} />
             New issue
           </Button>
@@ -50,7 +51,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
               <button
                 type="button"
                 onClick={() => {
-                  setComposing(false)
+                  onCompose(false)
                   onSelect(i.number)
                 }}
                 aria-current={i.number === selected}
@@ -83,8 +84,8 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
       <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-x-clip">
         {composing ? (
           <Composer
-            onCancel={() => setComposing(false)}
-            onCreate={(fields) => onCreate(fields).then((ok) => ok && setComposing(false))}
+            onCancel={() => onCompose(false)}
+            onCreate={(fields) => onCreate(fields).then((ok) => ok && onCompose(false))}
           />
         ) : issue ? (
           <Reader

@@ -11,4 +11,4 @@
 - [x] 3.1 `just ui`; `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `openspec validate add-ui-issue-creation --strict` pass.
 - [x] 3.2 Run the design-language check on changed files and fix every error.
 - [ ] 3.3 Compare the composer states listed under Fidelity, in Latte and Mocha.
-- [ ] 3.4 Verify keyboard access, and that a failed create keeps the typed text.
+- [x] 3.4 Verify keyboard access, and that a failed create keeps the typed text. The `IssueComposerCreateFails` story resolves `onCreate` false, and the issue hotkeys do nothing while composing.

@@ -37,6 +37,7 @@ export function App() {
   }, [refetch])
   const activity = useEvents(refetch)
   const [picked, setPicked] = useState<number | null>(null)
+  const [composing, setComposing] = useState(false)
   const backlog = issues.filter(inBacklog)
   const queued = issues.filter(inQueue)
   const selected = picked ?? backlog[0]?.number ?? null
@@ -102,9 +103,9 @@ export function App() {
     '2': () => setView('agents'),
     a: activity.toggle,
     'Ctrl+`': toggleShell,
-    j: () => view === 'issues' && move(1),
-    k: () => view === 'issues' && move(-1),
-    q: () => view === 'issues' && at >= 0 && selected !== null && !triaging.includes(selected) && queue(selected),
+    j: () => view === 'issues' && !composing && move(1),
+    k: () => view === 'issues' && !composing && move(-1),
+    q: () => view === 'issues' && !composing && at >= 0 && selected !== null && !triaging.includes(selected) && queue(selected),
     e: () => focused && toggleWorkspace(),
     z: () => {
       if (view !== 'agents') return
@@ -215,6 +216,8 @@ export function App() {
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
                 onCreate={(fields) => act('issues', 'POST', fields)}
+                composing={composing}
+                onCompose={setComposing}
               />
               <aside
                 aria-label="Running and queue"
