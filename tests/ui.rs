@@ -483,6 +483,7 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
     assert_eq!(status, 500);
     assert!(exiting.elapsed() < std::time::Duration::from_secs(3));
 
+    let job = format!("sleep {}", 1000 + std::process::id());
     send(&http, &base, &token, "POST", "/api/runs/12/shell", "{}");
     let mut next = sse(&base, &token, "/api/runs/12/shell", None);
     send(
@@ -491,7 +492,7 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
         &token,
         "POST",
         "/api/runs/12/shell/input",
-        r#"{"data":"sleep 308 & echo started\r"}"#,
+        &json!({ "data": format!("{job} & echo started\r") }).to_string(),
     );
     let mut seen = String::new();
     while !seen.contains("started\r\n") {
@@ -501,7 +502,8 @@ fn serves_the_diff_and_a_shell_in_the_worktree() {
     fx.0.wait().unwrap();
     let running = || {
         std::process::Command::new("pgrep")
-            .args(["-f", "sleep 308"])
+            .args(["-f", &job])
+            .stdout(std::process::Stdio::null())
             .status()
             .unwrap()
             .success()
