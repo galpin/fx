@@ -2,7 +2,7 @@
 
 ### Requirement: The cost ledger
 
-Every attempt's cost SHALL also be appended, as a flat line, to `~/.factory/costs.jsonl`: time, project, issue, attempt, stage, role, agent, model, tier, US dollars, seconds, outcome and the fx build. The fx build SHALL be the commit `fx` was built from, as a short SHA with `-dirty` appended when the tree had uncommitted changes, or the package version when built without git. The same value SHALL be recorded on the attempt's `attempt_ended` event, so the ledger is append-only and SHALL be rebuildable from the event log.
+Every attempt's cost SHALL also be appended, as a flat line, to `~/.factory/costs.jsonl`: time, project, issue, attempt, stage, role, agent, model, tier, US dollars, seconds, outcome and the fx build. The fx build SHALL be the commit `fx` was built from, as a short SHA with `-dirty` appended when the tree had uncommitted changes, or the package version when built without git. The ledger SHALL be append-only and SHALL be rebuildable from the event log. The same fx build SHALL be recorded on the attempt's `attempt_ended` event.
 
 #### Scenario: An attempt ends
 - **WHEN** a bot's attempt ends
