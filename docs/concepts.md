@@ -416,13 +416,15 @@ Two changes **overlap** when their footprints share a requirement or a file. The
 
 **Cost** is what bots actually spent, recorded for each attempt in the **cost ledger**, `~/.factory/costs.jsonl`: one file for every project, one JSON object per line.
 
-The **estimate** is the range worked out at proposing. It goes on the `proposed` event, not in the ledger: `low`, `high` and the method that made it, or an explicit record that there was no estimate yet. An older `proposed` event that predates this record has no estimate field, which is different from no estimate yet.
+The **estimate** is the range worked out at proposing. It goes on the `proposed` event: `low`, `high` and the method that made it, or an explicit record that there was no estimate yet. A range also gets its own line in the ledger, so it can be compared with what the change cost. An older `proposed` event that predates this record has no estimate field, which is different from no estimate yet.
 
 ```json
 {"at":1792504931000,"project":"galpin/mekanoids","issue":12,"attempt":3,"stage":"build","role":"builder","agent":"claude","model":"opus","tier":"strong","usd":1.84,"secs":312,"outcome":"done","fx":"3f9c1ab","tokens":{"input":182000,"output":9400,"cache_read":640000,"cache_write":21000},"model_id":"claude-opus-4-5"}
+{"at":1792503667000,"project":"galpin/mekanoids","issue":12,"estimate":{"low":0.9,"high":2.7}}
 ```
 
 - **A line per attempt,** written when the attempt ends.
+- **A line per estimate,** written when a proposal is recorded in a project with five or more merged changes. It holds the time, project and issue, and the `low` and `high` of the estimate in US dollars. A revised proposal adds another, and the newest is the one in force. It is not spending: per-issue cost, totals and the estimate itself ignore it. `jq 'select(has("estimate"))'` picks these lines out.
 - **The fx build is on every line.** `fx` is the commit the binary was built from, as a short SHA with `-dirty` appended when the tree had uncommitted changes, or the package version when built without git. Prompts and bundled skills ship inside the binary, so this tells a change in fx from a harder issue. It matches the commit `evals/results.tsv` records. The dirty marker is as of the last build, not of the tree now. An empty `fx` means the line was written before it was recorded.
 - **Append only.** Money spent is a fact; a line is never edited or removed.
 - **Costs only.** The event log stays the source of truth. Each line points back to it by project, issue and attempt number, and the ledger can be rebuilt from the log. A dropped and restarted issue keeps its attempt numbers counting up, so its two changes' lines stay apart.

@@ -119,6 +119,106 @@ fn proposes_then_waits_for_approval_without_a_terminal() {
     );
 }
 
+fn merged_history(sandbox: &Sandbox, changes: u64) {
+    let mut events = String::new();
+    let mut costs = String::new();
+    for issue in 1..=changes {
+        events.push_str(&format!(
+            "{{\"at\":1,\"project\":\"test/app\",\"issue\":{issue},\"type\":\"merged\",\"commit\":\"c\"}}\n"
+        ));
+        costs.push_str(&format!(
+            "{{\"at\":1,\"project\":\"test/app\",\"issue\":{issue},\"attempt\":1,\"stage\":\"build\",\"role\":\"builder\",\"agent\":\"claude\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":2.0,\"secs\":1,\"outcome\":\"done\"}}\n"
+        ));
+    }
+    costs.push_str(
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"attempt\":1,\"stage\":\"triage\",\"role\":\"triager\",\"agent\":\"claude\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":0.4,\"secs\":1,\"outcome\":\"done\"}\n",
+    );
+    std::fs::write(sandbox.home.join("events.jsonl"), events).unwrap();
+    std::fs::write(sandbox.home.join("costs.jsonl"), costs).unwrap();
+}
+
+fn ledger(sandbox: &Sandbox) -> Vec<Value> {
+    std::fs::read_to_string(sandbox.home.join("costs.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+fn estimate_lines(sandbox: &Sandbox) -> Vec<Value> {
+    ledger(sandbox)
+        .into_iter()
+        .filter(|l| l.get("estimate").is_some())
+        .collect()
+}
+
+#[test]
+fn proposing_with_five_merged_changes_records_the_estimate_and_totals_ignore_it() {
+    let sandbox = sandbox(json!([ready_bug(), proposer(), proposer()]));
+    merged_history(&sandbox, 5);
+    let before = text(&sandbox.fx(&["issues"]));
+    assert!(before.contains("$0.40"), "{before}");
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let lines = estimate_lines(&sandbox);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["project"], "test/app");
+    assert_eq!(lines[0]["issue"], 12);
+    assert_eq!(lines[0]["estimate"]["low"], 1.0);
+    assert_eq!(lines[0]["estimate"]["high"], 3.0);
+    let proposed: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "proposed")
+        .collect();
+    assert_eq!(proposed[0]["estimate"]["low"], 1.0);
+    assert_eq!(proposed[0]["estimate"]["high"], 3.0);
+    let spent: f64 = ledger(&sandbox)
+        .iter()
+        .filter(|l| l["issue"] == 12)
+        .filter_map(|l| l["usd"].as_f64())
+        .sum();
+    let after = text(&sandbox.fx(&["issues"]));
+    assert!(after.contains(&format!("${spent:.2}")), "{after}");
+    assert!(
+        text(&out).contains("estimate $1.00 to $3.00"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn a_revised_proposal_adds_a_second_estimate_line() {
+    let sandbox = sandbox(json!([ready_bug(), proposer(), proposer()]));
+    merged_history(&sandbox, 5);
+    assert!(sandbox.fx(&["go", "12"]).status.success());
+    let revised = "{\"at\":9,\"project\":\"test/app\",\"issue\":12,\"type\":\"revised\",\"notes\":\"smaller\"}\n";
+    let path = sandbox.home.join("events.jsonl");
+    let mut events = std::fs::read_to_string(&path).unwrap();
+    events.push_str(revised);
+    std::fs::write(&path, events).unwrap();
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let lines = estimate_lines(&sandbox);
+    assert_eq!(lines.len(), 2, "{}", text(&out));
+    assert_eq!(lines[0]["estimate"], lines[1]["estimate"]);
+}
+
+#[test]
+fn proposing_with_fewer_than_five_merged_changes_records_no_estimate() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    merged_history(&sandbox, 4);
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(estimate_lines(&sandbox).is_empty());
+    let proposed: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "proposed")
+        .collect();
+    assert_eq!(proposed[0]["estimate"]["kind"], "unavailable");
+}
+
 #[test]
 fn records_the_base_commit_and_the_fx_build() {
     let sandbox = sandbox(json!([ready_bug(), proposer()]));

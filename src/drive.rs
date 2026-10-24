@@ -527,7 +527,7 @@ impl Steps<'_> {
             &worktree,
             &format!("docs(openspec): propose {}", propose.proposal),
         )?;
-        self.ctx.log.append(
+        self.ctx.log.propose(
             self.number,
             Event::Proposed {
                 proposal: propose.proposal.clone(),
