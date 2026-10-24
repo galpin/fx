@@ -210,11 +210,11 @@ export function App() {
             </div>
           </section>
           {shellStarted && (
-            <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20 flex items-end justify-end">
+            <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20">
               <section
                 role="dialog"
                 aria-label="Terminal"
-                className="pointer-events-auto flex h-[min(28rem,100%)] w-[min(52rem,100%)] flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
+                className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
               >
                 <div className="flex min-h-14 items-center justify-between border-b border-border py-2 pl-4 pr-3">
                   <h2 className="m-0 text-base font-semibold">Terminal</h2>

@@ -118,7 +118,7 @@ Copy is short, sentence case, no exclamation marks, never explains the UI to the
 - **Agents view:** floor canvas · Running/Queue panel (same component as in Issues, queue collapsed) · view toggle (angled/overhead icons). With nothing running or queued, the floor shows "Queue an issue to start an agent." and a Go to Issues button.
 - **Agent panel:** 360px, header row 56px identical to the workspace header (issue link, open-workspace, close), then title, status, stages, latest message.
 - **Workspace:** morphs out of the panel; header with issue link, title, status, change summary, approve when ready, back-to-panel, close; tabs Spec (file list, then the document in a centred 680px column) · Changes · Terminal.
-- **Terminal:** the project shell as a modal card like the agent panel, anchored bottom right of the floor on every view, up to 52rem by 28rem, with a header and a close button. It floats over the view without resizing it. Closing it keeps the shell running. `Esc` goes to the shell and never closes it.
+- **Terminal:** the project shell as a modal card like the agent panel, centred over the floor on every view at the size of the open workspace, with a header and a close button. It floats over the view without resizing it. Closing it keeps the shell running. `Esc` goes to the shell and never closes it.
 - **Activity:** docked right, 340px, slides over the content below 1100px.
 
 ## Behaviour at scale

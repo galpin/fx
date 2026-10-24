@@ -6,7 +6,7 @@ The Terminal tab is a shell only inside a change's worktree, so the UI has nowhe
 
 - `/api/shell`, `/api/shell/input` and `/api/shell/resize` behave like the routes under `/api/runs/:n/shell`, with the project root as the working directory. `POST /api/shell` returns the path, home shown as `~`.
 - One session lives as long as `fx ui`. Opening attaches to it, closing detaches, and it replays recent output to a second open.
-- A header toggle and the shortcut `Ctrl` + `` ` `` open the Terminal as a modal card like the agent panel, anchored bottom right of the floor on every view, without moving or resizing the view.
+- A header toggle and the shortcut `Ctrl` + `` ` `` open the Terminal as a modal card like the agent panel, centred over the floor at the size of the open workspace on every view, without moving or resizing the view.
 - The header toggle shows a dot when the shell printed output the person has not seen. Opening the drawer clears it.
 - The `Terminal` component takes the route instead of a run number, so the drawer and the Terminal tab share it. The Terminal tab behaves as before.
 
