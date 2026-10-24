@@ -82,7 +82,7 @@ One timebase of 120ms.
 | Scene | 480ms | same as spatial | Issues ⇄ Agents |
 
 - Exits are the entrance keyframes played in reverse. Spatial curves are symmetric, so reverse is exact.
-- Four things move at rest. "Needs you" pulses every 2.2s. In the Running list, a change an agent is working on shows its current-stage segment as a faint Teal track. A solid Teal band sweeps across it left to right every 1920ms (four scene steps). Under reduced motion the band is gone and the track stays. Every 40s the header mark's four dots gather and settle once, over 960ms (two scene steps). Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
+- Four things move at rest. "Needs you" pulses every 2.2s. In the Running list, a change an agent is working on shows its current-stage segment as a faint Teal track. A solid Teal band sweeps across it left to right every 1920ms (four scene steps). Under reduced motion the band is gone and the track stays. The header mark is an isometric cube of three faces. Every 40s each face moves 2px away from the centre and shrinks to 80%, then returns, over 960ms (two scene steps). Moving the pointer onto the mark or repo name plays the same motion. A swarm an agent is working on is Teal with a stronger glow, turns at 2.8 times the base speed, and swells twice as fast and twice as far. Swarms of stopped or failed changes turn at 40% of the base speed, their particles at 45% opacity.
 - Reduced motion: no movement; state changes instantly.
 
 ## Glossary (enforced)
