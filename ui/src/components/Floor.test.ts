@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { step, sync, type S } from '@/components/Floor'
+import { CAT_AT, step, sync, type S } from '@/components/Floor'
 import { issue as sample, run } from '@/lib/fixtures'
 import type { Run } from '@/lib/runs'
 
@@ -77,4 +77,11 @@ test('many changes that need you still leave the running ones their own rows on 
   const zs = s.swarms.map((w) => w.z)
   expect(new Set(zs).size).toBe(7)
   expect(Math.max(...zs)).toBeLessThanOrEqual(6)
+})
+
+test('running changes make room at the back while the cat sleeps', () => {
+  const s = { ...state(), reduced: true, catPreview: true }
+  sync(s, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => run(n)), [], new Map(), null, false)
+  step(s, 0.016)
+  expect(Math.max(...s.swarms.map((w) => w.z))).toBeLessThanOrEqual(CAT_AT.z - 1)
 })
