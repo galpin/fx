@@ -74,7 +74,7 @@ export function underCat(s: CatState, x: number, y: number): boolean {
   return !!at && Math.abs(x - at.x) < 66 * at.sc && Math.abs(y - at.y + 4 * at.sc) < 38 * at.sc
 }
 
-export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg: CatColours, W: number, H: number, dt: number) {
+export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, at: { x: number; z: number }, cfg: CatColours, W: number, H: number, dt: number) {
   let cat = s.cat
   if (s.catPreview && (!cat || cat.state === 'leaving')) {
     const parts = SHAPE.map((p) => ({ x: Math.random() * W, y: H * (0.35 + Math.random() * 0.5), vx: 0, vy: 0, ox: p[0], oy: p[1], tag: p[2], r: Math.random() }))
@@ -85,8 +85,8 @@ export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg
   }
   if (!cat) return
   cat.t += dt
-  const C = P(0, 3, 0.02)
-  const sc = C.s * 1.15
+  const C = P(at.x, at.z, 0.02)
+  const sc = C.s * 0.8
   s.catAt = cat.state !== 'leaving' ? { x: C.x, y: C.y, sc } : null
   cat.purr = Math.max(0, cat.purr - dt)
   const purr = s.reduced ? 0 : Math.min(1, cat.purr / 0.3)
@@ -95,7 +95,6 @@ export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg
   if (m && cat.state !== 'leaving' && Math.abs(m.x - C.x) < 70 * sc && Math.abs(m.y - C.y) < 40 * sc && cat.twitch <= 0) cat.twitch = 0.36
   cat.twitch = Math.max(0, cat.twitch - dt)
   const tw = cat.twitch > 0 ? Math.sin(((0.36 - cat.twitch) / 0.36) * Math.PI) : 0
-  const exit = P(-3.7, 1.6, 0.32)
   let done = true
   ctx.lineCap = 'round'
   cat.parts.forEach((p, j) => {
@@ -103,8 +102,8 @@ export function drawCat(ctx: CanvasRenderingContext2D, s: CatState, P: Proj, cfg
     let ty: number
     let alpha: number
     if (cat.state === 'leaving') {
-      tx = exit.x + (p.r - 0.5) * 30
-      ty = exit.y + (p.r - 0.5) * 12
+      tx = C.x + (p.r - 0.5) * 30
+      ty = C.y + (p.r - 0.5) * 12
       alpha = Math.max(0, 1 - cat.t / 0.96)
     } else {
       let ox = p.ox

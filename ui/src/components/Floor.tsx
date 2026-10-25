@@ -3,8 +3,9 @@ import { drawCat, petCat, tint, underCat, type Cat, type CatColours, type P, typ
 import type { Issue } from '@/lib/issues'
 import { LANES, needsYou, working, type Run } from '@/lib/runs'
 
-const HALF = LANES.length
-const DEPTH = 6
+export const HALF = LANES.length
+export const DEPTH = 6
+export const CAT_AT = { x: HALF - 0.9, z: DEPTH - 0.8 }
 const FIT = HALF + 1.1
 const TX = -0.55
 const DECK_X = -HALF - 0.85
@@ -346,7 +347,7 @@ function draw(canvas: HTMLCanvasElement, s: S, t: number) {
   drawFloor(ctx, P, cfg, s.band)
   drawTrails(ctx, s, P, cfg)
   drawDeck(ctx, s, P, cfg, dt)
-  drawCat(ctx, s, P, cfg, G.W, G.H, dt)
+  drawCat(ctx, s, P, CAT_AT, cfg, G.W, G.H, dt)
   const order = s.swarms.slice().sort((p, q) => q.z - p.z)
   for (const w of order) drawSwarm(ctx, s, P, cfg, w, dt)
 }
