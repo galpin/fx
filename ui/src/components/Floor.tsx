@@ -5,14 +5,16 @@ import { LANES, needsYou, working, type Run } from '@/lib/runs'
 
 export const HALF = LANES.length
 export const DEPTH = 6
-export const CAT_AT = { x: HALF - 0.9, z: DEPTH - 0.8 }
+export const CAT_AT = { x: HALF - 0.9, z: DEPTH - 1 }
+const BACK_ROW = 5.7
+const CAT_CLEARANCE = 1.1
 const FIT = HALF + 1.1
 const TX = -0.55
 const DECK_X = -HALF - 0.85
 const LANDING = { x: -HALF + 0.3, z: 1.6 }
 const PROGRESS = 0.35
-const ANGLED = 0.7
-const OVERHEAD = 1.22
+export const ANGLED = 0.7
+export const OVERHEAD = 1.22
 const LABEL_TITLES_UP_TO = 5
 
 const LANE_NAMES = LANES.map((l) => l[0].toUpperCase() + l.slice(1))
@@ -222,8 +224,10 @@ export function swarm(issue: Card, lane: number, needs: boolean, working: boolea
 }
 
 function geo(canvas: HTMLCanvasElement, c: Cam): Geo | null {
-  const W = canvas.offsetWidth
-  const H = canvas.offsetHeight
+  return geoFor(canvas.offsetWidth, canvas.offsetHeight, c)
+}
+
+function geoFor(W: number, H: number, c: Cam): Geo | null {
   if (!W || !H) return null
   const sp = Math.sin(c.pitch)
   const cp = Math.cos(c.pitch)
@@ -257,6 +261,12 @@ function proj(c: Cam, G: Geo, x: number, z: number, y = 0): P {
   return { x: c.ax! + (rx / zc) * G.F, y: c.ay! - (yc / zc) * G.F, s: Math.max(0.35, Math.min(1.6, 8 / zc)) }
 }
 
+export function restingProjection(W: number, H: number, pitch: number): Proj {
+  const c: Cam = { tx: TX, tz: DEPTH / 2, pitch, dist: 11, ax: null, ay: null }
+  const G = geoFor(W, H, c)!
+  return (x, z, y = 0) => proj(c, G, x, z, y)
+}
+
 function hit(s: S, G: Geo, x: number, y: number): number | null {
   let best: number | null = null
   let bd = 1e9
@@ -288,7 +298,8 @@ export function step(s: S, dt: number) {
   s.band += (0.25 + Math.max(1, needRows) * needGap - s.band) * (s.reduced ? 1 : Math.min(1, dt * 1.6))
   const front = s.band + 0.95
   const maxRow = rows - 1
-  const gap = maxRow > 0 ? Math.min(1.25, (5.7 - front) / maxRow) : 0
+  const back = s.catPreview ? CAT_AT.z - CAT_CLEARANCE : BACK_ROW
+  const gap = maxRow > 0 ? Math.min(1.25, Math.max(0, back - front) / maxRow) : 0
   for (const w of sim) {
     let tx: number
     let tz: number
