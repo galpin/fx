@@ -11,6 +11,6 @@
 
 ## 3. Brief, skill, docs
 
-- [ ] 3.1 Add `"title"` to the JSON block in `briefs/triager.md`, with its rules; add when-to-propose guidance to `skills/triage-issue/SKILL.md`.
-- [ ] 3.2 Update `docs/concepts.md` (Triage list, Issue format, what factory writes to an issue).
-- [ ] 3.3 Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`.
+- [x] 3.1 Add `"title"` to the JSON block in `briefs/triager.md`, with its rules; add when-to-propose guidance to `skills/triage-issue/SKILL.md`.
+- [x] 3.2 Update `docs/concepts.md` (Triage list, Issue format, what factory writes to an issue).
+- [x] 3.3 Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`.
