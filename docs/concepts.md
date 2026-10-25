@@ -102,7 +102,7 @@ How labels and factory's log relate:
 - **Labels move only between stages, never on every step.** The issue's timeline stays readable.
 - **`fx init` creates the labels** after asking, since creating labels writes to GitHub. It reuses any of GitHub's defaults the repository already has.
 
-What factory writes to an issue: its labels and assignee, its body in the issue format, the triage verdict, a split message, and a comment a person asked for. Nothing else.
+What factory writes to an issue: its labels and assignee, its title when triage replaces it, its body in the issue format, the triage verdict, a split message, and a comment a person asked for. Nothing else.
 
 ### Triage
 
@@ -111,9 +111,10 @@ Triage is the **triager's** verdict on whether an issue is clear enough to work 
 - **Kind:** bug, feature and so on.
 - **Summary.**
 - **Questions** for the reporter.
+- **Title:** a clearer one, only when the reporter's is unclear, misleading or too vague, and only for `ready` or `needs info`.
 - **Body:** the issue rewritten into the issue format.
 
-A verdict stands on a **basis**: the body and people's comments at the time of the verdict, after triage's own rewrite. If either changes, the verdict is stale.
+A verdict stands on a **basis**: the body and people's comments at the time of the verdict, after triage's own rewrite. If either changes, the verdict is stale. A change of title does not make it stale.
 
 ### Issue format
 
@@ -144,7 +145,7 @@ the reporter's text, exactly as written
 </details>
 ```
 
-- **The original stays.** The reporter's first text goes, unchanged, in a collapsed **Original issue** section at the end. Later triages keep it and rewrite only the rest.
+- **The original stays.** The reporter's first text goes, unchanged, in a collapsed **Original issue** section at the end. Later triages keep it and rewrite only the rest. When triage replaces the title, the reporter's first title goes at the top of that section.
 - **Every fact, nothing invented.** The rewrite keeps every fact from the body and the comments. A section triage can't fill says what's missing, and those gaps become its questions.
 - **A versioned marker.** The first line names the format's version and the kind, so factory knows a body is in the format and which version to read.
 - **People can edit it.** An edit makes the verdict stale, and the next triage rewrites from the edited body.

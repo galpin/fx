@@ -94,6 +94,8 @@ pub struct Verdict {
     pub sub_issues: Vec<SubIssue>,
     #[serde(default)]
     pub duplicate_of: Option<u64>,
+    #[serde(default)]
+    pub title: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -221,5 +223,21 @@ mod tests {
         let fixed: Resolution =
             serde_json::from_str(r#"{"resolution":"fixed","finding":1}"#).unwrap();
         assert_eq!(fixed, Resolution::Fixed { finding: 1 });
+    }
+
+    #[test]
+    fn a_verdict_logged_before_titles_still_loads() {
+        let old =
+            r#"{"state":"ready","kind":"bug","summary":"s","body":"<!-- fx:issue v1 bug -->"}"#;
+        let verdict: Verdict = serde_json::from_str(old).unwrap();
+        assert_eq!(verdict.title, None);
+    }
+
+    #[test]
+    fn a_verdict_reads_a_title_when_it_carries_one() {
+        let retitled =
+            r#"{"state":"ready","kind":"bug","summary":"s","title":"Retry sends twice"}"#;
+        let verdict: Verdict = serde_json::from_str(retitled).unwrap();
+        assert_eq!(verdict.title.as_deref(), Some("Retry sends twice"));
     }
 }

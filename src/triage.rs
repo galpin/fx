@@ -9,6 +9,7 @@ use anyhow::{Result, bail};
 pub const SIGNED: &str = "<!-- fx -->";
 pub const MARKER: &str = "<!-- fx:issue v1 ";
 const ORIGINAL: &str = "<details><summary>Original issue</summary>";
+const TITLE: &str = "**Title:** ";
 const BRIEF: &str = include_str!("../briefs/triager.md");
 
 // What a verdict stands on: the body and what people said. factory's own comments don't count.
@@ -40,6 +41,14 @@ impl Report for Verdict {
                 return Err("`body` must be null unless ready or needs_info".into());
             }
             _ => {}
+        }
+        if let Some(title) = &self.title {
+            if !rewrites {
+                return Err("`title` must be null unless ready or needs_info".into());
+            }
+            if title.trim().is_empty() {
+                return Err("`title` must not be blank".into());
+            }
         }
         if self.state == Triage::NeedsInfo && self.questions.is_empty() {
             return Err("needs_info needs at least one question".into());
@@ -87,9 +96,13 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         read_only: true,
     };
     let verdict = bot::run::<Verdict>(ctx, job)?.map_err(anyhow::Error::msg)?;
+    let new_title = retitle(&verdict, &issue.title);
     if let Some(body) = &verdict.body {
-        issue.body = canonical(body, &issue.body);
+        issue.body = canonical(body, &issue.body, new_title.map(|_| issue.title.as_str()));
         ctx.gh.edit_body(number, &issue.body)?;
+    }
+    if let Some(title) = new_title {
+        ctx.gh.edit_title(number, title)?;
     }
     let (phase, closing) = match verdict.state {
         Triage::Ready => (Some(Phase::Ready), None),
@@ -142,12 +155,35 @@ pub fn issue_text(issue: &Issue) -> String {
     )
 }
 
+// The title to set, when the verdict asks for one that differs from the issue's.
+fn retitle<'a>(verdict: &'a Verdict, current: &str) -> Option<&'a str> {
+    verdict
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| *t != current)
+}
+
 // The rewritten body, then the reporter's original, collapsed. A body that already holds its
-// original keeps it as it was.
-fn canonical(rewritten: &str, current: &str) -> String {
+// original keeps it as it was. The reporter's title is recorded there once, when triage replaces it.
+fn canonical(rewritten: &str, current: &str, replaced: Option<&str>) -> String {
     let original = match current.find(ORIGINAL) {
-        Some(at) => current[at..].trim_end().to_string(),
-        None => format!("{ORIGINAL}\n\n{}\n\n</details>", current.trim()),
+        Some(at) => {
+            let section = current[at..].trim_end();
+            let rest = &section[ORIGINAL.len()..];
+            match replaced {
+                Some(title) if !rest.trim_start().starts_with(TITLE) => {
+                    format!("{ORIGINAL}\n\n{TITLE}{title}{rest}")
+                }
+                _ => section.to_string(),
+            }
+        }
+        None => {
+            let title = replaced
+                .map(|t| format!("{TITLE}{t}\n\n"))
+                .unwrap_or_default();
+            format!("{ORIGINAL}\n\n{title}{}\n\n</details>", current.trim())
+        }
     };
     format!("{}\n\n{original}\n", rewritten.trim())
 }
@@ -213,6 +249,7 @@ mod tests {
         let first = canonical(
             "<!-- fx:issue v1 bug -->\n## Summary\nTwice.",
             "it sends twice",
+            None,
         );
         assert!(first.ends_with(
             "<details><summary>Original issue</summary>\n\nit sends twice\n\n</details>\n"
@@ -220,9 +257,112 @@ mod tests {
         let again = canonical(
             "<!-- fx:issue v1 bug -->\n## Summary\nTwice, on retry.",
             &first,
+            None,
         );
         assert_eq!(again.matches(ORIGINAL).count(), 1);
         assert!(again.contains("it sends twice") && again.contains("on retry"));
+    }
+
+    #[test]
+    fn a_retitle_records_the_reporters_title_in_the_original() {
+        let first = canonical(
+            "<!-- fx:issue v1 bug -->\n## Summary\nTwice.",
+            "it sends twice",
+            Some("it breaks"),
+        );
+        assert!(first.ends_with(
+            "<details><summary>Original issue</summary>\n\n**Title:** it breaks\n\nit sends twice\n\n</details>\n"
+        ));
+    }
+
+    #[test]
+    fn a_retitle_adds_the_title_line_to_an_existing_original_once() {
+        let earlier = canonical(
+            "<!-- fx:issue v1 bug -->\n## Summary",
+            "it sends twice",
+            None,
+        );
+        let retitled = canonical(
+            "<!-- fx:issue v1 bug -->\n## Summary",
+            &earlier,
+            Some("it breaks"),
+        );
+        assert_eq!(retitled.matches("**Title:**").count(), 1);
+        assert!(retitled.contains("**Title:** it breaks\n\nit sends twice"));
+    }
+
+    #[test]
+    fn a_second_retitle_keeps_the_first_title() {
+        let first = canonical(
+            "<!-- fx:issue v1 bug -->\n## Summary",
+            "it sends twice",
+            Some("it breaks"),
+        );
+        let second = canonical(
+            "<!-- fx:issue v1 bug -->\n## Summary",
+            &first,
+            Some("Retry sends twice"),
+        );
+        assert_eq!(second.matches("**Title:**").count(), 1);
+        assert!(second.contains("**Title:** it breaks"));
+    }
+
+    #[test]
+    fn a_title_is_written_only_when_the_verdict_changes_it() {
+        let verdict = |title: Option<&str>| Verdict {
+            title: title.map(String::from),
+            ..blank_verdict(Triage::Ready)
+        };
+        assert_eq!(retitle(&verdict(None), "it breaks"), None);
+        assert_eq!(retitle(&verdict(Some("it breaks")), "it breaks"), None);
+        assert_eq!(
+            retitle(&verdict(Some(" Retry sends twice ")), "it breaks"),
+            Some("Retry sends twice")
+        );
+    }
+
+    #[test]
+    fn a_title_needs_a_rewrite_and_must_not_be_blank() {
+        let formatted = "<!-- fx:issue v1 bug -->\n## Summary";
+        let verdict = |state, body: Option<&str>, title: Option<&str>| Verdict {
+            body: body.map(String::from),
+            title: title.map(String::from),
+            ..blank_verdict(state)
+        };
+        assert!(
+            verdict(Triage::Ready, Some(formatted), None)
+                .check()
+                .is_ok()
+        );
+        assert!(
+            verdict(Triage::Ready, Some(formatted), Some("Retry sends twice"))
+                .check()
+                .is_ok()
+        );
+        assert!(
+            verdict(Triage::Ready, Some(formatted), Some("  "))
+                .check()
+                .is_err()
+        );
+        assert!(
+            verdict(Triage::NotPlanned, None, Some("Retry sends twice"))
+                .check()
+                .is_err()
+        );
+    }
+
+    fn blank_verdict(state: Triage) -> Verdict {
+        Verdict {
+            state,
+            kind: Kind::Bug,
+            summary: "s".into(),
+            questions: Vec::new(),
+            notes: String::new(),
+            body: None,
+            sub_issues: Vec::new(),
+            duplicate_of: None,
+            title: None,
+        }
     }
 
     #[test]
@@ -237,14 +377,8 @@ mod tests {
     #[test]
     fn a_verdict_needs_a_body_in_the_format_when_it_rewrites() {
         let verdict = |state, body: Option<&str>| Verdict {
-            state,
-            kind: crate::report::Kind::Bug,
-            summary: "s".into(),
-            questions: Vec::new(),
-            notes: String::new(),
             body: body.map(String::from),
-            sub_issues: Vec::new(),
-            duplicate_of: None,
+            ..blank_verdict(state)
         };
         assert!(verdict(Triage::Ready, None).check().is_err());
         assert!(verdict(Triage::Ready, Some("## Summary")).check().is_err());

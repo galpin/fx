@@ -57,6 +57,12 @@ Sections by kind:
 | docs, chore | Summary, Done when |
 | question | Summary |
 
+## The title
+
+Propose a new title only for a `ready` or `needs_info` issue whose title is unclear, misleading or too vague. A title that already says what the issue is about stays as it is: give `null`.
+
+A new title says in plain words what the issue is about. It guesses no cause and doesn't state a verdict or the fix. factory keeps the reporter's title at the top of the Original issue section, so leave it out of the body.
+
 ## Notes for the proposer
 
 In `notes`, give the proposer a head start: the path you traced with file paths, related issues and commits, and facts and guesses kept apart. Plain text, short.
