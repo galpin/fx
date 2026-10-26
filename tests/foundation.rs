@@ -252,3 +252,74 @@ fn a_command_that_outlives_its_limit_fails_with_its_output_and_leaves_nothing_ru
     });
     assert!(gone, "sleep {pid} is still running");
 }
+
+#[test]
+fn roles_lists_each_role_in_the_order_it_runs_then_the_init_roles() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([]));
+    sandbox
+        .settings(json!({ "verify": "verify", "tiers": { "standard": ["claude/a", "claude/b"] } }));
+    let out = sandbox.fx(&["roles"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    let lines: Vec<&str> = shown.lines().collect();
+    let names: Vec<&str> = lines
+        .iter()
+        .filter_map(|line| line.split_whitespace().next())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "ROLE",
+            "triager",
+            "proposer",
+            "builder",
+            "verifier",
+            "reviewer",
+            "lead",
+            "scribe",
+            "At",
+            "init-checks",
+            "init-verify-skill"
+        ],
+        "{shown}"
+    );
+    let verifier = lines.iter().find(|l| l.starts_with("verifier")).unwrap();
+    assert!(
+        verifier.contains("verify ")
+            && verifier.contains("standard")
+            && verifier.contains("claude/a, claude/b")
+            && verifier.contains("control-ui, control-cli, openspec-verify-change, verify"),
+        "{verifier}"
+    );
+    let builder = lines.iter().find(|l| l.starts_with("builder")).unwrap();
+    assert!(
+        builder.contains("build, fix") && builder.contains("proposer"),
+        "{builder}"
+    );
+}
+
+#[test]
+fn roles_prints_one_roles_definition() {
+    let sandbox = Sandbox::new(json!([]));
+    let out = sandbox.fx(&["roles", "builder"]);
+    let shown = text(&out);
+    assert!(out.status.success(), "{shown}");
+    assert!(
+        shown.starts_with("---\nrole: builder\ntier: proposer\n"),
+        "{shown}"
+    );
+    assert!(shown.contains("---\nYou are factory's builder"), "{shown}");
+}
+
+#[test]
+fn roles_refuses_an_unknown_role() {
+    let sandbox = Sandbox::new(json!([]));
+    let out = sandbox.fx(&["roles", "nobody"]);
+    let shown = text(&out);
+    assert!(!out.status.success());
+    assert!(
+        shown.contains("no role `nobody`") && shown.contains("init-verify-skill"),
+        "{shown}"
+    );
+}

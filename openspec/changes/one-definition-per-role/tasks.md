@@ -13,5 +13,5 @@
 
 ## 3. Show it
 
-- [ ] 3.1 `fx roles` and `fx roles <name>` in `main.rs`/`roles.rs`, with CLI tests for the list, one role and an unknown name
-- [ ] 3.2 `docs/concepts.md`: split the roles table, drop the lead-skill line and the `maintain-verification-skill` mentions, add `fx roles`; fix `AGENTS.md`; confirm `grep -ri brief src docs AGENTS.md` is empty
+- [x] 3.1 `fx roles` and `fx roles <name>` in `main.rs`/`roles.rs`, with CLI tests for the list, one role and an unknown name
+- [x] 3.2 `docs/concepts.md`: split the roles table, drop the lead-skill line and the `maintain-verification-skill` mentions, add `fx roles`; fix `AGENTS.md`; confirm `grep -ri brief src docs AGENTS.md` is empty
