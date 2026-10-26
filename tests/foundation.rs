@@ -32,6 +32,22 @@ fn lists_open_issues_newest_first_whatever_their_standing() {
 }
 
 #[test]
+fn puts_a_resting_issue_above_a_running_one_above_one_that_needs_you_by_number() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 2, "title": "Needs you", "labels": ["bug", "fx: proposed", "fx: needs you"] },
+        { "number": 3, "title": "Running", "labels": ["bug", "fx: building"] },
+        { "number": 9, "title": "Rest" },
+    ]));
+    let shown = text(&sandbox.fx(&["issues"]));
+    let at = |n: &str| {
+        shown
+            .find(&format!("\n{n} "))
+            .unwrap_or_else(|| panic!("{n} in {shown}"))
+    };
+    assert!(at("9") < at("3") && at("3") < at("2"), "{shown}");
+}
+
+#[test]
 fn closed_lists_closed_issues_most_recently_closed_first_in_place_of_open() {
     let sandbox = Sandbox::new(json!([
         { "number": 5, "title": "Shipped last week", "state": "closed", "closedAt": "2026-10-17T09:00:00Z" },
