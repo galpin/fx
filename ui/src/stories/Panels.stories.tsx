@@ -74,11 +74,28 @@ index 5555555..6666666 100644
 +// new note
 `
 
-export const ChangesTab = () => (
-  <div className="flex h-[480px] overflow-hidden rounded-lg border border-input bg-card">
-    <Changes files={parseDiff(diff)} recent="src/cost.rs" />
+const manyFiles = Array.from(
+  { length: 14 },
+  (_, i) => `diff --git a/src/part${i}.rs b/src/part${i}.rs\n--- a/src/part${i}.rs\n+++ b/src/part${i}.rs\n@@ -1 +1 @@\n-old\n+new\n`,
+).join('')
+
+const longFile = `diff --git a/src/ledger.rs b/src/ledger.rs
+new file mode 100644
+--- /dev/null
++++ b/src/ledger.rs
+@@ -0,0 +1,120 @@
+${Array.from({ length: 120 }, (_, i) => `+let line_${i} = ${i};`).join('\n')}
+`
+
+const changesTab = (width: string) => (
+  <div className={`flex h-[480px] flex-col overflow-auto rounded-lg border border-input bg-card ${width}`}>
+    <Changes files={parseDiff(diff + manyFiles + longFile)} recent="src/ledger.rs" />
   </div>
 )
+
+export const ChangesTab = () => changesTab('w-full')
+
+export const ChangesTabNarrow = () => changesTab('w-[360px]')
 
 export const RunningAndQueue = () => <div className="flex w-[320px] flex-col gap-2 rounded-lg border border-input bg-muted px-3 py-4">{panel(true)}</div>
 
