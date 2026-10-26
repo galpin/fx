@@ -5,17 +5,11 @@ use crate::git::{self, git};
 use crate::log::{self, ESTIMATE_METHOD, Estimate, Event, Log};
 use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
 use crate::settings::{Checkpoints, Tier};
-use crate::{Ctx, merge, out, triage};
+use crate::{Ctx, merge, out, roles, triage};
 use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::process::Command;
 
-const PROPOSER: &str = include_str!("../briefs/proposer.md");
-const BUILDER: &str = include_str!("../briefs/builder.md");
-const VERIFIER: &str = include_str!("../briefs/verifier.md");
-const REVIEWER: &str = include_str!("../briefs/reviewer.md");
-const LEAD: &str = include_str!("../briefs/lead.md");
-const SCRIBE: &str = include_str!("../briefs/scribe.md");
 pub(crate) const CHECK_OUTPUT: usize = 4000;
 const INVALID: &str = "`openspec validate --strict` fails on the proposal:";
 
@@ -459,7 +453,7 @@ impl Steps<'_> {
             .label(self.number, Some(phase), needs_you, &[], &[])
     }
 
-    fn brief(&self, template: &str, role: Role, more: &[(&str, String)]) -> Result<String> {
+    fn prompt(&self, role: Role, more: &[(&str, String)]) -> Result<String> {
         let (number, issue) = (self.number.to_string(), triage::issue_text(self.issue));
         let skills = bot::skill_list(self.ctx, role)?;
         let design = match &self.change.proposal {
@@ -478,7 +472,7 @@ impl Steps<'_> {
             ("design", design.as_str()),
         ];
         values.extend(more.iter().map(|(k, v)| (*k, v.as_str())));
-        Ok(bot::render(template, &values))
+        Ok(bot::render(&roles::get(role).prompt, &values))
     }
 
     pub(crate) fn run<T: Report>(
@@ -486,7 +480,7 @@ impl Steps<'_> {
         role: Role,
         stage: Stage,
         tier: Tier,
-        brief: String,
+        prompt: String,
     ) -> Result<Option<T>> {
         out::step(&format!(
             "{} #{} on {}",
@@ -501,8 +495,7 @@ impl Steps<'_> {
             stage,
             tier,
             cwd: &worktree,
-            brief,
-            read_only: false,
+            prompt,
         };
         match bot::run::<T>(self.ctx, job)? {
             Ok(report) => Ok(Some(report)),
@@ -531,8 +524,7 @@ impl Steps<'_> {
                 "\nThe person asked you to revise your earlier proposal, which is in the worktree. Edit it in place, under the same name:\n{notes}\n"
             )
         };
-        let brief = self.brief(
-            PROPOSER,
+        let prompt = self.prompt(
             Role::Proposer,
             &[
                 ("reproduce", reproduce),
@@ -548,7 +540,7 @@ impl Steps<'_> {
         )?;
         let tier = bot::tier(self.ctx, Role::Proposer);
         let Some(propose) =
-            self.run::<reports::Propose>(Role::Proposer, Stage::Propose, tier, brief)?
+            self.run::<reports::Propose>(Role::Proposer, Stage::Propose, tier, prompt)?
         else {
             return self.later("was not proposed, because the proposer got stuck");
         };
@@ -763,8 +755,7 @@ impl Steps<'_> {
         } else {
             checks.join(", ")
         };
-        let brief = self.brief(
-            BUILDER,
+        let prompt = self.prompt(
             Role::Builder,
             &[("task", task), ("notes", notes), ("checks", checks)],
         )?;
@@ -773,7 +764,7 @@ impl Steps<'_> {
         } else {
             Stage::Build
         };
-        self.run::<reports::Step>(Role::Builder, stage, tier, brief)?;
+        self.run::<reports::Step>(Role::Builder, stage, tier, prompt)?;
         commit(
             &self.worktree(),
             &format!("chore: work in progress on #{}", self.number),
@@ -814,9 +805,9 @@ impl Steps<'_> {
     }
 
     fn verify(&self) -> Result<bool> {
-        let brief = self.brief(VERIFIER, Role::Verifier, &[])?;
+        let prompt = self.prompt(Role::Verifier, &[])?;
         let tier = bot::tier(self.ctx, Role::Verifier);
-        self.run::<reports::Step>(Role::Verifier, Stage::Verify, tier, brief)?;
+        self.run::<reports::Step>(Role::Verifier, Stage::Verify, tier, prompt)?;
         Ok(true)
     }
 
@@ -837,10 +828,10 @@ impl Steps<'_> {
     }
 
     fn review(&self) -> Result<bool> {
-        let brief = self.brief(REVIEWER, Role::Reviewer, &[])?;
+        let prompt = self.prompt(Role::Reviewer, &[])?;
         let tier = bot::tier(self.ctx, Role::Reviewer);
         if let Some(review) =
-            self.run::<reports::Review>(Role::Reviewer, Stage::Review, tier, brief)?
+            self.run::<reports::Review>(Role::Reviewer, Stage::Review, tier, prompt)?
         {
             match review.findings.len() {
                 0 => out::done("review found nothing to change"),
@@ -858,8 +849,7 @@ impl Steps<'_> {
             .iter()
             .map(|f| format!("- {}: {}: {}\n", f.id, f.file, f.problem))
             .collect();
-        let brief = self.brief(
-            LEAD,
+        let prompt = self.prompt(
             Role::Lead,
             &[
                 ("trouble", trouble.to_string()),
@@ -877,7 +867,7 @@ impl Steps<'_> {
             ],
         )?;
         let tier = bot::tier(self.ctx, Role::Lead);
-        let Some(call) = self.run::<LeadCall>(Role::Lead, Stage::Lead, tier, brief)? else {
+        let Some(call) = self.run::<LeadCall>(Role::Lead, Stage::Lead, tier, prompt)? else {
             return self.later("is waiting, because the lead got stuck");
         };
         let over = matches!(
@@ -930,9 +920,9 @@ impl Steps<'_> {
     fn message(&self) -> Result<bool> {
         let kind = verdict(self.ctx, self.number)?.map_or(Kind::Chore, |(v, _)| v.kind);
         let kind = commit_type(kind);
-        let brief = self.brief(SCRIBE, Role::Scribe, &[("type", kind.into())])?;
+        let prompt = self.prompt(Role::Scribe, &[("type", kind.into())])?;
         let tier = bot::tier(self.ctx, Role::Scribe);
-        let written = self.run::<reports::Message>(Role::Scribe, Stage::Message, tier, brief)?;
+        let written = self.run::<reports::Message>(Role::Scribe, Stage::Message, tier, prompt)?;
         // A stuck scribe shouldn't cost finished work; the issue's title will do, and the person can
         // edit it at the merge.
         let message = written.map_or_else(

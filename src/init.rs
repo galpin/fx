@@ -5,15 +5,13 @@ use crate::gh::{NEEDS_YOU, Phase};
 use crate::git::git;
 use crate::report::{self as reports, Found, Kind, Outcome, Role, Stage};
 use crate::settings::JSONC;
-use crate::{Ctx, out};
+use crate::{Ctx, out, roles};
 use anyhow::{Context, Result, bail};
 use jsonc_parser::cst::{CstInputValue, CstObject, CstRootNode};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const FINDER: &str = include_str!("../briefs/verifier-init.md");
-const SKILLER: &str = include_str!("../briefs/verifier-skill.md");
 const BRANCH: &str = "fx/setup";
 const SKILL: &str = "verify";
 const SKILL_DIR: &str = ".claude/skills/verify";
@@ -298,17 +296,18 @@ fn environment(ctx: &Ctx) -> Result<()> {
 
 fn agent_starts(ctx: &Ctx) -> Result<()> {
     let transcript = ctx.project.transcript(0, "init-agent")?;
-    let (model, reply) = bot::first_model(ctx, bot::tier(ctx, Role::Verifier), |agent, model| {
-        acp::converse(
-            agent,
-            model,
-            &ctx.project.root,
-            &transcript,
-            "Reply with the word ok.".into(),
-            true,
-            |_| None,
-        )
-    })?;
+    let (model, reply) =
+        bot::first_model(ctx, bot::tier(ctx, Role::InitChecks), |agent, model| {
+            acp::converse(
+                agent,
+                model,
+                &ctx.project.root,
+                &transcript,
+                "Reply with the word ok.".into(),
+                roles::get(Role::InitChecks).read_only,
+                |_| None,
+            )
+        })?;
     reply.with_context(|| {
         format!("`{model}` started but did not answer; check the agent works on its own, or fix the tier's `models` with `fx settings`")
     })?;
@@ -416,18 +415,17 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<Setup>
 
 fn find_checks(ctx: &Ctx, worktree: &mut Worktree) -> Result<(String, Vec<Found>)> {
     out::step("reading the project to find its checks");
-    let skills = bot::skill_list(ctx, Role::Verifier)?;
+    let skills = bot::skill_list(ctx, Role::InitChecks)?;
     let job = Job {
         issue: 0,
-        role: Role::Verifier,
+        role: Role::InitChecks,
         stage: Stage::Init,
-        tier: bot::tier(ctx, Role::Verifier),
+        tier: bot::tier(ctx, Role::InitChecks),
         cwd: &ctx.project.root,
-        brief: bot::render(
-            FINDER,
+        prompt: bot::render(
+            &roles::get(Role::InitChecks).prompt,
             &[("repo", ctx.project.repo.as_str()), ("skills", &skills)],
         ),
-        read_only: true,
     };
     let found = match bot::run::<reports::Checks>(ctx, job)? {
         Ok(found) => found,
@@ -545,18 +543,17 @@ fn edit(setup: &mut String, checks: &mut Vec<Found>, ask: &mut dyn FnMut(&str) -
 
 fn write_skill(ctx: &Ctx, dir: &Path) -> Result<bool> {
     out::step("having the verifier write the verify skill");
-    let skills = bot::skill_list(ctx, Role::Verifier)?;
+    let skills = bot::skill_list(ctx, Role::InitVerifySkill)?;
     let job = Job {
         issue: 0,
-        role: Role::Verifier,
+        role: Role::InitVerifySkill,
         stage: Stage::Init,
-        tier: bot::tier(ctx, Role::Verifier),
+        tier: bot::tier(ctx, Role::InitVerifySkill),
         cwd: dir,
-        brief: bot::render(
-            SKILLER,
+        prompt: bot::render(
+            &roles::get(Role::InitVerifySkill).prompt,
             &[("repo", ctx.project.repo.as_str()), ("skills", &skills)],
         ),
-        read_only: false,
     };
     match bot::run::<reports::Step>(ctx, job)? {
         Ok(step)

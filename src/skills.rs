@@ -1,5 +1,6 @@
 use crate::project::Project;
 use crate::report::Role;
+use crate::roles;
 use anyhow::{Result, bail};
 use rust_embed::RustEmbed;
 use std::fs;
@@ -9,49 +10,6 @@ use std::path::PathBuf;
 #[derive(RustEmbed)]
 #[folder = "skills/"]
 struct Bundled;
-
-fn bundled(role: Role) -> &'static [&'static str] {
-    match role {
-        Role::Triager => &[
-            "triage-issue",
-            "how",
-            "principle-minimize-reader-load",
-            "unslop",
-        ],
-        Role::Proposer => &[
-            "openspec-explore",
-            "openspec-propose",
-            "blast-radius",
-            "sharpen",
-            "principle-sequence-verifiable-units",
-        ],
-        Role::Builder => &[
-            "openspec-apply-change",
-            "tdd",
-            "no-comments",
-            "principle-fix-root-causes",
-            "principle-subtract-before-you-add",
-            "fix-merge-conflicts",
-        ],
-        Role::Verifier => &[
-            "control-ui",
-            "control-cli",
-            "openspec-verify-change",
-            "create-verification-skill",
-            "maintain-verification-skill",
-        ],
-        Role::Reviewer => &[
-            "interrogate",
-            "ponytail-review",
-            "thermo-nuclear-code-quality-review",
-            "deslop",
-            "blast-radius",
-            "openspec-verify-change",
-        ],
-        Role::Lead => &["principle-attack-the-premise"],
-        Role::Scribe => &["technical-writing", "unslop"],
-    }
-}
 
 const PROJECT_DIRS: [&str; 4] = [
     ".claude/skills",
@@ -99,7 +57,8 @@ fn installed(project: &Project) -> Result<PathBuf> {
 // The SKILL.md of each skill a role follows: its bundled ones, then the project's `extra`.
 pub fn for_role(project: &Project, role: Role, extra: &[String]) -> Result<Vec<PathBuf>> {
     let root = installed(project)?;
-    let mut paths: Vec<PathBuf> = bundled(role)
+    let mut paths: Vec<PathBuf> = roles::get(role)
+        .skills
         .iter()
         .map(|name| root.join(name).join("SKILL.md"))
         .collect();
@@ -122,24 +81,30 @@ pub fn for_role(project: &Project, role: Role, extra: &[String]) -> Result<Vec<P
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::report::Role;
 
     #[test]
     fn every_role_skill_is_bundled() {
-        for role in [
-            Role::Triager,
-            Role::Proposer,
-            Role::Builder,
-            Role::Verifier,
-            Role::Reviewer,
-            Role::Lead,
-            Role::Scribe,
-        ] {
-            for name in bundled(role) {
+        for definition in roles::all() {
+            for name in &definition.skills {
                 assert!(
                     Bundled::get(&format!("{name}/SKILL.md")).is_some(),
                     "{name} is missing from skills/"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn every_bundled_skill_a_prompt_names_is_in_its_roles_skills() {
+        for definition in roles::all() {
+            for name in definition.prompt.split('`').skip(1).step_by(2) {
+                if Bundled::get(&format!("{name}/SKILL.md")).is_some() {
+                    assert!(
+                        definition.skills.iter().any(|s| s == name),
+                        "{:?} names `{name}` but does not list it in its skills",
+                        definition.role
+                    );
+                }
             }
         }
     }

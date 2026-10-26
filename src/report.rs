@@ -10,6 +10,10 @@ pub enum Role {
     Reviewer,
     Lead,
     Scribe,
+    #[serde(rename = "init-checks")]
+    InitChecks,
+    #[serde(rename = "init-verify-skill")]
+    InitVerifySkill,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

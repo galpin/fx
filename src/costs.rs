@@ -60,7 +60,7 @@ fn total_row(first: &str, second: &str, usd: f64) -> [String; 9] {
     [first, second, "", "", "", "", &cost, "", ""].map(String::from)
 }
 
-fn name(value: &impl Serialize) -> String {
+pub fn name(value: &impl Serialize) -> String {
     serde_json::to_value(value)
         .ok()
         .and_then(|v| v.as_str().map(String::from))

@@ -33,7 +33,7 @@ The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follo
   - `thermo-nuclear-code-quality-review` for structure and complexity;
   - `ponytail-review` for code that doesn't need to exist;
   - `no-comments` for comments that restate the code;
-  - `unslop` for any prose: docs, briefs given to bots, messages shown to people.
+  - `unslop` for any prose: docs, prompts given to bots, messages shown to people.
 
 ## Code
 

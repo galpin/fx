@@ -13,6 +13,7 @@ mod merge;
 mod out;
 mod project;
 mod report;
+mod roles;
 mod settings;
 mod shell;
 mod skills;
@@ -78,6 +79,8 @@ enum Command {
     Open { issue: u64 },
     /// Show each setting and the file it comes from
     Settings,
+    /// List the roles in the order they run, or print one role's definition, e.g. `fx roles builder`
+    Roles { role: Option<String> },
     /// Serve the web UI on this machine and open it in your browser
     Ui {
         /// Listen on this port instead of a free one
@@ -155,6 +158,7 @@ fn run(command: Command) -> Result<()> {
             settings::show(&ctx.settings);
             Ok(())
         }
+        Command::Roles { role } => roles::show(&ctx, role.as_deref()),
         Command::Ui { port, no_open } => ui::serve(ctx, port, no_open),
     }
 }

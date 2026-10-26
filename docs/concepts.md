@@ -358,6 +358,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 | `fx merge 12` | merges #12's ready change through a pull request, as one commit |
 | `fx drop 12` | drops #12's change. The only command that throws work away |
 | `fx settings` | each setting and the file it comes from |
+| `fx roles` | every role in the order it runs, with its stage, tier, models and skills. `fx roles builder` prints one role's definition |
 
 **The CLI is interactive.** A command drives its change in the foreground, and when the change needs you it asks you there and then:
 
@@ -453,23 +454,32 @@ A **bot** is one session factory starts on your coding agent, such as Claude Cod
 
 Every bot has a **role**. A role gives the bot a job and the skills it always follows. factory bundles those skills, pinned to a version, so a project works the same everywhere with nothing to install.
 
-These are the **bundled** skills. A first pass, to check against each skill before it is final:
+Each role is defined in one file compiled into `fx`, `roles/<name>.md`. Its front matter holds the role's `tier`, whether it is `read_only`, whether the project's verify skill is added (`verify_skill`), and its bundled `skills`; its body is the role's prompt. `fx roles` lists them, and `fx roles <name>` prints one.
+
+The change roles, in the order they run:
 
 | Role | Its job | Bundled skills |
 | --- | --- | --- |
 | **triager** | judges whether an issue is clear | `triage-issue` (factory's own, see below), `how`, `principle-minimize-reader-load`, `unslop` |
 | **proposer** | writes the proposal and its tasks; reproduces a bug first | `openspec-explore`, `openspec-propose`, `blast-radius`, `sharpen`, `principle-sequence-verifiable-units`, the project's verify skill |
 | **builder** | the build, fix steps, and a merge's conflicts | `openspec-apply-change`, `tdd`, `no-comments`, `principle-fix-root-causes`, `principle-subtract-before-you-add`, `fix-merge-conflicts` |
-| **verifier** | finds the project's checks at `fx init`; drives the real app; writes and maintains the verify skill | the project's verify skill, `control-ui`, `control-cli`, `openspec-verify-change`, `create-verification-skill`, `maintain-verification-skill` |
+| **verifier** | drives the real app to prove the change works | the project's verify skill, `control-ui`, `control-cli`, `openspec-verify-change` |
 | **reviewer** | reviews what it didn't write | `interrogate`, `ponytail-review`, `thermo-nuclear-code-quality-review`, `deslop`, `blast-radius`, `openspec-verify-change` |
-| **lead** | runs the change | factory's own lead skill, `principle-attack-the-premise` |
+| **lead** | runs the change | `principle-attack-the-premise` |
 | **scribe** | writes what people read: the commit message | `technical-writing`, `unslop` |
+
+The init roles, which `fx init` runs:
+
+| Role | Its job | Bundled skills |
+| --- | --- | --- |
+| **init-checks** | finds the project's checks, read-only | none |
+| **init-verify-skill** | writes the project's verify skill | `create-verification-skill`, `control-ui`, `control-cli` |
 
 The bundled set is the one in `skills/manifest.json` today: pstack, cursor-team-kit, ponytail and OpenSpec, with their licences in `NOTICE.md`.
 
 Where the remaining skills go:
 - **`fix-merge-conflicts`** is for the builder. When a merge's rebase conflicts, factory adds a fix step to resolve the conflict, then runs full verification.
-- **`create-verification-skill`** is for the verifier. `fx init` uses it to write the project's verify skill, as part of the setup change. When verify steps start failing for reasons outside the change, the lead can add a step that uses `maintain-verification-skill`.
+- **`create-verification-skill`** is for `init-verify-skill`, which writes the project's verify skill as part of the setup change.
 - **`openspec-archive-change`** and **`openspec-sync-specs`** are not bundled. factory archives a proposal itself, with the `openspec` CLI, when the change merges. No bot is needed.
 - **The `benny` skills** are not bundled. They are written for Slack, a tracker and routing owners. factory has its own triage skill instead.
 
