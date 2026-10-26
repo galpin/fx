@@ -260,6 +260,10 @@ fn all_triages_only_the_untriaged_issues() {
         shown.contains("https://github.com/test/app/issues/3"),
         "{shown}"
     );
+    assert!(
+        shown.find("issues/1").unwrap() < shown.find("issues/3").unwrap(),
+        "{shown}"
+    );
     for number in [1, 3] {
         assert!(sandbox.labels(number).contains(&"fx: ready".into()));
     }
