@@ -149,6 +149,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
 | [`fx roles`](#fx-roles) | each role's stage, tier, models and skills |
+| [`fx banner`](#fx-banner) | print an ASCII art cat |
 | [`fx ui`](#fx-ui) | serve the web UI on this machine and open it in your browser |
 
 ### What every command shares
@@ -350,6 +351,14 @@ fx roles builder
 ```
 
 Lists every role in the order it runs: triager, proposer, builder, verifier, reviewer, lead and scribe, then the init roles, `init-checks` and `init-verify-skill`. Each line shows the role's stage, its tier, the models of that tier in the order tried, and its skills, as settings give them. A last line shows the limits. The builder's tier is `proposer`: it runs on the tier the proposer picked. `fx roles builder` prints one role's definition, its front matter with the tier and skills fx will use, and then its prompt. An unknown role is an error naming the roles. It writes nothing.
+
+### fx banner
+
+```
+fx banner
+```
+
+Prints an ASCII art cat on standard output and exits `0`. It takes no arguments or flags and writes nothing else.
 
 ### fx ui
 
