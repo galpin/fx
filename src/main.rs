@@ -42,7 +42,7 @@ enum Command {
     Init,
     /// List open issues and where each stands. `--closed` lists the closed ones instead
     Issues {
-        /// List closed issues, most recently closed first
+        /// List closed issues, newest first
         #[arg(long)]
         closed: bool,
     },
