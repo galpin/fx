@@ -198,7 +198,7 @@ Lists the repository's open issues and where each stands. It writes nothing. Run
  23                                Dark mode                                   not triaged
 ```
 
-It lists what needs you first, then changes in flight, then the queue, then the rest. It reads GitHub on every run and keeps no cache. It flags a stale verdict when an issue's body or comments changed after triage. A verdict on GitHub counts when this computer's log has none: an issue whose body starts with the `fx:issue` marker, or that carries an `fx:` stage label, `duplicate` or `wontfix`, is not shown as `not triaged`, and with no log there is no basis to call it stale.
+It lists open issues newest first, whatever their standing, and each row's status shows where it stands. It reads GitHub on every run and keeps no cache. It flags a stale verdict when an issue's body or comments changed after triage. A verdict on GitHub counts when this computer's log has none: an issue whose body starts with the `fx:issue` marker, or that carries an `fx:` stage label, `duplicate` or `wontfix`, is not shown as `not triaged`, and with no log there is no basis to call it stale.
 
 ### fx triage
 

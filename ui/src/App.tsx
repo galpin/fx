@@ -10,7 +10,7 @@ import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
 import { useEvents } from '@/lib/events'
-import { inBacklog, inQueue, useIssues } from '@/lib/issues'
+import { byStart, inBacklog, inQueue, useIssues } from '@/lib/issues'
 import { useKeys } from '@/lib/keys'
 import { needsYou, useRuns } from '@/lib/runs'
 import { useTheme } from '@/lib/theme'
@@ -39,7 +39,7 @@ export function App() {
   const [picked, setPicked] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
   const backlog = issues.filter(inBacklog)
-  const queued = issues.filter(inQueue)
+  const queued = issues.filter(inQueue).sort(byStart)
   const selected = picked ?? backlog[0]?.number ?? null
   const titles = new Map(issues.map((i) => [i.number, i.title]))
 

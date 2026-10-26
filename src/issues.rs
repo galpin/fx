@@ -16,7 +16,6 @@ pub enum Standing {
 
 struct Row {
     standing: Standing,
-    number: u64,
     cells: [String; 5],
     status: String,
 }
@@ -45,18 +44,20 @@ pub fn list(ctx: &Ctx, closed: bool) -> Result<()> {
 fn open_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let events = events_by_issue(ctx)?;
     let spent = spent_by_issue(ctx)?;
-    let mut rows: Vec<Row> = ctx
-        .gh
-        .list("open")?
+    Ok(open(ctx)?
         .into_iter()
         .map(|issue| {
             let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
             let standing = standing(ctx, &issue, history);
             row(issue, &spent, standing)
         })
-        .collect();
-    rows.sort_by(|a, b| (&a.standing, a.number).cmp(&(&b.standing, b.number)));
-    Ok(rows)
+        .collect())
+}
+
+pub fn open(ctx: &Ctx) -> Result<Vec<Issue>> {
+    let mut issues = ctx.gh.list("open")?;
+    issues.sort_by_key(|issue| std::cmp::Reverse(issue.number));
+    Ok(issues)
 }
 
 fn closed_rows(ctx: &Ctx) -> Result<Vec<Row>> {
@@ -76,7 +77,6 @@ fn row(issue: Issue, spent: &HashMap<u64, f64>, (standing, status): (Standing, S
         .map_or(String::new(), |usd| format!("${usd:.2}"));
     Row {
         standing,
-        number: issue.number,
         cells: [
             issue.number.to_string(),
             kind.unwrap_or_default().to_string(),

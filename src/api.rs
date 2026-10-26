@@ -202,19 +202,17 @@ fn number(text: &str) -> Result<u64> {
 
 fn list(ctx: &Ctx) -> Result<Value> {
     let events = issues::events_by_issue(ctx)?;
-    let mut rows: Vec<(issues::Standing, Value)> = Vec::new();
-    for issue in ctx.gh.list("open")? {
+    let mut rows: Vec<Value> = Vec::new();
+    for issue in issues::open(ctx)? {
         let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
         let (standing, _) = issues::standing(ctx, &issue, history);
         let mut row = serde_json::to_value(&issue)?;
         row["standing"] = json!(standing);
         row["phase"] = json!(issue.phase().map(Phase::name));
         row["live"] = json!(log::live(history));
-        rows.push((standing, row));
+        rows.push(row);
     }
-    rows.sort_by_key(|(standing, row)| (*standing, row["number"].as_u64()));
-    let issues: Vec<Value> = rows.into_iter().map(|(_, row)| row).collect();
-    Ok(json!({ "repo": ctx.project.repo, "issues": issues }))
+    Ok(json!({ "repo": ctx.project.repo, "issues": rows }))
 }
 
 fn runs(driver: &Arc<Driver>) -> Result<Value> {

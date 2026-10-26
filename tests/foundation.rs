@@ -4,7 +4,7 @@ use sandbox::{Sandbox, text};
 use serde_json::json;
 
 #[test]
-fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
+fn lists_open_issues_newest_first_whatever_their_standing() {
     let sandbox = Sandbox::new(json!([
         { "number": 21, "title": "Snooze", "labels": ["enhancement", "fx: queued"] },
         { "number": 15, "title": "Team defaults", "labels": ["enhancement", "fx: building"] },
@@ -19,7 +19,10 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
             .find(&format!("\n{n} "))
             .unwrap_or_else(|| panic!("{n} in {shown}"))
     };
-    assert!(at("18") < at("21") && at("21") < at("23"), "{shown}");
+    assert!(
+        at("23") < at("21") && at("21") < at("18") && at("18") < at("15"),
+        "{shown}"
+    );
     assert!(shown.contains("needs you · fx go 18"), "{shown}");
     assert!(shown.contains("not triaged · fx triage 23"), "{shown}");
     assert!(
