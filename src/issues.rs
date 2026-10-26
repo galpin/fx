@@ -5,7 +5,7 @@ use anyhow::Result;
 use serde::Serialize;
 use std::collections::HashMap;
 
-#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, Clone, Copy)]
+#[derive(PartialEq, Eq, Serialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum Standing {
     NeedsYou,
@@ -16,7 +16,6 @@ pub enum Standing {
 
 struct Row {
     standing: Standing,
-    number: u64,
     cells: [String; 5],
     status: String,
 }
@@ -42,27 +41,29 @@ pub fn list(ctx: &Ctx, closed: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn newest_first(issues: &mut [Issue]) {
+    issues.sort_by_key(|issue| std::cmp::Reverse(issue.number));
+}
+
 fn open_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let events = events_by_issue(ctx)?;
     let spent = spent_by_issue(ctx)?;
-    let mut rows: Vec<Row> = ctx
-        .gh
-        .list("open")?
+    let mut issues = ctx.gh.list("open")?;
+    newest_first(&mut issues);
+    Ok(issues
         .into_iter()
         .map(|issue| {
             let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
             let standing = standing(ctx, &issue, history);
             row(issue, &spent, standing)
         })
-        .collect();
-    rows.sort_by(|a, b| (&a.standing, a.number).cmp(&(&b.standing, b.number)));
-    Ok(rows)
+        .collect())
 }
 
 fn closed_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let spent = spent_by_issue(ctx)?;
     let mut issues = ctx.gh.list("closed")?;
-    issues.sort_by(|a, b| b.closed_at.cmp(&a.closed_at));
+    newest_first(&mut issues);
     Ok(issues
         .into_iter()
         .map(|issue| row(issue, &spent, (Standing::Rest, String::new())))
@@ -76,7 +77,6 @@ fn row(issue: Issue, spent: &HashMap<u64, f64>, (standing, status): (Standing, S
         .map_or(String::new(), |usd| format!("${usd:.2}"));
     Row {
         standing,
-        number: issue.number,
         cells: [
             issue.number.to_string(),
             kind.unwrap_or_default().to_string(),
@@ -106,18 +106,16 @@ pub fn events_by_issue(ctx: &Ctx) -> Result<HashMap<u64, Vec<Event>>> {
 
 pub fn untriaged(ctx: &Ctx) -> Result<Vec<u64>> {
     let events = events_by_issue(ctx)?;
-    let mut numbers: Vec<u64> = ctx
-        .gh
-        .list("open")?
+    let mut issues = ctx.gh.list("open")?;
+    newest_first(&mut issues);
+    Ok(issues
         .iter()
         .filter(|issue| {
             let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
             waiting_for_triage(issue, history)
         })
         .map(|issue| issue.number)
-        .collect();
-    numbers.sort_unstable();
-    Ok(numbers)
+        .collect())
 }
 
 fn waiting_for_triage(issue: &Issue, events: &[Event]) -> bool {

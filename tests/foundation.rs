@@ -4,7 +4,7 @@ use sandbox::{Sandbox, text};
 use serde_json::json;
 
 #[test]
-fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
+fn lists_open_issues_by_number_descending_whatever_their_standing() {
     let sandbox = Sandbox::new(json!([
         { "number": 21, "title": "Snooze", "labels": ["enhancement", "fx: queued"] },
         { "number": 15, "title": "Team defaults", "labels": ["enhancement", "fx: building"] },
@@ -19,7 +19,10 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
             .find(&format!("\n{n} "))
             .unwrap_or_else(|| panic!("{n} in {shown}"))
     };
-    assert!(at("18") < at("21") && at("21") < at("23"), "{shown}");
+    assert!(
+        at("23") < at("21") && at("21") < at("18") && at("18") < at("15"),
+        "{shown}"
+    );
     assert!(shown.contains("needs you · fx go 18"), "{shown}");
     assert!(shown.contains("not triaged · fx triage 23"), "{shown}");
     assert!(
@@ -29,7 +32,7 @@ fn lists_what_needs_you_first_then_changes_in_flight_then_the_queue() {
 }
 
 #[test]
-fn closed_lists_closed_issues_most_recently_closed_first_in_place_of_open() {
+fn closed_lists_closed_issues_by_number_descending_in_place_of_open() {
     let sandbox = Sandbox::new(json!([
         { "number": 5, "title": "Shipped last week", "state": "closed", "closedAt": "2026-10-17T09:00:00Z" },
         { "number": 3, "title": "Shipped yesterday", "state": "closed", "closedAt": "2026-10-23T09:00:00Z" },
@@ -43,7 +46,7 @@ fn closed_lists_closed_issues_most_recently_closed_first_in_place_of_open() {
             .find(&format!("\n{n} "))
             .unwrap_or_else(|| panic!("{n} in {shown}"))
     };
-    assert!(at("3") < at("5"), "{shown}");
+    assert!(at("5") < at("3"), "{shown}");
     assert!(!shown.contains("\n7 "), "{shown}");
     let open = text(&sandbox.fx(&["issues"]));
     assert!(open.contains("\n7 ") && !open.contains("\n3 "), "{open}");
