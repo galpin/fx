@@ -2,7 +2,7 @@ use crate::bot::{self, Ended, Job, Report};
 use crate::gh::{Issue, Phase};
 use crate::log::{self, Event};
 use crate::report::{Kind, Outcome, Question, Role, Stage, Triage, Verdict};
-use crate::{Ctx, out};
+use crate::{Ctx, out, roles};
 use anyhow::{Result, bail};
 
 // Ends every comment factory writes, so a verdict's basis can leave them out.
@@ -10,7 +10,6 @@ pub const SIGNED: &str = "<!-- fx -->";
 pub const MARKER: &str = "<!-- fx:issue v1 ";
 const ORIGINAL: &str = "<details><summary>Original issue</summary>";
 const TITLE: &str = "**Title:** ";
-const BRIEF: &str = include_str!("../briefs/triager.md");
 
 // What a verdict stands on: the body and what people said. factory's own comments don't count.
 pub fn basis(issue: &Issue) -> String {
@@ -77,8 +76,8 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     }
     let mut issue = ctx.gh.view(number)?;
     out::step(&format!("triaging #{number} {}", issue.title));
-    let brief = bot::render(
-        BRIEF,
+    let prompt = bot::render(
+        &roles::get(Role::Triager).prompt,
         &[
             ("repo", &ctx.project.repo),
             ("number", &number.to_string()),
@@ -92,8 +91,7 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         stage: Stage::Triage,
         tier: bot::tier(ctx, Role::Triager),
         cwd: &ctx.project.root,
-        brief,
-        read_only: true,
+        prompt,
     };
     let verdict = bot::run::<Verdict>(ctx, job)?.map_err(anyhow::Error::msg)?;
     let new_title = retitle(&verdict, &issue.title);

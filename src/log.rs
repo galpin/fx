@@ -421,6 +421,19 @@ mod tests {
         fs::remove_dir_all(home).unwrap();
     }
 
+    #[test]
+    fn reads_verifier_costs_from_before_the_init_roles() {
+        let home = home("old-verifier");
+        fs::write(
+            home.join("costs.jsonl"),
+            "{\"at\":3,\"project\":\"o/a\",\"issue\":0,\"attempt\":1,\"stage\":\"init\",\"role\":\"verifier\",\"agent\":\"a\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":0.5,\"secs\":1,\"outcome\":\"done\"}\n",
+        )
+        .unwrap();
+        let cost = &Log::new(&home, "o/a").costs().unwrap()[0];
+        assert_eq!((cost.stage, cost.role), (Stage::Init, Role::Verifier));
+        fs::remove_dir_all(home).unwrap();
+    }
+
     fn proposed_with(estimate: Option<Estimate>) -> Event {
         Event::Proposed {
             proposal: "p".into(),

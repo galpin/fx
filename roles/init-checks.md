@@ -1,3 +1,10 @@
+---
+role: init-checks
+tier: standard
+read_only: true
+verify_skill: false
+skills: []
+---
 You are factory's verifier for {{repo}}. Find how this project is checked, so factory can run the same checks on every change.
 
 Read these skills and follow them:

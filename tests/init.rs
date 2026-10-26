@@ -133,7 +133,7 @@ fn renames_the_old_label_and_the_issues_keep_it() {
 #[test]
 fn lands_the_confirmed_setup_and_then_says_everything_is_set_up() {
     let passing = json!({
-        "when": "Find how this project is checked",
+        "when": "follow them:\n\n\nRead, in this checkout",
         "reply": report(json!({
             "setup": "true",
             "checks": [{ "name": "readme", "command": "test -f README.md", "found": "README.md" }]
@@ -168,6 +168,12 @@ fn lands_the_confirmed_setup_and_then_says_everything_is_set_up() {
     );
     assert!(git(&sandbox.repo, &["status", "--porcelain"]).is_empty());
     assert!(git(&sandbox.repo, &["branch", "--list", "fx/setup"]).is_empty());
+    let costs = fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap();
+    let roles: Vec<Value> = costs
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap()["role"].clone())
+        .collect();
+    assert_eq!(roles, ["init-checks", "init-verify-skill"]);
 
     let store = fs::read_to_string(&sandbox.store).unwrap();
     for label in ["fx: needs you", "fx: ready to merge", "question"] {

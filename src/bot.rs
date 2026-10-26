@@ -2,7 +2,7 @@ use crate::acp::{self, Reply, Unavailable};
 use crate::log::{Cost, Event, FX, now};
 use crate::report::{Finding, Outcome, Resolution, Role, Stage};
 use crate::settings::{Agent, Tier};
-use crate::{Ctx, out, skills};
+use crate::{Ctx, out, roles, skills};
 use anyhow::{Result, anyhow, bail};
 use serde::de::DeserializeOwned;
 use std::path::Path;
@@ -37,33 +37,32 @@ pub struct Job<'a> {
     pub stage: Stage,
     pub tier: Tier,
     pub cwd: &'a Path,
-    pub brief: String,
-    // Refuses the agent's edits and commands, for a bot that works in the person's own checkout.
-    pub read_only: bool,
+    pub prompt: String,
 }
 
 pub fn tier(ctx: &Ctx, role: Role) -> Tier {
     let configured = ctx.settings.settings.roles.get(&role).and_then(|r| r.tier);
-    configured.unwrap_or(match role {
-        Role::Scribe => Tier::Cheap,
-        Role::Lead => Tier::Strong,
-        _ => Tier::Standard,
-    })
+    configured
+        .or(roles::get(role).tier)
+        .expect("the builder runs on the tier its proposal picked")
 }
 
-// The brief's skills section: the role's bundled skills, then the project's, as paths to read.
-pub fn skill_list(ctx: &Ctx, role: Role) -> Result<String> {
-    let extra = ctx
-        .settings
-        .settings
+// The skills a project adds to a role: its own, then its verify skill when the role uses it.
+pub fn project_skills(ctx: &Ctx, role: Role) -> Vec<String> {
+    let settings = &ctx.settings.settings;
+    let mut names = settings
         .roles
         .get(&role)
-        .map_or(&[][..], |r| &r.skills);
-    let mut extra = extra.to_vec();
-    if matches!(role, Role::Proposer | Role::Verifier) {
-        extra.extend(ctx.settings.settings.verify.clone());
+        .map_or_else(Vec::new, |r| r.skills.clone());
+    if roles::get(role).verify_skill {
+        names.extend(settings.verify.clone());
     }
-    let paths = skills::for_role(&ctx.project, role, &extra)?;
+    names
+}
+
+// The prompt's skills section: the role's bundled skills, then the project's, as paths to read.
+pub fn skill_list(ctx: &Ctx, role: Role) -> Result<String> {
+    let paths = skills::for_role(&ctx.project, role, &project_skills(ctx, role))?;
     Ok(paths
         .iter()
         .map(|p| format!("- {}\n", p.display()))
@@ -88,8 +87,8 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
             model,
             job.cwd,
             &transcript,
-            job.brief.clone(),
-            job.read_only,
+            job.prompt.clone(),
+            roles::get(job.role).read_only,
             |reply| {
                 let error = accept::<T>(&reply.text).err()?;
                 if retried {
@@ -258,12 +257,12 @@ pub fn render(template: &str, values: &[(&str, &str)]) -> String {
         let after = &rest[open + 2..];
         let close = after
             .find("}}")
-            .expect("a brief has an unclosed placeholder");
+            .expect("a prompt has an unclosed placeholder");
         let name = &after[..close];
         let value = values
             .iter()
             .find(|(n, _)| *n == name)
-            .unwrap_or_else(|| panic!("a brief's placeholder `{name}` was not given"));
+            .unwrap_or_else(|| panic!("a prompt's placeholder `{name}` was not given"));
         text.push_str(value.1);
         rest = &after[close + 2..];
     }

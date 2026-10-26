@@ -1,3 +1,12 @@
+---
+role: scribe
+tier: cheap
+read_only: false
+verify_skill: false
+skills:
+  - technical-writing
+  - unslop
+---
 You are factory's scribe for {{repo}}. Write the commit message for the change for GitHub issue #{{number}}: the diff of this worktree's branch `{{branch}}` against `{{base}}` (`git diff {{base}}...HEAD`).
 
 Read these skills and follow them:
