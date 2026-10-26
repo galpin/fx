@@ -52,9 +52,9 @@ A **lead** bot steps in when something goes wrong. It adds a fix, waives a findi
 
 ## Opinionated, for now
 
-factory ships one way of working. You can add to it, but you can't swap parts out:
+factory ships one way of working. You can replace a role's skills, but you can't swap out the stages:
 - **Spec-driven.** Every change starts as an [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal that you approve. A repository without OpenSpec gets it from `fx init`. Only yolo changes skip the proposal.
-- **Skills are bundled.** Each bot's role comes with its skills, pinned to a version, so factory works the same in every repository with nothing to install. A project can add its own skills to a role, but it can't remove the bundled ones.
+- **Skills are bundled.** Each bot's role comes with its skills, pinned to a version, so factory works the same in every repository with nothing to install. A project can replace a role's skills with its own list, bundled ones included or left out.
 - **Issues follow one format.** People write issues however they like. Triage rewrites each one into factory's format for its kind, such as Steps to reproduce, Expected and Actual for a bug, and keeps the original text in a collapsed section. The format ships in the bundled triage skill, so everything after triage can rely on it.
 
 These rules may relax once real projects have used them.
@@ -249,7 +249,7 @@ When the proposer finds one ask too big for one change, it proposes a split inst
 
 The rest of the process, in order:
 1. **Build**, labelled `fx: building`. One builder works through the proposal's tasks in the change's worktree.
-2. **Checks.** factory runs your checks itself. A failure gets up to two fix steps, the second on a stronger tier, before the lead decides.
+2. **Checks.** factory runs your checks itself. A failure gets up to `limits.fixes` fix steps (two by default), the last on a stronger tier, before the lead decides.
 3. **Verify.** When the change alters behaviour, the verifier drives your app with the verify skill.
 4. **Checkpoint**, when `checkpoints` is `after build`: `Go on? [y]es / [o]pen / [r]evise / [l]ater`, after printing the pull request's link. **Open** opens the pull request in your browser and asks again. Revise asks for notes and adds a step that makes them.
 5. **Review.** Reviewers that didn't write the change read it. A builder fixes their findings, or the lead waives them with a reason.
@@ -349,7 +349,7 @@ fx roles
 fx roles builder
 ```
 
-Lists every role in the order it runs: triager, proposer, builder, verifier, reviewer, lead and scribe, then the init roles, `init-checks` and `init-verify-skill`. Each line shows the role's stage, its tier, the models of that tier in the order tried, and its skills, the project's included. The builder's tier is `proposer`: it runs on the tier the proposer picked. `fx roles builder` prints one role's definition, its front matter and then its prompt. An unknown role is an error naming the roles. It writes nothing.
+Lists every role in the order it runs: triager, proposer, builder, verifier, reviewer, lead and scribe, then the init roles, `init-checks` and `init-verify-skill`. Each line shows the role's stage, its tier, the models of that tier in the order tried, and its skills, as settings give them. A last line shows the limits. The builder's tier is `proposer`: it runs on the tier the proposer picked. `fx roles builder` prints one role's definition, its front matter with the tier and skills fx will use, and then its prompt. An unknown role is an error naming the roles. It writes nothing.
 
 ### fx ui
 

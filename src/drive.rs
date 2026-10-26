@@ -1,5 +1,5 @@
 use crate::bot::{self, Ended, Job, Report};
-use crate::change::{self, BUDGET, Change, Next};
+use crate::change::{self, Change, Next};
 use crate::gh::{Issue, Phase};
 use crate::git::{self, git};
 use crate::log::{self, ESTIMATE_METHOD, Estimate, Event, Log};
@@ -298,6 +298,7 @@ pub(crate) fn current(ctx: &Ctx, events: &[Event]) -> Option<Change> {
         log::current(events),
         settings.verify.is_some(),
         settings.checkpoints == Checkpoints::AfterBuild,
+        settings.limits,
     )
 }
 
@@ -842,7 +843,8 @@ impl Steps<'_> {
     }
 
     fn lead(&self, trouble: &str) -> Result<bool> {
-        let tools = self.change.tools();
+        let lead_steps = self.ctx.settings.settings.limits.lead_steps;
+        let tools = self.change.tools(lead_steps);
         let findings: String = self
             .change
             .open_findings()
@@ -863,7 +865,10 @@ impl Steps<'_> {
                     },
                 ),
                 ("tools", tools.iter().map(|t| format!("- {t}\n")).collect()),
-                ("left", BUDGET.saturating_sub(self.change.calls).to_string()),
+                (
+                    "left",
+                    lead_steps.saturating_sub(self.change.calls).to_string(),
+                ),
             ],
         )?;
         let tier = bot::tier(self.ctx, Role::Lead);
@@ -874,9 +879,9 @@ impl Steps<'_> {
             call,
             LeadCall::RunStep { .. } | LeadCall::WaiveFinding { .. }
         );
-        let call = if over && self.change.calls >= BUDGET {
+        let call = if over && self.change.calls >= lead_steps {
             LeadCall::GiveUp {
-                reason: format!("the lead has used its {BUDGET} calls"),
+                reason: format!("the lead has used its {lead_steps} calls"),
             }
         } else {
             call

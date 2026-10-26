@@ -22,8 +22,6 @@ pub struct Definition {
     pub skills: Vec<String>,
     #[serde(skip)]
     pub prompt: String,
-    #[serde(skip)]
-    text: String,
 }
 
 const CHANGE: [(Role, &[Stage]); 7] = [
@@ -71,11 +69,9 @@ fn parse(text: &str) -> Result<Definition, String> {
         .ok_or("no front matter between `---` lines")?;
     let mut definition: Definition = serde_yaml_ng::from_str(front).map_err(|e| e.to_string())?;
     definition.prompt = prompt.to_string();
-    definition.text = text.to_string();
     Ok(definition)
 }
 
-#[cfg(test)]
 pub fn all() -> &'static [Definition] {
     &ALL
 }
@@ -101,8 +97,27 @@ pub fn show(ctx: &Ctx, role: Option<&str>) -> Result<()> {
                 names.join(", ")
             )
         })?;
-    print!("{}", definition.text);
+    print!("{}", front_matter(ctx, definition));
+    print!("{}", definition.prompt);
     Ok(())
+}
+
+fn front_matter(ctx: &Ctx, definition: &Definition) -> String {
+    let tier = match definition.tier {
+        None => "proposer",
+        Some(_) => bot::tier(ctx, definition.role).name(),
+    };
+    let mut text = format!(
+        "---\nrole: {}\ntier: {tier}\nread_only: {}\nverify_skill: {}\nskills:\n",
+        name(&definition.role),
+        definition.read_only,
+        definition.verify_skill
+    );
+    for skill in &ctx.settings.settings.roles[&definition.role].skills {
+        text.push_str(&format!("  - {skill}\n"));
+    }
+    text.push_str("---\n");
+    text
 }
 
 fn list(ctx: &Ctx) {
@@ -116,8 +131,7 @@ fn list(ctx: &Ctx) {
                 (tier.name().to_string(), models)
             }
         };
-        let mut skills = get(*role).skills.clone();
-        skills.extend(bot::project_skills(ctx, *role));
+        let skills = bot::skills(ctx, *role);
         [
             name(role),
             stages.join(", "),
@@ -144,6 +158,12 @@ fn list(ctx: &Ctx) {
     for cells in &init {
         out::row(cells, &widths, "", false);
     }
+    let limits = ctx.settings.settings.limits;
+    println!();
+    println!(
+        "Limits: {} fix steps for a failing check, {} lead steps",
+        limits.fixes, limits.lead_steps
+    );
 }
 
 #[cfg(test)]
