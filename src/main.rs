@@ -71,6 +71,8 @@ enum Command {
     Path { issue: u64 },
     /// Show what bots spent on each attempt in this project, newest last
     Costs,
+    /// Print an ASCII art cat
+    Banner,
     /// Land the issue's change as one commit
     Merge { issue: u64 },
     /// Throw the issue's change away
@@ -151,6 +153,10 @@ fn run(command: Command) -> Result<()> {
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Path { issue } => drive::path(&ctx, issue),
         Command::Costs => costs::show(&ctx),
+        Command::Banner => {
+            out::banner();
+            Ok(())
+        }
         Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
         Command::Open { issue } => ctx.gh.browse(issue),
