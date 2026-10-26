@@ -252,14 +252,12 @@ fn all_triages_only_the_untriaged_issues() {
     assert!(out.status.success(), "{}", text(&out));
     let shown = text(&out);
     assert!(shown.contains("Triaging 2 issues"), "{shown}");
-    assert!(
-        shown.contains("https://github.com/test/app/issues/1"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("https://github.com/test/app/issues/3"),
-        "{shown}"
-    );
+    let at = |n: u64| {
+        shown
+            .find(&format!("https://github.com/test/app/issues/{n}"))
+            .unwrap_or_else(|| panic!("#{n} in {shown}"))
+    };
+    assert!(at(3) < at(1), "newest first: {shown}");
     for number in [1, 3] {
         assert!(sandbox.labels(number).contains(&"fx: ready".into()));
     }

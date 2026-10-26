@@ -170,11 +170,11 @@ fn lists_issues_in_standing_order_and_queues_them() {
         .iter()
         .map(|i| i["number"].as_u64().unwrap())
         .collect();
-    assert_eq!(numbers, [18, 12, 21, 15]);
-    let twelve = &issues["issues"][1];
+    assert_eq!(numbers, [21, 18, 15, 12]);
+    let twelve = &issues["issues"][3];
     assert_eq!(twelve["standing"], "in_flight");
     assert_eq!(twelve["live"], true);
-    assert_eq!(issues["issues"][2]["phase"], "queued");
+    assert_eq!(issues["issues"][0]["phase"], "queued");
 
     let (status, _) = call("POST", "/api/issues/18/queue");
     assert_eq!(status, 200);
