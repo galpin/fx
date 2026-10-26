@@ -1,6 +1,6 @@
 # Bundled skills
 
-Copies of the skills factory's bots follow, taken unchanged from the meks app's pinned trees, apart from `triage-issue`, which is factory's own. factory embeds this directory in the `fx` binary.
+Copies of the skills factory's bots follow, taken unchanged from the meks app's pinned trees, apart from `triage-issue`, which is factory's own, and `create-verification-skill`, whose last step pointed at `maintain-verification-skill` and is removed because factory does not bundle that skill. factory embeds this directory in the `fx` binary.
 
 | Skills | Source | Pin | Licence |
 | --- | --- | --- | --- |
