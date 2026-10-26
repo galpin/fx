@@ -38,9 +38,9 @@ export function Changes({ files, recent }: { files: parseDiff.File[]; recent: st
   const shown = picked ?? recent ?? pathOf(files[0])
   const file = files.find((f) => pathOf(f) === shown)
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <nav aria-label="Changed files" className="flex min-h-0 min-w-0 flex-[1_1_220px] flex-col overflow-auto border-b border-border py-2 sm:max-w-[260px] sm:border-r sm:border-b-0">
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
+        <nav aria-label="Changed files" className="flex min-h-0 min-w-0 flex-[1_1_220px] flex-col overflow-auto border-b border-border py-2 @xl:max-w-[260px] @xl:border-r @xl:border-b-0">
           {files.map((f) => {
             const path = pathOf(f)
             const slash = path.lastIndexOf('/')
