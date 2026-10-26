@@ -20,7 +20,7 @@ export type View = 'issues' | 'agents'
 export function App() {
   const [view, setView] = useState<View>('issues')
   const [dark, toggleTheme] = useTheme()
-  const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act } = useIssues()
+  const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act, create } = useIssues()
   const { limit, running, runs, loaded: runsLoaded, error: runsError, reload: reloadRuns } = useRuns()
   const error = issuesError || runsError
   const refetch = useCallback(() => {
@@ -43,6 +43,11 @@ export function App() {
   const selected = picked ?? backlog[0]?.number ?? null
   const titles = new Map(issues.map((i) => [i.number, i.title]))
 
+  const createAndSelect = async (fields: { title: string; body: string }) => {
+    const n = await create(fields)
+    if (n !== null) setPicked(n)
+    return n !== null
+  }
   const queue = (n: number) => act(`issues/${n}/queue`, 'POST')
   const unqueue = (n: number) => act(`issues/${n}/queue`, 'DELETE')
   const [triaging, setTriaging] = useState<number[]>([])
@@ -215,7 +220,7 @@ export function App() {
                 onOpenAgents={() => setView('agents')}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
-                onCreate={(fields) => act('issues', 'POST', fields)}
+                onCreate={createAndSelect}
                 composing={composing}
                 onCompose={setComposing}
               />

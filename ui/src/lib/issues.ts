@@ -37,6 +37,22 @@ export async function write(
   return !failure
 }
 
+export async function createIssue(
+  send: () => Promise<{ number: number }>,
+  reload: () => Promise<unknown>,
+  setError: (message: string) => void,
+): Promise<number | null> {
+  let number: number | null = null
+  const ok = await write(
+    async () => {
+      number = (await send()).number
+    },
+    reload,
+    setError,
+  )
+  return ok ? number : null
+}
+
 export function useIssues() {
   const [repo, setRepo] = useState('')
   const [issues, setIssues] = useState<Issue[]>([])
@@ -62,7 +78,12 @@ export function useIssues() {
       write(() => api(path, method, body), reload, setError),
     [reload],
   )
-  return { repo, issues, loaded, error, reload, act }
+  const create = useCallback(
+    (fields: { title: string; body: string }) =>
+      createIssue(() => api<{ number: number }>('issues', 'POST', fields), reload, setError),
+    [reload],
+  )
+  return { repo, issues, loaded, error, reload, act, create }
 }
 
 export function ago(iso: string): string {
