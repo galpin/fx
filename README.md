@@ -187,7 +187,7 @@ fx issues
 fx issues --closed
 ```
 
-Lists the repository's open issues and where each stands. It writes nothing. Running `fx` with no command does the same. `--closed` lists the closed issues instead, most recently closed first, in the same table; it shows no action for them, and like the open list it stops at 200.
+Lists the repository's open issues and where each stands. It writes nothing. Running `fx` with no command does the same. `--closed` lists the closed issues instead, newest first, in the same table; it shows no action for them, and like the open list it stops at 200.
 
 ```
  #   KIND         STAGE            TITLE                              COST
@@ -199,7 +199,7 @@ Lists the repository's open issues and where each stands. It writes nothing. Run
  23                                Dark mode                                   not triaged
 ```
 
-It lists what needs you first, then changes in flight, then the queue, then the rest. It reads GitHub on every run and keeps no cache. It flags a stale verdict when an issue's body or comments changed after triage. A verdict on GitHub counts when this computer's log has none: an issue whose body starts with the `fx:issue` marker, or that carries an `fx:` stage label, `duplicate` or `wontfix`, is not shown as `not triaged`, and with no log there is no basis to call it stale.
+It lists the open issues as one flat list by issue number, newest first, whatever their standing. It reads GitHub on every run and keeps no cache. It flags a stale verdict when an issue's body or comments changed after triage. A verdict on GitHub counts when this computer's log has none: an issue whose body starts with the `fx:issue` marker, or that carries an `fx:` stage label, `duplicate` or `wontfix`, is not shown as `not triaged`, and with no log there is no basis to call it stale.
 
 ### fx triage
 
@@ -209,7 +209,7 @@ fx triage 1 2 3
 fx triage --all
 ```
 
-The triager reads #12, with its comments and attachments, and gives a verdict. Name several issues to triage each one in turn, in the order given; a number given twice is triaged once. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. `--all` triages every open issue that `fx issues` shows as `not triaged`, in issue-number order, and says how many it will do first. It skips issues with a verdict, in the log or on GitHub (stale ones too), a change in progress, a place in the queue or a needs-you mark; it can't be combined with issue numbers, and with nothing to triage it says so and exits `0`.
+The triager reads #12, with its comments and attachments, and gives a verdict. Name several issues to triage each one in turn, in the order given; a number given twice is triaged once. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. `--all` triages every open issue that `fx issues` shows as `not triaged`, newest first, and says how many it will do first. It skips issues with a verdict, in the log or on GitHub (stale ones too), a change in progress, a place in the queue or a needs-you mark; it can't be combined with issue numbers, and with nothing to triage it says so and exits `0`.
 
 | Verdict | What factory writes to the issue | Then |
 | --- | --- | --- |
