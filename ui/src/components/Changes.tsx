@@ -39,8 +39,8 @@ export function Changes({ files, recent }: { files: parseDiff.File[]; recent: st
   const file = files.find((f) => pathOf(f) === shown)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-wrap">
-        <nav aria-label="Changed files" className="flex min-w-0 max-w-[260px] flex-[1_1_220px] flex-col overflow-auto border-r border-border py-2">
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <nav aria-label="Changed files" className="flex min-h-0 min-w-0 flex-[1_1_220px] flex-col overflow-auto border-b border-border py-2 sm:max-w-[260px] sm:border-r sm:border-b-0">
           {files.map((f) => {
             const path = pathOf(f)
             const slash = path.lastIndexOf('/')
@@ -67,7 +67,7 @@ export function Changes({ files, recent }: { files: parseDiff.File[]; recent: st
           })}
           {files.length === 0 && <p className="m-0 px-4 py-2 text-[13px] text-muted-foreground">Nothing changed yet.</p>}
         </nav>
-        <div className="flex min-w-0 flex-[999_1_380px] flex-col overflow-auto bg-popover">
+        <div className="flex min-h-0 min-w-0 flex-[999_1_380px] flex-col overflow-auto bg-popover">
           {file && (
             <>
               <div className="sticky top-0 z-[1] border-b border-border bg-popover px-4 py-3 font-mono text-xs text-muted-foreground">{shown}</div>
