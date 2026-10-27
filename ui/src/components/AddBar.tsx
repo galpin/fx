@@ -64,7 +64,7 @@ export function AddBar({ issues, mode, reload, onClose }: Props) {
   }
 
   return (
-    <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center">
+    <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex justify-center">
       <section ref={panel} role="dialog" aria-label="Add" className="pointer-events-auto flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
         <div className="flex items-center gap-2 py-2 pl-4 pr-3">
           {mode && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">Add</span>}
