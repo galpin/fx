@@ -468,3 +468,14 @@ fn without_a_terminal_nothing_is_asked() {
     assert!(!text(&out).contains("Which page?\n"), "{}", text(&out));
     assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn unattended_runs_do_not_answer() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(
+        json!([{ "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) }]),
+    );
+    let out = sandbox.fx_typing_with(&["triage", "6"], "", &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
+}

@@ -239,7 +239,7 @@ fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_propose: bool) -> Resul
 
 fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
     let mut verdict = triage::triage(ctx, issue)?;
-    while offer_propose && verdict.state == report::Triage::NeedsInfo {
+    while offer_propose && !out::unattended() && verdict.state == report::Triage::NeedsInfo {
         let Some(answers) = answer_questions(&verdict.questions) else {
             break;
         };

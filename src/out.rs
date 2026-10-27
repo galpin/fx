@@ -111,7 +111,7 @@ pub fn row(cells: &[String], widths: &[usize], status: &str, waiting: bool) {
 }
 
 // With FACTORY_YES set, every prompt takes its first choice: yes, or the recommended option.
-fn unattended() -> bool {
+pub fn unattended() -> bool {
     env::var_os("FACTORY_YES").is_some()
 }
 
