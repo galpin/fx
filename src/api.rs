@@ -89,22 +89,24 @@ pub fn handle(
         (Method::Post, ["issues", n, "answers"]) => {
             let n = number(n)?;
             let questions = latest_questions(&ctx.log.events(n)?);
-            let answers: Vec<String> = parse(body)["answers"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::trim)
-                        .map(String::from)
-                        .collect()
-                })
-                .unwrap_or_default();
-            if answers.is_empty() || answers.len() != questions.len() {
-                bail!(
-                    "#{n} has {} questions to answer, not {}; reload the page for the current ones",
-                    questions.len(),
-                    answers.len()
-                );
+            let body = parse(body);
+            let strings = |key: &str| -> Vec<String> {
+                body[key]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::trim)
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let answers = strings("answers");
+            let asked = strings("questions");
+            let current: Vec<&str> = questions.iter().map(|q| q.question.trim()).collect();
+            if answers.is_empty() || answers.len() != questions.len() || asked != current {
+                bail!("the questions on #{n} have changed; reload the page for the current ones");
             }
             if answers.iter().any(String::is_empty) {
                 bail!("every question needs an answer");

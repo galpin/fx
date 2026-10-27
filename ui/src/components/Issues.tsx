@@ -19,7 +19,7 @@ type Props = {
   onOpenAgents: () => void
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
-  onAnswer: (n: number, answers: string[]) => Promise<boolean>
+  onAnswer: (n: number, answers: string[], questions: string[]) => Promise<boolean>
   onCreate: (fields: { title: string; body: string }) => Promise<boolean>
   composing: boolean
   onCompose: (composing: boolean) => void
@@ -353,7 +353,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
           </Post>
         ))}
         {issue.questions.length > 0 && (
-          <Questions key={JSON.stringify(issue.questions)} questions={issue.questions} onAnswer={(answers) => onAnswer(issue.number, answers)} />
+          <Questions key={JSON.stringify(issue.questions)} questions={issue.questions} onAnswer={(answers) => onAnswer(issue.number, answers, issue.questions.map((q) => q.question))} />
         )}
         <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
           <Avatar login="Y" />

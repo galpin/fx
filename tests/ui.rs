@@ -814,14 +814,25 @@ fn lists_a_needs_info_issues_questions_and_posts_the_answers_as_one_comment() {
     assert_eq!(row(12)["questions"][1]["options"], json!([]));
     assert_eq!(row(13)["questions"], json!([]));
 
-    let (status, error) = post("/api/issues/12/answers", r#"{"answers":["home"]}"#);
+    let (status, error) = post(
+        "/api/issues/12/answers",
+        r#"{"answers":["home"],"questions":["Which page?"]}"#,
+    );
     assert_eq!(status, 500);
-    assert!(error["error"].as_str().unwrap().contains("2 questions"));
+    assert!(error["error"].as_str().unwrap().contains("have changed"));
     assert_eq!(sandbox.issue(12)["comments"].as_array().unwrap().len(), 1);
 
     let (status, error) = post(
         "/api/issues/12/answers",
-        r#"{"answers":["home","a blank page"]}"#,
+        r#"{"answers":["home","a blank page"],"questions":["Which tab?","What did you see?"]}"#,
+    );
+    assert_eq!(status, 500);
+    assert!(error["error"].as_str().unwrap().contains("have changed"));
+    assert_eq!(sandbox.issue(12)["comments"].as_array().unwrap().len(), 1);
+
+    let (status, error) = post(
+        "/api/issues/12/answers",
+        r#"{"answers":["home","a blank page"],"questions":["Which page?","What did you see?"]}"#,
     );
     assert_eq!(status, 200, "{error}");
     let comments = sandbox.issue(12)["comments"].clone();
