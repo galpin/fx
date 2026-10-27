@@ -75,7 +75,7 @@ export function AddBar({ issues, mode, reload, onClose }: Props) {
             id="add-idea"
             autoFocus
             value={text}
-            placeholder="An idea, in a line"
+            placeholder="What should we build next?"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={keys}
             className="min-h-10 min-w-0 flex-1 bg-transparent text-base outline-none"
