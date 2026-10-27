@@ -238,11 +238,41 @@ fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_propose: bool) -> Resul
 }
 
 fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
-    let ready = triage::triage(ctx, issue)?.state == report::Triage::Ready;
-    if offer_propose && ready && out::choose("Start it now?", &["yes", "no"]) == Some('y') {
+    let mut verdict = triage::triage(ctx, issue)?;
+    while offer_propose && verdict.state == report::Triage::NeedsInfo {
+        let Some(answers) = answer_questions(&verdict.questions) else {
+            break;
+        };
+        ctx.gh.comment(issue, &answers)?;
+        verdict = triage::triage(ctx, issue)?;
+    }
+    if offer_propose
+        && verdict.state == report::Triage::Ready
+        && out::choose("Start it now?", &["yes", "no"]) == Some('y')
+    {
         return drive::go(ctx, issue, false, false);
     }
     Ok(())
+}
+
+// The comment answering every question; None as soon as the person chooses later.
+fn answer_questions(questions: &[report::Question]) -> Option<String> {
+    let mut lines = vec!["**Answers**".to_string()];
+    for (i, q) in questions.iter().enumerate() {
+        let answer = if q.options.is_empty() {
+            Some(out::ask(&format!("{} (blank for later)", q.question))?)
+                .filter(|a| !a.is_empty())?
+        } else {
+            let at = out::pick(&q.question, &q.options, q.recommended.as_deref())?;
+            q.options[at].clone()
+        };
+        lines.extend([
+            String::new(),
+            format!("{}. {}", i + 1, q.question),
+            format!("> {answer}"),
+        ]);
+    }
+    Some(lines.join("\n"))
 }
 
 #[cfg(test)]
