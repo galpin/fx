@@ -111,7 +111,7 @@ pub fn row(cells: &[String], widths: &[usize], status: &str, waiting: bool) {
 }
 
 // With FACTORY_YES set, every prompt takes its first choice: yes, or the recommended option.
-fn unattended() -> bool {
+pub fn unattended() -> bool {
     env::var_os("FACTORY_YES").is_some()
 }
 
@@ -167,6 +167,61 @@ pub fn choose(question: &str, choices: &[&str]) -> Option<char> {
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum Reply {
+    Option(usize),
+    Later,
+    Invalid,
+}
+
+fn parse_reply(input: &str, options: usize) -> Reply {
+    let input = input.trim().to_ascii_lowercase();
+    if !input.is_empty() && "later".starts_with(&input) {
+        return Reply::Later;
+    }
+    match input.parse::<usize>() {
+        Ok(n) if (1..=options).contains(&n) => Reply::Option(n - 1),
+        _ => Reply::Invalid,
+    }
+}
+
+// Asks until the person picks an option by its number; the index of the option. None when they
+// choose later, input ends or nobody can be asked.
+pub fn pick(question: &str, options: &[String], recommended: Option<&str>) -> Option<usize> {
+    if !can_ask() {
+        return None;
+    }
+    if unattended() {
+        return Some(
+            options
+                .iter()
+                .position(|o| Some(o.as_str()) == recommended)
+                .unwrap_or(0),
+        );
+    }
+    let _turn = PROMPT.lock().unwrap_or_else(|e| e.into_inner());
+    if interrupted() {
+        return None;
+    }
+    println!("{WAITING}?{WAITING:#} {}", tag_question(question));
+    for (i, option) in options.iter().enumerate() {
+        let mark = if Some(option.as_str()) == recommended {
+            " (recommended)"
+        } else {
+            ""
+        };
+        println!("  {}. {option}{mark}", i + 1);
+    }
+    loop {
+        print!("  number, or [l]ater: ");
+        match parse_reply(&read_line()?, options.len()) {
+            Reply::Option(i) => return Some(i),
+            Reply::Later => return None,
+            Reply::Invalid => {}
+        }
+    }
+}
+
 // One line of free text; None when nobody can be asked.
 pub fn ask(question: &str) -> Option<String> {
     if !can_ask() {
@@ -208,6 +263,18 @@ mod tests {
         assert!(!can_ask());
         assert_eq!(choose("Go on?", &["yes", "later"]), None);
         assert_eq!(ask("Notes?"), None);
+        assert_eq!(pick("Which?", &["a".into()], None), None);
+    }
+
+    #[test]
+    fn replies_are_numbers_or_later() {
+        assert_eq!(parse_reply(" 2 ", 3), Reply::Option(1));
+        assert_eq!(parse_reply("3", 3), Reply::Option(2));
+        assert_eq!(parse_reply("l", 3), Reply::Later);
+        assert_eq!(parse_reply("Later", 3), Reply::Later);
+        for bad in ["", "0", "4", "-1", "x", "laters"] {
+            assert_eq!(parse_reply(bad, 3), Reply::Invalid, "{bad}");
+        }
     }
 
     #[test]

@@ -400,3 +400,82 @@ fn an_agent_that_reports_no_usage_leaves_tokens_out() {
         assert_eq!(line["usd"], 0.25, "{line}");
     }
 }
+
+fn needs_info(questions: Value) -> String {
+    report(json!({
+        "state": "needs_info", "kind": "bug", "summary": "Which page crashes?",
+        "questions": questions,
+        "body": "<!-- fx:issue v1 bug -->\n## Summary\nA crash."
+    }))
+}
+
+fn crash_questions() -> Value {
+    json!([
+        { "question": "Which page?", "options": ["login", "home"], "recommended": "login" },
+        { "question": "What did you see?" }
+    ])
+}
+
+#[test]
+fn answering_posts_one_comment_and_triages_again() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) },
+        { "when": "> a blank page", "reply": ready("bug") }
+    ]));
+    let out = sandbox.fx_typing(&["triage", "6"], "2\na blank page\nn\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("1. login (recommended)"),
+        "{}",
+        text(&out)
+    );
+    let comments = sandbox.issue(6)["comments"].clone();
+    let comments: Vec<&str> = comments
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    assert_eq!(comments.len(), 3, "{comments:?}");
+    assert_eq!(
+        comments[1],
+        "**Answers**\n\n1. Which page?\n> home\n\n2. What did you see?\n> a blank page"
+    );
+    assert!(sandbox.labels(6).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn later_posts_nothing() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(
+        json!([{ "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) }]),
+    );
+    let out = sandbox.fx_typing(&["triage", "6"], "1\n\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
+    assert!(sandbox.labels(6).contains(&"fx: needs info".into()));
+}
+
+#[test]
+fn without_a_terminal_nothing_is_asked() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(
+        json!([{ "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) }]),
+    );
+    let out = sandbox.fx(&["triage", "6"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("Which page?\n"), "{}", text(&out));
+    assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn unattended_runs_do_not_answer() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(
+        json!([{ "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) }]),
+    );
+    let out = sandbox.fx_typing_with(&["triage", "6"], "", &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
+}
