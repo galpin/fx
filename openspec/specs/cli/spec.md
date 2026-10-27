@@ -247,3 +247,11 @@ A CLI test that runs `fx` through the test sandbox SHALL fail if `fx` has not ex
 #### Scenario: Listed in help
 - **WHEN** a person runs `fx --help`
 - **THEN** the list of subcommands includes `banner` with a one-line description
+
+### Requirement: Issues lists a failed change with fx go
+
+`fx issues` SHALL show a failed change as `failed · fx go N`.
+
+#### Scenario: A failed change
+- **WHEN** #12's change has failed
+- **THEN** its line says `failed · fx go 12`
