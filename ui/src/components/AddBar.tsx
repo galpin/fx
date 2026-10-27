@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Label } from '@/components/Label'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
@@ -19,6 +19,18 @@ export function AddBar({ issues, mode, reload, onClose }: Props) {
   const [text, setText] = useState('')
   const [added, setAdded] = useState<Added[]>([])
   const next = useRef(0)
+  const panel = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Element
+      if (panel.current?.contains(target) || target.closest('button[aria-label="Add"]')) return
+      onClose()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [onClose])
+
   const patch = (id: number, over: Partial<Added>) => setAdded((rows) => rows.map((r) => (r.id === id ? { ...r, ...over } : r)))
 
   const add = async (idea: { title: string; body: string }) => {
@@ -53,7 +65,7 @@ export function AddBar({ issues, mode, reload, onClose }: Props) {
 
   return (
     <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex justify-center">
-      <section role="dialog" aria-label="Add" className="pointer-events-auto flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+      <section ref={panel} role="dialog" aria-label="Add" className="pointer-events-auto flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
         <div className="flex items-center gap-2 py-2 pl-4 pr-3">
           {mode && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">Add</span>}
           <label htmlFor="add-idea" className="sr-only">
