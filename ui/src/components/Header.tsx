@@ -1,4 +1,4 @@
-import { Activity as ActivityIcon, Moon, SquareTerminal, Sun } from 'lucide-react'
+import { Activity as ActivityIcon, Moon, Plus, SquareTerminal, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { View } from '@/App'
@@ -14,12 +14,13 @@ type Props = {
   activityOpen: boolean
   unseen: number
   onActivity: () => void
+  onAdd: () => void
   shellOpen: boolean
   shellUnseen: boolean
   onShell: () => void
 }
 
-export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity, shellOpen, shellUnseen, onShell }: Props) {
+export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOpen, unseen, onActivity, onAdd, shellOpen, shellUnseen, onShell }: Props) {
   const [replay, setReplay] = useState(0)
   const mark = useRef<SVGSVGElement>(null)
   const url = repoUrl(repo)
@@ -78,6 +79,9 @@ export function Header({ repo, view, onView, needsYou, dark, onTheme, activityOp
       </div>
       <div className="flex-1" />
       <div className="flex items-center gap-2">
+        <Button variant="outline" size="icon-lg" onClick={onAdd} aria-label="Add" title="Add (N)" className="border-input bg-transparent">
+          <Plus strokeWidth={2} />
+        </Button>
         <Button
           variant="outline"
           size="icon-lg"

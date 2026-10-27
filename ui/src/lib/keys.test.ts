@@ -27,7 +27,7 @@ test('a plain key does not fire from a text field', () => {
 
 class FakeKeyboardEvent extends Event {
   constructor(
-    private readonly init: { key: string; ctrlKey?: boolean },
+    private readonly init: { key: string; ctrlKey?: boolean; metaKey?: boolean },
     private readonly element: { closest: () => unknown } = { closest: () => null },
   ) {
     super('keydown', { cancelable: true })
@@ -39,7 +39,7 @@ class FakeKeyboardEvent extends Event {
     return this.init.ctrlKey ?? false
   }
   get metaKey() {
-    return false
+    return this.init.metaKey ?? false
   }
   get altKey() {
     return false
@@ -67,4 +67,18 @@ test('an unbound key leaves the event alone', () => {
   const e = new FakeKeyboardEvent({ key: 'z' })
   handleKey(bindings, e as unknown as KeyboardEvent)
   expect(e.defaultPrevented).toBe(false)
+})
+
+test('a plain key does not fire from a text field, N included', () => {
+  const open = () => {}
+  expect(binding({ n: open }, press('n', false, true))).toBeUndefined()
+  expect(binding({ n: open }, press('n', false, false))).toBe(open)
+})
+
+test('Cmd+K is reserved: swallowed, and nothing fires', () => {
+  const calls: string[] = []
+  const e = new FakeKeyboardEvent({ key: 'k', metaKey: true })
+  handleKey({ k: () => calls.push('k') }, e as unknown as KeyboardEvent)
+  expect(calls).toEqual([])
+  expect(e.defaultPrevented).toBe(true)
 })

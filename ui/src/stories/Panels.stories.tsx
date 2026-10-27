@@ -1,4 +1,5 @@
 import type { StoryDefault } from '@ladle/react'
+import { AddBar, AddedList, type Added } from '@/components/AddBar'
 import { Activity } from '@/components/Activity'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Changes } from '@/components/Changes'
@@ -21,7 +22,7 @@ const panel = (queueOpen: boolean, live = runs, queued = queue) => (
 )
 
 const header = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (
-  <Header repo={repo} view="issues" onView={nothing} needsYou={2} dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} shellOpen={shellOpen} shellUnseen={shellUnseen} onShell={nothing} />
+  <Header repo={repo} view="issues" onView={nothing} needsYou={2} dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} onAdd={nothing} shellOpen={shellOpen} shellUnseen={shellUnseen} onShell={nothing} />
 )
 
 export const HeaderBar = () => header(false)
@@ -254,3 +255,24 @@ export const WorkspaceAtAQuestion = () => {
     </div>
   )
 }
+
+const added: Added[] = [
+  { id: 3, title: 'copy branch name button in the workspace header', number: null, state: 'triaging', error: '' },
+  { id: 2, title: 'dark mode flickers', number: 31, state: 'done', error: '' },
+  { id: 1, title: 'retry the push', number: 30, state: 'failed', error: 'the triager stopped; run fx triage 30' },
+]
+const filed = [
+  issue(31, { title: 'The page flashes light before dark mode applies', labels: [{ name: 'bug' }, { name: 'fx: ready' }] }),
+]
+
+export const AddBarEmpty = () => (
+  <div className="relative h-[200px] w-[760px]">
+    <AddBar issues={[]} mode="add" reload={async () => {}} onClose={nothing} />
+  </div>
+)
+
+export const AddBarAdded = () => (
+  <div className="w-[640px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+    <AddedList added={added} issues={filed} />
+  </div>
+)

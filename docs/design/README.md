@@ -94,6 +94,7 @@ One timebase of 120ms.
 |---|---|---|
 | Issues | The view for reading and queueing issues | |
 | Agents | The view with the floor | Floor (in UI), Board, Pipeline |
+| Add | File an idea as an issue and triage it (`fx add`, the add bar) | Create, New idea |
 | Backlog | Open issues not yet queued | |
 | Queue | Ordered issues waiting for an agent | Up next, On deck |
 | Running | Issues an agent is working on | In progress |
@@ -109,16 +110,17 @@ Copy is short, sentence case, no exclamation marks, never explains the UI to the
 
 ## Keymap
 
-`1` Issues · `2` Agents · `J`/`K` next/previous issue · `Q` queue · `A` activity · `E` open/close workspace · `Ctrl` `` ` `` terminal, also while the terminal has focus · `Esc` close the top layer · terminal: `↑`/`↓` history, `Ctrl L` clear. Shortcuts never fire while typing.
+`1` Issues · `2` Agents · `J`/`K` next/previous issue · `Q` queue · `A` activity · `N` add bar · `⌘K` reserved for the command bar, opens nothing yet · `E` open/close workspace · `Ctrl` `` ` `` terminal, also while the terminal has focus · `Esc` close the top layer · terminal: `↑`/`↓` history, `Ctrl L` clear. Shortcuts never fire while typing.
 
 ## Layout reference
 
-- **Header:** repo name · Issues/Agents segmented switch (needs-you badge on Agents) · spacer · terminal toggle (a foreground dot while the shell has output not yet seen) · theme toggle · activity toggle (icons).
+- **Header:** repo name · Issues/Agents segmented switch (needs-you badge on Agents) · spacer · add button (**+**, opens the add bar) · terminal toggle (a foreground dot while the shell has output not yet seen) · theme toggle · activity toggle (icons).
 - **Issues view:** backlog list · reader, a centred 760px column (title and its action, labels, then a thread of description card, comment cards and composer) · Running/Queue panel.
 - **Agents view:** floor canvas · Running/Queue panel (same component as in Issues, queue collapsed) · view toggle (angled/overhead icons). With nothing running or queued, the floor shows "Queue an issue to start an agent." and a Go to Issues button.
 - **Agent panel:** 360px, header row 56px identical to the workspace header (issue link, open-workspace, close), then title, status, stages, latest message, then the stop's actions. At a question its action is Answer, which opens the workspace on the Question tab.
 - **Workspace:** morphs out of the panel; header with issue link, title, status, change summary, approve when ready, back-to-panel, close; tabs Question (only while the change has a question; first, selected, signal dot; the question, options as selectable rows with the recommended one chosen, a text box and Answer, in a centred 680px column) · Spec (file list, then the document in a centred 680px column) · Changes · Terminal. At a question the header's action is Answer, which selects the Question tab and hides while it shows.
 - **Terminal:** the project shell as a modal card like the agent panel, centred over the floor on every view at the size of the open workspace, with a header and a close button. It floats over the view without resizing it. Closing it keeps the shell running. `Esc` closes it, also while the shell has focus.
+- **Add bar:** a card over either view, top centre, 640px. One field with an Add chip (a command bar without the chip is reserved); Enter adds the idea, clears the field and keeps the bar open; `Esc` closes it. Under the field, the issues added since it opened: number and title, "Triaging…" until the verdict lands, then the triager's title with its kind and stage labels. The list lives only in the page.
 - **Activity:** docked right, 340px, slides over the content below 1100px.
 
 ## Behaviour at scale

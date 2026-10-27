@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AddBar } from '@/components/AddBar'
 import { Activity } from '@/components/Activity'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
@@ -38,6 +39,7 @@ export function App() {
   const activity = useEvents(refetch)
   const [picked, setPicked] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
+  const [adding, setAdding] = useState(false)
   const backlog = issues.filter(inBacklog)
   const queued = issues.filter(inQueue)
   const selected = picked ?? backlog[0]?.number ?? null
@@ -107,6 +109,7 @@ export function App() {
     '1': () => setView('issues'),
     '2': () => setView('agents'),
     a: activity.toggle,
+    n: () => setAdding(true),
     'Ctrl+`': toggleShell,
     j: () => view === 'issues' && !composing && move(1),
     k: () => view === 'issues' && !composing && move(-1),
@@ -121,7 +124,7 @@ export function App() {
         setCat((c) => !c)
       }
     },
-    Escape: () => (shellOpen ? toggleShell() : expanded ? toggleWorkspace() : focused && closeFocus()),
+    Escape: () => (adding ? setAdding(false) : shellOpen ? toggleShell() : expanded ? toggleWorkspace() : focused && closeFocus()),
   })
 
   const panel = (queueOpen: boolean) => (
@@ -151,6 +154,7 @@ export function App() {
         activityOpen={activity.open}
         unseen={activity.unseen}
         onActivity={activity.toggle}
+        onAdd={() => setAdding(true)}
         shellOpen={shellOpen}
         shellUnseen={shellUnseen}
         onShell={toggleShell}
@@ -232,6 +236,7 @@ export function App() {
               </aside>
             </div>
           </section>
+          {adding && <AddBar issues={issues} mode="add" reload={reload} onClose={() => setAdding(false)} />}
           {shellStarted && (
             <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20">
               <section
