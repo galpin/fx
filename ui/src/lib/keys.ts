@@ -16,6 +16,10 @@ export function binding(bindings: Record<string, () => void>, e: Press) {
 }
 
 export function handleKey(bindings: Record<string, () => void>, e: KeyboardEvent) {
+  if (e.metaKey && e.key === 'k') {
+    e.preventDefault()
+    return
+  }
   const action = binding(bindings, e as unknown as Press)
   if (!action) return
   e.preventDefault()

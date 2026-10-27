@@ -140,6 +140,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx init`](#fx-init) | sets factory up in this repository |
 | [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same. `--closed` lists closed issues instead |
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
+| [`fx add "idea"`](#fx-add) | file an idea as an issue and triage it |
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx path 12`](#fx-path) | print the path of #12's change worktree |
@@ -222,6 +223,17 @@ The triager reads #12, with its comments and attachments, and gives a verdict. N
 - Nothing reaches GitHub until the verdict is complete, so stopping triage leaves the issue as it was.
 - Whatever the verdict, triage ends by printing the issue's URL, so you can open it from the terminal.
 - An issue with a live change can't be triaged again.
+
+### fx add
+
+```
+fx add "copy branch name button in the workspace header"
+fx add "first idea" "second idea"
+```
+
+Files each idea as an issue, then triages it as `fx triage` does, and prints the issue number, the verdict and the issue's URL. The title is the idea's first line, cut at a word boundary under 72 characters. The body is the rest of the idea, empty for a one-line idea. Ideas are added in turn. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. It never asks `Start it now?`. If triage fails, the issue stays filed and `fx issues` shows it as `not triaged`; `fx triage 12` tries again.
+
+In `fx ui`, the **+** button in the header, or `N`, opens the same thing as a bar.
 
 ### fx go
 

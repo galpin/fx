@@ -6,6 +6,7 @@ mod costs;
 mod drive;
 mod gh;
 mod git;
+mod idea;
 mod init;
 mod issues;
 mod log;
@@ -20,7 +21,7 @@ mod skills;
 mod triage;
 mod ui;
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use clap::{ArgGroup, Parser, Subcommand};
 use std::collections::HashSet;
 use std::process::ExitCode;
@@ -53,6 +54,11 @@ enum Command {
         /// Triage every open issue that `fx issues` shows as not triaged
         #[arg(long)]
         all: bool,
+    },
+    /// File each idea as an issue and triage it, e.g. `fx add "copy branch name button"`
+    Add {
+        #[arg(required = true)]
+        ideas: Vec<String>,
     },
     /// Start or continue each issue's change until it needs you, e.g. `fx go 1 2 3`
     Go {
@@ -143,6 +149,7 @@ fn run(command: Command) -> Result<()> {
             out::step(&format!("Triaging {} issues", issues.len()));
             triage_all(&ctx, issues, false)
         }
+        Command::Add { ideas } => add_all(&ctx, &ideas),
         Command::Go {
             issues,
             skip_approval,
@@ -234,6 +241,34 @@ fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_propose: bool) -> Resul
     if failed > 0 {
         bail!("{failed} of {} issues could not be triaged", issues.len());
     }
+    Ok(())
+}
+
+fn add_all(ctx: &Ctx, ideas: &[String]) -> Result<()> {
+    let mut failed = 0;
+    for idea in ideas {
+        if out::interrupted() {
+            bail!("interrupted");
+        }
+        if let Err(e) = add_one(ctx, idea) {
+            out::failed(&format!("{e:#}"));
+            failed += 1;
+        }
+    }
+    if failed > 0 {
+        bail!("{failed} of {} ideas could not be added", ideas.len());
+    }
+    Ok(())
+}
+
+fn add_one(ctx: &Ctx, idea: &str) -> Result<()> {
+    let (title, body) = idea::split(idea).ok_or_else(|| anyhow!("an idea can't be blank"))?;
+    let number = ctx
+        .gh
+        .create_issue(&title, &body)
+        .with_context(|| format!("could not file \"{title}\""))?;
+    out::step(&format!("added #{number}"));
+    triage::triage(ctx, number).with_context(|| format!("#{number}"))?;
     Ok(())
 }
 

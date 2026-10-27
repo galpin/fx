@@ -479,3 +479,33 @@ fn unattended_runs_do_not_answer() {
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn add_files_and_triages_each_idea_and_reports_a_failure() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([{
+        "when": "#2: b",
+        "reply": report(json!({
+            "state": "ready", "kind": "bug", "summary": "It is b.",
+            "body": "<!-- fx:issue v1 bug -->\n## Summary\nb."
+        }))
+    }]));
+    let out = sandbox.fx(&["add", "a\nmore of a", "b"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let shown = text(&out);
+    assert!(
+        shown.contains("added #1") && shown.contains("added #2"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("https://github.com/test/app/issues/2"),
+        "{shown}"
+    );
+    assert!(!shown.contains("Start it now?"), "{shown}");
+    assert!(shown.contains("1 of 2 ideas could not be added"), "{shown}");
+    assert_eq!(sandbox.issue(1)["title"], "a");
+    assert_eq!(sandbox.issue(1)["body"], "more of a");
+    assert!(sandbox.labels(2).contains(&"fx: ready".into()));
+    let issues = text(&sandbox.fx(&["issues"]));
+    assert!(issues.contains("not triaged"), "{issues}");
+}
