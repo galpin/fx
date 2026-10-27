@@ -146,13 +146,14 @@ pub fn handle(
             let decision = match body["action"].as_str().unwrap_or("") {
                 "approve" => Decision::Approve,
                 "revise" => Decision::Revise(needs("notes")?),
+                "resume" => Decision::Resume(needs("notes")?),
                 "drop" => Decision::Drop,
                 "go_on" => Decision::GoOn(text("notes")),
                 "answer" => Decision::Answer(needs("answer")?),
                 "message" => Decision::Message(needs("message")?),
                 "merge" => Decision::Merge,
                 other => bail!(
-                    "`{other}` is not a decision; use approve, revise, drop, go_on, answer, message or merge"
+                    "`{other}` is not a decision; use approve, revise, resume, drop, go_on, answer, message or merge"
                 ),
             };
             match decision {

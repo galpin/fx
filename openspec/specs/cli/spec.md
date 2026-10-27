@@ -235,3 +235,11 @@ A CLI test that runs `fx` through the test sandbox SHALL fail if `fx` has not ex
 #### Scenario: Mixed standing
 - **WHEN** #2 is queued, #5 is not triaged and #9 needs you
 - **THEN** `fx issues` lists #9, #5, #2, and the `fx ui` backlog and queue each list their issues in that relative order
+
+### Requirement: Issues lists a failed change with fx go
+
+`fx issues` SHALL show a failed change as `failed · fx go N`.
+
+#### Scenario: A failed change
+- **WHEN** #12's change has failed
+- **THEN** its line says `failed · fx go 12`

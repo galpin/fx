@@ -109,6 +109,9 @@ pub enum Event {
     Merged {
         commit: String,
     },
+    Resumed {
+        notes: String,
+    },
     Dropped,
     Failed {
         reason: String,

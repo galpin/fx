@@ -324,6 +324,52 @@ fn drives_a_queued_issue_to_its_approval_stop() {
 }
 
 #[test]
+fn a_failed_change_is_never_started_by_the_queue_and_resumes_through_decide() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Twice", "labels": ["bug", "fx: queued"] }
+    ]));
+    sandbox.script(json!([]));
+    let log = "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"failed\",\"reason\":\"stuck\"}\n";
+    std::fs::write(sandbox.home.join("events.jsonl"), log).unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
+
+    let (_, issues) = call("GET", "/api/issues");
+    assert_eq!(issues["issues"][0]["live"], true);
+    assert_eq!(call("POST", "/api/limit/3").0, 200);
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    assert_eq!(call("GET", "/api/runs").1["runs"][0]["stop"], json!(null));
+    assert!(
+        sandbox
+            .events()
+            .iter()
+            .all(|e| e["type"] != "attempt_started"),
+        "the queue started a failed change"
+    );
+
+    let decide = |body: &str| send(&http, &base, &token, "POST", "/api/runs/12/decide", body);
+    let (status, error) = decide(r#"{"action":"resume"}"#);
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("`notes` is needed")
+    );
+    assert_eq!(
+        decide(r#"{"action":"resume","notes":"keep it small"}"#).0,
+        200
+    );
+    let resumed = sandbox
+        .events()
+        .into_iter()
+        .find(|e| e["type"] == "resumed")
+        .expect("a resumed event in the log");
+    assert_eq!(resumed["notes"], "keep it small");
+}
+
+#[test]
 fn serves_the_proposal_folder_of_a_proposed_change() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice", "labels": ["bug"] }]));
     sandbox.script(json!([]));

@@ -203,7 +203,7 @@ export function Ask({ run, onDecide }: { run: Run; onDecide: Decide }) {
 }
 
 function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
-  const [mode, setMode] = useState<'revise' | 'message' | 'drop' | 'merge' | null>(null)
+  const [mode, setMode] = useState<'revise' | 'resume' | 'message' | 'drop' | 'merge' | null>(null)
   const open = (next: typeof mode) => setMode(mode === next ? null : next)
   const send = (action: string, key: string) => (text: string) => {
     onDecide(action, { [key]: text })
@@ -221,10 +221,14 @@ function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => open('drop')} className="border-input bg-transparent text-[13px]">
+          <Button onClick={() => open('resume')} aria-pressed={mode === 'resume'} className="text-[13px]">
+            Resume
+          </Button>
+          <Button variant="outline" onClick={() => open('drop')} aria-pressed={mode === 'drop'} className="border-input bg-transparent text-[13px]">
             Drop
           </Button>
         </div>
+        {mode === 'resume' && field('Resume with notes', 'resume', 'notes', 'What should it do differently?')}
         {mode === 'drop' && (
           <div className="flex items-center justify-between gap-2 text-[13px]">
             <span>Throw this change away?</span>
