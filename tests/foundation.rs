@@ -283,7 +283,8 @@ fn roles_lists_each_role_in_the_order_it_runs_then_the_init_roles() {
             "scribe",
             "At",
             "init-checks",
-            "init-verify-skill"
+            "init-verify-skill",
+            "Limits:"
         ],
         "{shown}"
     );
@@ -299,6 +300,22 @@ fn roles_lists_each_role_in_the_order_it_runs_then_the_init_roles() {
     assert!(
         builder.contains("build, fix") && builder.contains("proposer"),
         "{builder}"
+    );
+}
+
+#[test]
+fn roles_shows_a_replaced_skill_list_and_the_limits() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([]));
+    sandbox.settings(
+        json!({ "roles": { "builder": { "skills": ["tdd"] } }, "limits": { "fixes": 1 } }),
+    );
+    let one = text(&sandbox.fx(&["roles", "builder"]));
+    assert!(one.contains("skills:\n  - tdd\n---\n"), "{one}");
+    let list = text(&sandbox.fx(&["roles"]));
+    assert!(
+        list.contains("Limits: 1 fix steps for a failing check, 6 lead steps"),
+        "{list}"
     );
 }
 

@@ -1,11 +1,7 @@
 use crate::log::{Estimate, Event};
 use crate::report::{Finding, LeadCall, Outcome, Question, Resolution, Stage};
-use crate::settings::Tier;
+use crate::settings::{Limits, Tier};
 use std::collections::{HashMap, HashSet};
-
-// The most the lead may call before it can only ask you or give up.
-pub const BUDGET: u32 = 6;
-const MAX_FIXES: u32 = 2;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Next {
@@ -74,8 +70,8 @@ impl Change {
             .collect()
     }
 
-    pub fn tools(&self) -> Vec<&'static str> {
-        if self.calls < BUDGET {
+    pub fn tools(&self, lead_steps: u32) -> Vec<&'static str> {
+        if self.calls < lead_steps {
             vec!["run_step", "waive_finding", "ask_you", "give_up"]
         } else {
             vec!["ask_you", "give_up"]
@@ -84,8 +80,8 @@ impl Change {
 }
 
 // The change the events describe, from its `Started` on. `verify` and `checkpoint` are whether the
-// settings ask for a verify step and a checkpoint after the build.
-pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> {
+// settings ask for a verify step and a checkpoint after the build; `limits` are the settings'.
+pub fn fold(events: &[Event], verify: bool, checkpoint: bool, limits: Limits) -> Option<Change> {
     let Some(Event::Started {
         branch, base, yolo, ..
     }) = events.first()
@@ -242,16 +238,19 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool) -> Option<Change> 
                 output,
             } => {
                 fixes += 1;
-                change.next = if fixes > MAX_FIXES {
+                change.next = if fixes > limits.fixes {
                     Next::Lead {
-                        trouble: format!("the `{check}` check still fails after {MAX_FIXES} fixes"),
+                        trouble: format!(
+                            "the `{check}` check still fails after {} fixes",
+                            limits.fixes
+                        ),
                     }
                 } else {
                     Next::Step {
                         goal: format!(
                             "The `{check}` check fails. Make it pass by fixing the cause.\n\nIts output ends:\n{output}"
                         ),
-                        tier: if fixes == MAX_FIXES {
+                        tier: if fixes == limits.fixes {
                             Tier::Strong
                         } else {
                             change.tier
@@ -412,8 +411,13 @@ mod tests {
         }
     }
 
+    const LIMITS: Limits = Limits {
+        fixes: 2,
+        lead_steps: 6,
+    };
+
     fn next(events: &[Event]) -> Next {
-        fold(events, false, false).unwrap().next
+        fold(events, false, false, LIMITS).unwrap().next
     }
 
     #[test]
@@ -485,13 +489,22 @@ mod tests {
         let mut events = vec![started(true)];
         events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
         events.push(passed());
-        assert_eq!(fold(&events, true, true).unwrap().next, Next::Verify);
+        assert_eq!(
+            fold(&events, true, true, LIMITS).unwrap().next,
+            Next::Verify
+        );
         events.extend(attempt(2, Stage::Verify, Outcome::Done, vec![]));
-        assert_eq!(fold(&events, true, true).unwrap().next, Next::Checkpoint);
+        assert_eq!(
+            fold(&events, true, true, LIMITS).unwrap().next,
+            Next::Checkpoint
+        );
         events.push(Event::WentOn {
             notes: String::new(),
         });
-        assert_eq!(fold(&events, true, true).unwrap().next, Next::Review);
+        assert_eq!(
+            fold(&events, true, true, LIMITS).unwrap().next,
+            Next::Review
+        );
     }
 
     #[test]
@@ -578,7 +591,7 @@ mod tests {
             vec![finding(0)],
         ));
         events.extend(attempt(4, Stage::Fix, Outcome::Stuck, vec![]));
-        let change = fold(&events, true, false).unwrap();
+        let change = fold(&events, true, false, LIMITS).unwrap();
         let Next::Lead { trouble } = &change.next else {
             panic!("{:?}", change.next)
         };
@@ -588,7 +601,7 @@ mod tests {
                 goal: "Try again.".into(),
             },
         });
-        let Next::Step { goal, .. } = fold(&events, true, false).unwrap().next else {
+        let Next::Step { goal, .. } = fold(&events, true, false, LIMITS).unwrap().next else {
             panic!()
         };
         assert!(goal.contains("finding 1: a.rs"), "{goal}");
@@ -598,7 +611,10 @@ mod tests {
         }
         events.extend([s, e]);
         events.push(passed());
-        assert_eq!(fold(&events, true, false).unwrap().next, Next::Verify);
+        assert_eq!(
+            fold(&events, true, false, LIMITS).unwrap().next,
+            Next::Verify
+        );
     }
 
     #[test]
@@ -642,7 +658,7 @@ mod tests {
             question: "Keep the old API?".into(),
             answer: "no".into(),
         });
-        let change = fold(&events, false, false).unwrap();
+        let change = fold(&events, false, false, LIMITS).unwrap();
         let Next::Lead { trouble } = &change.next else {
             panic!("{:?}", change.next)
         };
@@ -651,13 +667,15 @@ mod tests {
             "the lead still knows what went wrong"
         );
         assert_eq!(change.notes.len(), 1);
-        for _ in 1..BUDGET {
+        for _ in 1..LIMITS.lead_steps {
             events.push(Event::Led {
                 call: LeadCall::RunStep { goal: "g".into() },
             });
         }
         assert_eq!(
-            fold(&events, false, false).unwrap().tools(),
+            fold(&events, false, false, LIMITS)
+                .unwrap()
+                .tools(LIMITS.lead_steps),
             ["ask_you", "give_up"]
         );
     }
@@ -680,5 +698,34 @@ mod tests {
             notes: "rename it".into(),
         });
         assert!(matches!(next(&events), Next::Step { .. }));
+    }
+
+    #[test]
+    fn one_fix_allowed_runs_it_on_strong_then_the_lead_decides() {
+        let one = Limits {
+            fixes: 1,
+            lead_steps: 6,
+        };
+        let mut events = vec![
+            started(false),
+            proposed(),
+            Event::Approved { automatic: false },
+        ];
+        events.push(Event::Checked {
+            failed: Some("test".into()),
+            output: "boom".into(),
+        });
+        let Next::Step { tier, .. } = fold(&events, false, false, one).unwrap().next else {
+            panic!("expected a fix")
+        };
+        assert_eq!(tier, Tier::Strong);
+        events.push(Event::Checked {
+            failed: Some("test".into()),
+            output: "boom".into(),
+        });
+        let Next::Lead { trouble } = fold(&events, false, false, one).unwrap().next else {
+            panic!("expected the lead")
+        };
+        assert!(trouble.contains("after 1 fixes"), "{trouble}");
     }
 }

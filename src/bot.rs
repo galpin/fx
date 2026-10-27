@@ -41,28 +41,24 @@ pub struct Job<'a> {
 }
 
 pub fn tier(ctx: &Ctx, role: Role) -> Tier {
-    let configured = ctx.settings.settings.roles.get(&role).and_then(|r| r.tier);
-    configured
-        .or(roles::get(role).tier)
+    ctx.settings.settings.roles[&role]
+        .tier
         .expect("the builder runs on the tier its proposal picked")
 }
 
-// The skills a project adds to a role: its own, then its verify skill when the role uses it.
-pub fn project_skills(ctx: &Ctx, role: Role) -> Vec<String> {
+// A role's skills: its settings, then the project's verify skill when the role uses it.
+pub fn skills(ctx: &Ctx, role: Role) -> Vec<String> {
     let settings = &ctx.settings.settings;
-    let mut names = settings
-        .roles
-        .get(&role)
-        .map_or_else(Vec::new, |r| r.skills.clone());
+    let mut names = settings.roles[&role].skills.clone();
     if roles::get(role).verify_skill {
         names.extend(settings.verify.clone());
     }
     names
 }
 
-// The prompt's skills section: the role's bundled skills, then the project's, as paths to read.
+// The prompt's skills section: the role's skills as paths to read.
 pub fn skill_list(ctx: &Ctx, role: Role) -> Result<String> {
-    let paths = skills::for_role(&ctx.project, role, &project_skills(ctx, role))?;
+    let paths = skills::resolve_all(&ctx.project, &skills(ctx, role))?;
     Ok(paths
         .iter()
         .map(|p| format!("- {}\n", p.display()))

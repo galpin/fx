@@ -1,5 +1,7 @@
+use crate::costs::name;
 use crate::project::Project;
 use crate::report::Role;
+use crate::{roles, skills};
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -18,14 +20,21 @@ pub struct Settings {
     pub agents: BTreeMap<String, Agent>,
     pub tiers: Tiers,
     pub limit: u32,
+    pub limits: Limits,
 }
 
-#[derive(Deserialize, Default, Clone)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct RoleSettings {
-    #[serde(default)]
     pub skills: Vec<String>,
     pub tier: Option<Tier>,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+pub struct Limits {
+    pub fixes: u32,
+    pub lead_steps: u32,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -106,14 +115,30 @@ pub struct Loaded {
     pub merged: Value,
 }
 
+fn role_defaults() -> Value {
+    let roles: Map<String, Value> = roles::all()
+        .iter()
+        .map(|d| {
+            let mut role = Map::new();
+            if let Some(tier) = d.tier {
+                role.insert("tier".into(), json!(tier.name()));
+            }
+            role.insert("skills".into(), json!(d.skills));
+            (name(&d.role), Value::Object(role))
+        })
+        .collect();
+    Value::Object(roles)
+}
+
 fn defaults() -> Value {
     json!({
         "setup": "",
         "checks": {},
         "verify": null,
-        "roles": {},
+        "roles": role_defaults(),
         "checkpoints": "none",
         "limit": 2,
+        "limits": { "fixes": 2, "lead_steps": 6 },
         "agents": {
             "claude": {
                 "command": "npx -y @agentclientprotocol/claude-agent-acp@0.89.1",
@@ -176,6 +201,13 @@ pub fn load(project: &Project) -> Result<Loaded> {
     if settings.limit == 0 {
         bail!("`limit` must be at least 1");
     }
+    if settings.limits.fixes == 0 {
+        bail!("`limits.fixes` must be at least 1");
+    }
+    if settings.limits.lead_steps == 0 {
+        bail!("`limits.lead_steps` must be at least 1");
+    }
+    check_roles(project, &settings)?;
     for tier in [Tier::Cheap, Tier::Standard, Tier::Strong] {
         let models = settings.tiers.models(tier);
         if models.is_empty() {
@@ -193,6 +225,31 @@ pub fn load(project: &Project) -> Result<Loaded> {
         layers,
         merged,
     })
+}
+
+fn check_roles(project: &Project, settings: &Settings) -> Result<()> {
+    if settings
+        .roles
+        .get(&Role::Builder)
+        .is_some_and(|r| r.tier.is_some())
+    {
+        bail!("`roles.builder.tier` is not allowed: the proposer picks the builder's tier");
+    }
+    for definition in roles::all() {
+        let role = name(&definition.role);
+        let chosen = &settings.roles[&definition.role].skills;
+        for skill in chosen {
+            skills::check(project, skill).with_context(|| format!("`roles.{role}.skills`"))?;
+        }
+        for skill in definition.prompt.split('`').skip(1).step_by(2) {
+            if skills::is_bundled(skill) && !chosen.iter().any(|s| s == skill) {
+                bail!(
+                    "the {role}'s prompt names `{skill}`, so `roles.{role}.skills` must include it"
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 // JSON with comments and trailing commas, as VS Code reads its settings, and nothing looser.
@@ -230,19 +287,42 @@ pub fn show(loaded: &Loaded) {
         return;
     };
     for (key, value) in merged {
-        let setters: Vec<&Layer> = loaded
-            .layers
-            .iter()
-            .filter(|l| l.value.get(key).is_some())
-            .collect();
-        let Some(last) = setters.last() else { continue };
-        let from = match &last.file {
-            Some(file) => file.display().to_string(),
-            None => "factory's default".into(),
-        };
-        let overrides = last.name != "repository" && setters.iter().any(|l| l.name == "repository");
-        crate::out::setting(key, value, &from, overrides);
+        match key.as_str() {
+            "roles" => {
+                for (role, settings) in value.as_object().into_iter().flatten() {
+                    for (field, value) in settings.as_object().into_iter().flatten() {
+                        show_value(loaded, &[key, role, field], value);
+                    }
+                }
+            }
+            "limits" => {
+                for (limit, value) in value.as_object().into_iter().flatten() {
+                    show_value(loaded, &[key, limit], value);
+                }
+            }
+            _ => show_value(loaded, &[key], value),
+        }
     }
+}
+
+fn show_value(loaded: &Loaded, path: &[&String], value: &Value) {
+    let setters: Vec<&Layer> = loaded
+        .layers
+        .iter()
+        .filter(|l| {
+            path.iter()
+                .try_fold(&l.value, |v, key| v.get(key.as_str()))
+                .is_some()
+        })
+        .collect();
+    let Some(last) = setters.last() else { return };
+    let from = match &last.file {
+        Some(file) => file.display().to_string(),
+        None => "factory's default".into(),
+    };
+    let overrides = last.name != "repository" && setters.iter().any(|l| l.name == "repository");
+    let key: Vec<&str> = path.iter().map(|k| k.as_str()).collect();
+    crate::out::setting(&key.join("."), value, &from, overrides);
 }
 
 #[cfg(test)]
@@ -359,5 +439,76 @@ mod tests {
         let error = load(&project).err().unwrap();
         assert!(format!("{error:#}").contains("settings.jsonc"));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn load_with(settings: &str) -> Result<Loaded> {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("fx-roles-{}-{n}", std::process::id()));
+        fs::create_dir_all(dir.join(".factory")).unwrap();
+        let project = Project {
+            root: dir.clone(),
+            repo: "o/n".into(),
+            home: dir.clone(),
+        };
+        fs::write(dir.join(".factory/settings.jsonc"), settings).unwrap();
+        let loaded = load(&project);
+        fs::remove_dir_all(dir).unwrap();
+        loaded
+    }
+
+    #[test]
+    fn a_project_replaces_a_roles_skills_and_keeps_its_tier() {
+        let loaded = load_with(r#"{ "roles": { "builder": { "skills": ["tdd"] } } }"#).unwrap();
+        let builder = &loaded.settings.roles[&Role::Builder];
+        assert_eq!(builder.skills, ["tdd"]);
+        let triager = &loaded.settings.roles[&Role::Triager];
+        assert_eq!(triager.tier, Some(Tier::Standard));
+        assert_eq!(loaded.settings.limits.fixes, 2);
+        assert_eq!(loaded.settings.limits.lead_steps, 6);
+    }
+
+    #[test]
+    fn refuses_a_builder_tier_a_zero_limit_and_an_unknown_skill() {
+        let error = load_with(r#"{ "roles": { "builder": { "tier": "strong" } } }"#)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("proposer picks"));
+        let error = load_with(r#"{ "limits": { "fixes": 0 } }"#).err().unwrap();
+        assert!(error.to_string().contains("limits.fixes"));
+        let error = load_with(r#"{ "limits": { "lead_steps": 0 } }"#)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("limits.lead_steps"));
+        let error = load_with(r#"{ "roles": { "builder": { "skills": ["nope"] } } }"#)
+            .err()
+            .unwrap();
+        assert!(format!("{error:#}").contains("`nope` was not found in .claude/skills"));
+    }
+
+    #[test]
+    fn a_role_must_keep_the_skills_its_prompt_names() {
+        let error = load_with(r#"{ "roles": { "triager": { "skills": ["how"] } } }"#)
+            .err()
+            .unwrap();
+        let shown = error.to_string();
+        assert!(
+            shown.contains("triager") && shown.contains("`triage-issue`"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn every_factory_role_skill_is_bundled_and_its_prompt_skills_listed() {
+        let value = defaults();
+        for definition in roles::all() {
+            let chosen = value["roles"][name(&definition.role)]["skills"]
+                .as_array()
+                .unwrap();
+            for skill in chosen {
+                assert!(skills::is_bundled(skill.as_str().unwrap()));
+            }
+        }
+        assert!(load_with("{}").is_ok());
     }
 }

@@ -2,7 +2,7 @@
 
 A draft to firm up before factory is rebuilt as a real project. [the README](../README.md) says what factory is for. This document names the concepts, the rules between them, and the questions still open. The workers are called bots; the product's name may still change.
 
-factory is opinionated. It ships one way of working, with its skills bundled, and a project can add to it but not take it apart.
+factory is opinionated. It ships one way of working, with its skills bundled, and a project can replace a role's skills but not take apart the order of the stages.
 
 ## The whole model
 
@@ -291,7 +291,7 @@ What the lead never gets:
 - a way to overturn a failed check. A check's result is a fact, not an opinion;
 - approving, going on past a checkpoint, or merging. Those are commands only you can run.
 
-**Trouble is limited.** The build itself is free. Each fix, waiver or added step after trouble spends from the change's budget (six in the prototype). When it runs out, the lead can only ask you or give up.
+**Trouble is limited.** The build itself is free. Each fix, waiver or added step after trouble spends from the change's budget (`limits.lead_steps`, six by default). When it runs out, the lead can only ask you or give up.
 
 ### Questions and checkpoints
 
@@ -454,7 +454,7 @@ A **bot** is one session factory starts on your coding agent, such as Claude Cod
 
 Every bot has a **role**. A role gives the bot a job and the skills it always follows. factory bundles those skills, pinned to a version, so a project works the same everywhere with nothing to install.
 
-Each role is defined in one file compiled into `fx`, `roles/<name>.md`. Its front matter holds the role's `tier`, whether it is `read_only`, whether the project's verify skill is added (`verify_skill`), and its bundled `skills`; its body is the role's prompt. `fx roles` lists them, and `fx roles <name>` prints one.
+Each role is defined in one file compiled into `fx`, `roles/<name>.md`. Its front matter holds the role's `tier`, whether it is `read_only`, whether the project's verify skill is added (`verify_skill`), and its `skills`; its body is the role's prompt. `tier` and `skills` are the factory layer of `roles.<role>` in settings, which a project replaces; the rest stays in the file. `fx roles` lists the merged values, and `fx roles <name>` prints one.
 
 The change roles, in the order they run:
 
@@ -514,7 +514,7 @@ What factory adds:
 
 What it leaves out from benny: Slack thread rules, owner routing and pings, the tracker adapter, filing tickets, and the follow-up window.
 
-A project can **add** skills to a role. It cannot remove the bundled ones. factory finds a project's own skills in `.claude/skills/`, `.cursor/skills/` and `skills/`.
+A project **replaces** a role's skills with `roles.<role>.skills`, so it can drop bundled ones. A skill name is looked up in the project's `.claude/skills/`, `.cursor/skills/`, `.agents/skills/` and `skills/` first, then among the bundled skills, so a project's `tdd` replaces the bundled one. A role must keep every skill its prompt names in backticks, or settings fail to load.
 
 ## Settings
 
@@ -536,8 +536,12 @@ Settings belong to the repository. Three files layer over factory's defaults, an
   },
   "verify": "verify-reminders",        // the project's verify skill
   "roles": {
-    "builder":  { "skills": ["our-conventions"] },   // added to the bundled skills
+    "builder":  { "skills": ["tdd", "our-conventions"] },  // replaces the bundled skills
     "reviewer": { "tier": "strong" }
+  },
+  "limits": {
+    "fixes": 2,                        // fix steps for a failing check, the last on strong
+    "lead_steps": 6                    // lead calls that may run a step
   }
 }
 ```
@@ -556,9 +560,10 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 }
 ```
 
-- **Natural homes.** `setup`, `checks`, `verify` and `roles` belong to the repository. `agents`, `tiers`, `checkpoints` and `limit` are yours.
+- **Natural homes.** `setup`, `checks`, `verify` and `roles` belong to the repository. `agents`, `tiers`, `checkpoints` and `limit` are yours. `limits` can go in either.
 - **Overriding the team.** `fx settings` shows each value and its file, and flags any repository key you've overridden.
-- **Merging and errors.** Objects merge key by key, and anything else replaces what's beneath it. An unknown key is an error.
+- **Merging and errors.** Objects merge key by key, and anything else replaces what's beneath it. That includes `roles.<role>.skills`: a project that sets it drops the bundled skills it leaves out. factory's own layer holds each role's `tier` and `skills` from `roles/` and the `limits`; `roles.builder.tier` is an error, since the proposer picks it. An unknown key is an error.
+- **Seeing it.** `fx settings` goes one level deeper for `roles` and `limits`, showing each role's `tier` and `skills` and each limit with its file.
 
 ## Rules that must hold
 
@@ -608,7 +613,7 @@ These are accidents of building fast, not concepts to carry over. The concepts a
 - OpenSpec is required, apart from yolo.
 - factory is one CLI and a server that embeds the UI.
 - No generated plan. One builder works through the proposal's tasks and plans the work itself. Revisit only if the eval cases show planned steps beat it on pass rate or cost.
-- factory is opinionated: skills are bundled, and a project adds to them.
+- factory is opinionated: skills are bundled, and a project replaces them.
 - Commands name a change by its issue number, never by a change id.
 - The CLI is interactive: it asks you at every stop, and exiting stops the change. Only `fx drop` undoes one.
 - All state lives in one append-only event log, `~/.factory/events.jsonl`, across every project.

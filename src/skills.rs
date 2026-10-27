@@ -1,7 +1,5 @@
 use crate::project::Project;
-use crate::report::Role;
-use crate::roles;
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow};
 use rust_embed::RustEmbed;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -54,28 +52,46 @@ fn installed(project: &Project) -> Result<PathBuf> {
     Ok(dir)
 }
 
-// The SKILL.md of each skill a role follows: its bundled ones, then the project's `extra`.
-pub fn for_role(project: &Project, role: Role, extra: &[String]) -> Result<Vec<PathBuf>> {
-    let root = installed(project)?;
-    let mut paths: Vec<PathBuf> = roles::get(role)
-        .skills
+pub fn is_bundled(name: &str) -> bool {
+    Bundled::get(&format!("{name}/SKILL.md")).is_some()
+}
+
+fn in_project(project: &Project, name: &str) -> Option<PathBuf> {
+    PROJECT_DIRS
         .iter()
-        .map(|name| root.join(name).join("SKILL.md"))
-        .collect();
-    for name in extra {
-        let found = PROJECT_DIRS
-            .iter()
-            .map(|dir| project.root.join(dir).join(name).join("SKILL.md"))
-            .find(|p| p.is_file());
-        match found {
-            Some(path) => paths.push(path),
-            None => bail!(
-                "skill `{name}` in `roles` was not found in {}",
-                PROJECT_DIRS.join(", ")
-            ),
-        }
+        .map(|dir| project.root.join(dir).join(name).join("SKILL.md"))
+        .find(|p| p.is_file())
+}
+
+fn unknown(name: &str) -> anyhow::Error {
+    anyhow!(
+        "skill `{name}` was not found in {}, or among the bundled skills",
+        PROJECT_DIRS.join(", ")
+    )
+}
+
+// Settings can name a skill that only the project has; checking it writes nothing.
+pub fn check(project: &Project, name: &str) -> Result<()> {
+    if is_bundled(name) || in_project(project, name).is_some() {
+        Ok(())
+    } else {
+        Err(unknown(name))
     }
-    Ok(paths)
+}
+
+// The SKILL.md for a name: the project's own folders first, then the bundled skills.
+pub fn resolve(project: &Project, name: &str) -> Result<PathBuf> {
+    if let Some(path) = in_project(project, name) {
+        return Ok(path);
+    }
+    if is_bundled(name) {
+        return Ok(installed(project)?.join(name).join("SKILL.md"));
+    }
+    Err(unknown(name))
+}
+
+pub fn resolve_all(project: &Project, names: &[String]) -> Result<Vec<PathBuf>> {
+    names.iter().map(|name| resolve(project, name)).collect()
 }
 
 #[cfg(test)]
@@ -83,28 +99,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_role_skill_is_bundled() {
-        for definition in roles::all() {
-            for name in &definition.skills {
-                assert!(
-                    Bundled::get(&format!("{name}/SKILL.md")).is_some(),
-                    "{name} is missing from skills/"
-                );
-            }
-        }
+    fn a_project_skill_shadows_a_bundled_one_and_an_unknown_name_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("fx-skills-{}", std::process::id()));
+        let own = dir.join(".claude/skills/tdd");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(own.join("SKILL.md"), "ours").unwrap();
+        let project = Project {
+            root: dir.clone(),
+            repo: "o/n".into(),
+            home: dir.join("home"),
+        };
+        assert_eq!(resolve(&project, "tdd").unwrap(), own.join("SKILL.md"));
+        let bundled = resolve(&project, "no-comments").unwrap();
+        assert!(bundled.starts_with(dir.join("home/skills")));
+        let error = resolve(&project, "nope").unwrap_err().to_string();
+        assert!(
+            error.contains("`nope`") && error.contains(".claude/skills"),
+            "{error}"
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn every_bundled_skill_a_prompt_names_is_in_its_roles_skills() {
-        for definition in roles::all() {
-            for name in definition.prompt.split('`').skip(1).step_by(2) {
-                if Bundled::get(&format!("{name}/SKILL.md")).is_some() {
-                    assert!(
-                        definition.skills.iter().any(|s| s == name),
-                        "{:?} names `{name}` but does not list it in its skills",
-                        definition.role
-                    );
-                }
+    fn every_role_skill_is_bundled() {
+        for definition in crate::roles::all() {
+            for name in &definition.skills {
+                assert!(is_bundled(name), "{name} is missing from skills/");
             }
         }
     }
