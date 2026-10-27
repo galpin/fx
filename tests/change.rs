@@ -419,6 +419,46 @@ fn dropping_needs_a_terminal() {
     );
 }
 
+fn fail_proposal(sandbox: &Sandbox) {
+    let path = sandbox.home.join("events.jsonl");
+    let mut events = std::fs::read_to_string(&path).unwrap();
+    events.push_str("{\"at\":9,\"project\":\"test/app\",\"issue\":12,\"type\":\"failed\",\"reason\":\"still invalid\"}\n");
+    std::fs::write(&path, events).unwrap();
+}
+
+#[test]
+fn a_failed_change_asks_at_a_terminal_and_resuming_proposes_again_with_the_notes() {
+    let sandbox = sandbox(json!([ready_bug(), proposer(), proposer()]));
+    assert!(sandbox.fx(&["go", "12"]).status.success());
+    fail_proposal(&sandbox);
+
+    let out = sandbox.fx(&["go", "12"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("still invalid"), "{}", text(&out));
+    assert!(sandbox.labels(12).contains(&"fx: failed".into()));
+    let listing = text(&sandbox.fx(&["issues"]));
+    assert!(listing.contains("failed · fx go 12"), "{listing}");
+
+    let out = sandbox.fx_typing(&["go", "12"], "l\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("still invalid"), "{}", text(&out));
+    assert!(!types(&sandbox).contains(&"resumed".to_string()));
+
+    let out = sandbox.fx_typing(&["go", "12"], "r\nkeep it small\n");
+    assert!(out.status.success(), "{}", text(&out));
+    let resumed: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "resumed")
+        .collect();
+    assert_eq!(resumed[0]["notes"], "keep it small");
+    let labels = sandbox.labels(12);
+    assert!(
+        labels.contains(&"fx: proposed".into()) && !labels.contains(&"fx: failed".into()),
+        "{labels:?}"
+    );
+}
+
 #[test]
 fn yolo_builds_without_triage_or_a_proposal() {
     let sandbox = sandbox(json!([builder(), reviewer(json!([])), scribe()]));

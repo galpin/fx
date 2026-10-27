@@ -54,6 +54,8 @@ export function describe(e: Event): { text: string; needsYou: boolean; merged: b
       return line(e.automatic ? 'approved automatically' : 'approved')
     case 'revised':
       return line('revision asked')
+    case 'resumed':
+      return line('resumed')
     case 'attempt_started':
       return line(`${s('stage')} started on ${s('model')}`)
     case 'attempt_ended':

@@ -152,7 +152,7 @@ pub fn standing(ctx: &Ctx, issue: &Issue, events: &[Event]) -> (Standing, String
     }
     if log::live(events) {
         let status = if issue.phase() == Some(Phase::Failed) {
-            format!("failed · fx drop {n}")
+            format!("failed · fx go {n}")
         } else if ctx.project.driven(n) {
             "running".into()
         } else {

@@ -312,6 +312,20 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool, limits: Limits) ->
                     reason: reason.clone(),
                 }
             }
+            Event::Resumed { notes } if !approved => {
+                revisions.push(notes.clone());
+                change.next = Next::Propose {
+                    notes: revisions.join("\n"),
+                }
+            }
+            Event::Resumed { notes } => {
+                change.notes.push(notes.clone());
+                change.calls = 0;
+                fixes = 0;
+                change.next = Next::Lead {
+                    trouble: notes.clone(),
+                };
+            }
             Event::PullOpened { url } => change.pull = Some(url.clone()),
             Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
             Event::Started { .. } | Event::Triaged { .. } => {}
@@ -698,6 +712,57 @@ mod tests {
             notes: "rename it".into(),
         });
         assert!(matches!(next(&events), Next::Step { .. }));
+    }
+
+    #[test]
+    fn resuming_a_build_failure_returns_to_the_lead_with_a_fresh_budget() {
+        let mut events = vec![
+            started(false),
+            proposed(),
+            Event::Approved { automatic: false },
+        ];
+        for _ in 0..LIMITS.lead_steps {
+            events.push(Event::Led {
+                call: LeadCall::RunStep { goal: "g".into() },
+            });
+        }
+        events.push(Event::Led {
+            call: LeadCall::GiveUp {
+                reason: "stuck".into(),
+            },
+        });
+        assert!(matches!(next(&events), Next::Failed { .. }));
+        events.push(Event::Resumed {
+            notes: "try the other way".into(),
+        });
+        let change = fold(&events, false, false, LIMITS).unwrap();
+        assert_eq!(
+            change.next,
+            Next::Lead {
+                trouble: "try the other way".into()
+            }
+        );
+        assert_eq!(change.notes, ["try the other way"]);
+        assert_eq!(change.calls, 0);
+    }
+
+    #[test]
+    fn resuming_a_proposal_failure_proposes_again_with_the_notes() {
+        let events = vec![
+            started(false),
+            Event::Failed {
+                reason: "invalid".into(),
+            },
+            Event::Resumed {
+                notes: "keep it small".into(),
+            },
+        ];
+        assert_eq!(
+            next(&events),
+            Next::Propose {
+                notes: "keep it small".into()
+            }
+        );
     }
 
     #[test]

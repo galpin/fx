@@ -141,6 +141,13 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool) -> Result<()>
         bail!("#{number} already has a change; run `fx go {number}` to continue it");
     }
     if live {
+        if out::can_ask()
+            && let Some(Next::Failed { reason }) =
+                current(ctx, &ctx.log.events(number)?).map(|c| c.next)
+            && !ask_about_failure(ctx, number, &reason)?
+        {
+            return Ok(());
+        }
         return drive(ctx, number, skip_approval, ctx.project.lock(number)?);
     }
     if yolo {
@@ -157,6 +164,27 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool) -> Result<()>
     let lock = ctx.project.lock(number)?;
     start(ctx, &ctx.gh.view(number)?, false)?;
     drive(ctx, number, skip_approval, lock)
+}
+
+// Asks what to do with a failed change. True when it was resumed and should be driven.
+fn ask_about_failure(ctx: &Ctx, number: u64, reason: &str) -> Result<bool> {
+    out::failed(&format!("#{number} failed: {reason}"));
+    match out::choose("What now?", &["resume with notes", "open", "drop", "later"]) {
+        Some('r') => {
+            let notes = out::ask("Notes for the lead:").unwrap_or_default();
+            if notes.is_empty() {
+                bail!("resuming #{number} needs notes on what to do differently");
+            }
+            decide(ctx, number, Decision::Resume(notes))?;
+            Ok(true)
+        }
+        Some('o') => {
+            println!("{}", ctx.project.worktree(number).display());
+            Ok(false)
+        }
+        Some('d') => decide(ctx, number, Decision::Drop).map(|_| false),
+        _ => Ok(false),
+    }
 }
 
 pub fn diff(ctx: &Ctx, number: u64) -> Result<()> {
@@ -201,6 +229,7 @@ pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
 pub enum Decision {
     Approve,
     Revise(String),
+    Resume(String),
     Drop,
     GoOn(String),
     Answer(String),
@@ -213,6 +242,7 @@ impl Decision {
         match self {
             Decision::Approve => "approve",
             Decision::Revise(_) => "revise",
+            Decision::Resume(_) => "resume",
             Decision::Drop => "drop",
             Decision::GoOn(_) => "go on",
             Decision::Answer(_) => "answer",
@@ -246,6 +276,7 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
             at.mark_pull(false);
             Ok(())
         }
+        (Decision::Resume(notes), Next::Failed { .. }) => at.record_resumed(notes),
         (Decision::GoOn(notes), Next::Checkpoint) => at.go_on(notes),
         (Decision::Answer(answer), Next::Ask { question }) => at.record_answer(question, answer),
         (Decision::Message(message), Next::Merge) => at.set_message(message).map(|_| ()),
@@ -672,6 +703,10 @@ impl Steps<'_> {
         self.ctx.log.append(self.number, Event::Revised { notes })
     }
 
+    fn record_resumed(&self, notes: String) -> Result<()> {
+        self.ctx.log.append(self.number, Event::Resumed { notes })
+    }
+
     fn drop_now(&self) -> Result<()> {
         drop_now(self.ctx, self.number, self.events)
     }
@@ -999,6 +1034,7 @@ fn history(events: &[Event]) -> String {
                 format!("the person was asked {question} and answered {answer}")
             }
             Event::Revised { notes } => format!("the person asked for a revision: {notes}"),
+            Event::Resumed { notes } => format!("the person resumed the change: {notes}"),
             _ => continue,
         };
         lines.push_str(&format!("- {line}\n"));

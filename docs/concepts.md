@@ -195,7 +195,7 @@ Yolo is a flag a person sets on a change to skip everything before the build: th
 A change is one attempt to turn one issue into one commit. It begins when proposing begins.
 
 - **Branch and worktree:** it has its own branch and worktree, made from a **base** branch. The proposal is the branch's first commit, and setup waits for approval.
-- **Status:** `proposing`, `proposed`, `building`, `ready`, `failed`, `merged` or `dropped`. `merged` and `dropped` are final.
+- **Status:** `proposing`, `proposed`, `building`, `ready`, `failed`, `merged` or `dropped`. `merged` and `dropped` are final. A `failed` change keeps its worktree and waits on you: `fx go N` shows why it failed and offers to resume it with notes, open it, drop it or leave it, and the UI offers Resume and Drop. A resumed change goes back to the lead if it failed in the build, or to propose if its proposal failed to validate. Resuming is a `resumed` event in the log.
 - **Holder:** who the change waits on: a bot, the person, or nobody. A `building` change can be waiting on the person at a checkpoint or a question.
 - **Stopped** is not a status. It means the holder is a bot but no process drives the change.
 
@@ -291,7 +291,7 @@ What the lead never gets:
 - a way to overturn a failed check. A check's result is a fact, not an opinion;
 - approving, going on past a checkpoint, or merging. Those are commands only you can run.
 
-**Trouble is limited.** The build itself is free. Each fix, waiver or added step after trouble spends from the change's budget (`limits.lead_steps`, six by default). When it runs out, the lead can only ask you or give up.
+**Trouble is limited.** The build itself is free. Each fix, waiver or added step after trouble spends from the change's budget (`limits.lead_steps`, six by default). When it runs out, the lead can only ask you or give up. Resuming a failed change gives the lead a fresh budget, with your notes as its trouble.
 
 ### Questions and checkpoints
 
@@ -442,6 +442,7 @@ Everything that happens is an **event**, appended to one log: `~/.factory/events
 - **It is the source of truth.** All of factory's state is a fold of the log, and a change resumes from it in any process. There is no other database.
 - **Append only.** Events are never edited; a correction is a new event.
 - **Ids, not names.** Every event names its project and issue, and every change, attempt, step, call, question and finding has an id. Events refer to each other by these ids, never by name or position.
+- **A person's decisions are events.** Approving, revising, going on, answering and resuming a failed change (`resumed`, with the person's notes) are each logged, so the state folds from the log alone.
 - **Labels are written from it.** Labels show a person's decisions on GitHub. When factory reads a label a person changed, it records that as an event, so the log stays complete.
 - **The cost ledger is a view of it.** Every cost is an event too. The ledger repeats them in a flat shape that suits analysis, and can be rebuilt from the log. The `attempt_ended` event carries the same `fx` build as its ledger line.
 - **A change records where it started.** The `started` event holds the base branch name and `base_sha`, the full commit the worktree was made from. The branch moves and the SHA does not. It is recorded once per change, not on cost lines, so the ledger joins back to the log for it. A change started before this was recorded has an empty `base_sha`.

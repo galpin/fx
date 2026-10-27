@@ -85,3 +85,14 @@ test('running changes make room at the back while the cat sleeps', () => {
   step(s, 0.016)
   expect(Math.max(...s.swarms.map((w) => w.z))).toBeLessThanOrEqual(CAT_AT.z - 1)
 })
+
+test('a failed change stays on the floor, shown as failed and not driven', () => {
+  const s = state()
+  const failed = run(23, { step: 'failed', lane: null, driven: false })
+  sync(s, [failed], [], new Map(), null, false)
+  sync(s, [failed], [], new Map(), null, false)
+  expect(s.swarms).toHaveLength(1)
+  expect(s.swarms[0].status).toBe('working')
+  expect(s.swarms[0].working).toBe(false)
+  expect(s.swarms[0].note).toBe('failed')
+})
