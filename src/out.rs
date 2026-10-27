@@ -54,6 +54,15 @@ pub fn interrupted() -> bool {
     INTERRUPTS.load(Ordering::SeqCst) > 0
 }
 
+const CAT: &str = r#" /\_/\
+( o.o )
+ > ^ <
+"#;
+
+pub fn banner() {
+    print!("{CAT}");
+}
+
 pub fn step(text: &str) {
     println!("{}", tag(&format!("  {text}")));
 }

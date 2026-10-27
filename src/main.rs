@@ -71,6 +71,8 @@ enum Command {
     Path { issue: u64 },
     /// Show what bots spent on each attempt in this project, newest last
     Costs,
+    /// Print an ASCII art cat
+    Banner,
     /// Land the issue's change as one commit
     Merge { issue: u64 },
     /// Throw the issue's change away
@@ -129,6 +131,10 @@ fn main() -> ExitCode {
 }
 
 fn run(command: Command) -> Result<()> {
+    if let Command::Banner = command {
+        out::banner();
+        return Ok(());
+    }
     let ctx = Ctx::load()?;
     match command {
         Command::Init => init::init(&ctx),
@@ -151,6 +157,7 @@ fn run(command: Command) -> Result<()> {
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Path { issue } => drive::path(&ctx, issue),
         Command::Costs => costs::show(&ctx),
+        Command::Banner => unreachable!("fx banner returns before the project loads"),
         Command::Merge { issue } => drive::merge(&ctx, issue),
         Command::Drop { issue } => drive::drop(&ctx, issue),
         Command::Open { issue } => ctx.gh.browse(issue),
