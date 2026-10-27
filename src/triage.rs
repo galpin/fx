@@ -225,6 +225,18 @@ fn comment(verdict: &Verdict) -> String {
     lines.join("\n")
 }
 
+pub fn answers_comment(questions: &[Question], answers: &[String]) -> String {
+    let mut lines = vec!["**Answers**".to_string()];
+    for (i, (q, answer)) in questions.iter().zip(answers).enumerate() {
+        lines.extend([
+            String::new(),
+            format!("{}. {}", i + 1, q.question),
+            format!("> {answer}"),
+        ]);
+    }
+    lines.join("\n")
+}
+
 fn options(q: &Question) -> Vec<String> {
     q.options
         .iter()
@@ -241,6 +253,23 @@ fn options(q: &Question) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_answers_comment_pairs_each_question_with_its_answer() {
+        let ask = |question: &str| Question {
+            question: question.into(),
+            options: Vec::new(),
+            recommended: None,
+        };
+        let comment = answers_comment(
+            &[ask("Which store?"), ask("Keep old data?")],
+            &["SQLite".into(), "yes".into()],
+        );
+        assert_eq!(
+            comment,
+            "**Answers**\n\n1. Which store?\n> SQLite\n\n2. Keep old data?\n> yes"
+        );
+    }
 
     #[test]
     fn keeps_the_original_once() {

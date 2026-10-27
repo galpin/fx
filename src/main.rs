@@ -290,24 +290,21 @@ fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
     Ok(())
 }
 
-// The comment answering every question; None as soon as the person chooses later.
+// One answer per question; None as soon as the person chooses later.
 fn answer_questions(questions: &[report::Question]) -> Option<String> {
-    let mut lines = vec!["**Answers**".to_string()];
-    for (i, q) in questions.iter().enumerate() {
-        let answer = if q.options.is_empty() {
-            Some(out::ask(&format!("{} (blank for later)", q.question))?)
-                .filter(|a| !a.is_empty())?
-        } else {
-            let at = out::pick(&q.question, &q.options, q.recommended.as_deref())?;
-            q.options[at].clone()
-        };
-        lines.extend([
-            String::new(),
-            format!("{}. {}", i + 1, q.question),
-            format!("> {answer}"),
-        ]);
-    }
-    Some(lines.join("\n"))
+    let answers = questions
+        .iter()
+        .map(|q| {
+            if q.options.is_empty() {
+                Some(out::ask(&format!("{} (blank for later)", q.question))?)
+                    .filter(|a| !a.is_empty())
+            } else {
+                let at = out::pick(&q.question, &q.options, q.recommended.as_deref())?;
+                Some(q.options[at].clone())
+            }
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(triage::answers_comment(questions, &answers))
 }
 
 #[cfg(test)]

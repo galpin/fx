@@ -3,6 +3,7 @@ use crate::drive::Decision;
 use crate::gh::Phase;
 use crate::git::git;
 use crate::log::{Event, Record};
+use crate::report::Question;
 use crate::ui::Driver;
 use crate::{Ctx, drive, issues, log, shell, triage};
 use anyhow::{Result, bail};
@@ -83,6 +84,33 @@ pub fn handle(
                 bail!("`body` is needed");
             };
             ctx.gh.comment(n, text)?;
+            json!({})
+        }
+        (Method::Post, ["issues", n, "answers"]) => {
+            let n = number(n)?;
+            let questions = latest_questions(&ctx.log.events(n)?);
+            let answers: Vec<String> = parse(body)["answers"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::trim)
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default();
+            if answers.is_empty() || answers.len() != questions.len() {
+                bail!(
+                    "#{n} has {} questions to answer, not {}; reload the page for the current ones",
+                    questions.len(),
+                    answers.len()
+                );
+            }
+            if answers.iter().any(String::is_empty) {
+                bail!("every question needs an answer");
+            }
+            ctx.gh
+                .comment(n, &triage::answers_comment(&questions, &answers))?;
             json!({})
         }
         (Method::Get, ["runs"]) => runs(driver)?,
@@ -213,9 +241,25 @@ fn list(ctx: &Ctx) -> Result<Value> {
         row["standing"] = json!(standing);
         row["phase"] = json!(issue.phase().map(Phase::name));
         row["live"] = json!(log::live(history));
+        row["questions"] = json!(if issue.phase() == Some(Phase::NeedsInfo) {
+            latest_questions(history)
+        } else {
+            Vec::new()
+        });
         rows.push(row);
     }
     Ok(json!({ "repo": ctx.project.repo, "issues": rows }))
+}
+
+fn latest_questions(events: &[Event]) -> Vec<Question> {
+    events
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            Event::Triaged { verdict, .. } => Some(verdict.questions.clone()),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 fn runs(driver: &Arc<Driver>) -> Result<Value> {
