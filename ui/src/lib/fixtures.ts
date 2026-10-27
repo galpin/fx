@@ -1,4 +1,4 @@
-import type { Issue } from '@/lib/issues'
+import type { Issue, Question } from '@/lib/issues'
 import type { Run } from '@/lib/runs'
 
 export const run = (number: number, over: Partial<Run> = {}): Run => ({
@@ -29,6 +29,7 @@ export const issue = (number: number, over: Partial<Issue> = {}): Issue => ({
   standing: 'rest',
   phase: null,
   live: false,
+  questions: [],
   ...over,
 })
 
@@ -53,3 +54,8 @@ export const titles = new Map<number, string>([
 ])
 
 export const queue: Issue[] = [issue(30, { title: titles.get(30), phase: 'queued' }), issue(31, { title: titles.get(31), phase: 'queued' })]
+
+export const questions: Question[] = [
+  { question: 'Which store should hold the answers?', options: ['SQLite', 'A JSON file', 'GitHub comments'], recommended: 'GitHub comments' },
+  { question: 'What should happen to the old data?', options: [], recommended: null },
+]
