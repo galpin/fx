@@ -27,6 +27,7 @@ export function AddBar({ issues, mode, reload, onClose }: Props) {
     try {
       const { number } = await api<{ number: number }>('issues', 'POST', idea)
       patch(id, { number })
+      reload()
       await api(`issues/${number}/triage`, 'POST')
       await reload()
       patch(id, { state: 'done' })
