@@ -94,6 +94,30 @@ fn help_still_lists_every_subcommand() {
     }
 }
 
+const CAT: &str = "  /\\_/\\
+ ( o.o )
+  > ^ <
+";
+
+#[test]
+fn top_level_help_opens_with_the_cat_banner() {
+    let sandbox = Sandbox::new(json!([]));
+    for flag in ["--help", "-h"] {
+        let out = sandbox.fx(&[flag]);
+        let shown = text(&out);
+        assert!(out.status.success(), "{shown}");
+        assert!(shown.starts_with(CAT), "{flag}: {shown}");
+        assert!(CAT.lines().all(|line| line.chars().count() <= 80), "{CAT}");
+    }
+}
+
+#[test]
+fn subcommand_help_has_no_cat_banner() {
+    let sandbox = Sandbox::new(json!([]));
+    let shown = text(&sandbox.fx(&["issues", "--help"]));
+    assert!(!shown.contains("/\\_/\\"), "{shown}");
+}
+
 #[test]
 fn costs_lists_this_projects_attempts_newest_last_with_the_total() {
     let sandbox = Sandbox::new(json!([]));

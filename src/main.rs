@@ -30,7 +30,11 @@ use std::process::ExitCode;
 #[command(
     name = "fx",
     version,
-    about = "Turns GitHub issues into reviewed, shippable changes. Bare `fx` lists issues"
+    about = "Turns GitHub issues into reviewed, shippable changes. Bare `fx` lists issues",
+    before_help = "  /\\_/\\
+ ( o.o )
+  > ^ <
+"
 )]
 struct Cli {
     #[command(subcommand)]
