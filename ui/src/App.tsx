@@ -224,6 +224,7 @@ export function App() {
                 onOpenAgents={() => setView('agents')}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
+                onAnswer={(n, answers, questions) => act(`issues/${n}/answers`, 'POST', { answers, questions })}
                 onCreate={createAndSelect}
                 composing={composing}
                 onCompose={setComposing}

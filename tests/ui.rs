@@ -777,3 +777,69 @@ fn refuses_to_triage_an_issue_with_a_live_change() {
     assert_eq!(sandbox.labels(12), ["bug"]);
     assert!(sandbox.issue(12)["comments"].is_null());
 }
+
+#[test]
+fn lists_a_needs_info_issues_questions_and_posts_the_answers_as_one_comment() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Crash", "body": "it crashes" },
+        { "number": 13, "title": "Typo", "body": "teh" }
+    ]));
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #12",
+        "reply": report(json!({
+            "state": "needs_info", "kind": "bug", "summary": "Which page crashes?",
+            "questions": [
+                { "question": "Which page?", "options": ["login", "home"], "recommended": "login" },
+                { "question": "What did you see?" }
+            ],
+            "body": "<!-- fx:issue v1 bug -->\n## Summary\nA crash."
+        }))
+    }]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let post = |path: &str, body: &str| send(&http, &base, &token, "POST", path, body);
+    let (status, error) = post("/api/issues/12/triage", "");
+    assert_eq!(status, 200, "{error}");
+
+    let (_, issues) = call(&http, &base, &token, "GET", "/api/issues");
+    let row = |n: u64| {
+        issues["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["number"] == n)
+            .unwrap()
+    };
+    assert_eq!(row(12)["questions"][0]["recommended"], "login");
+    assert_eq!(row(12)["questions"][1]["options"], json!([]));
+    assert_eq!(row(13)["questions"], json!([]));
+
+    let (status, error) = post(
+        "/api/issues/12/answers",
+        r#"{"answers":["home"],"questions":["Which page?"]}"#,
+    );
+    assert_eq!(status, 500);
+    assert!(error["error"].as_str().unwrap().contains("have changed"));
+    assert_eq!(sandbox.issue(12)["comments"].as_array().unwrap().len(), 1);
+
+    let (status, error) = post(
+        "/api/issues/12/answers",
+        r#"{"answers":["home","a blank page"],"questions":["Which tab?","What did you see?"]}"#,
+    );
+    assert_eq!(status, 500);
+    assert!(error["error"].as_str().unwrap().contains("have changed"));
+    assert_eq!(sandbox.issue(12)["comments"].as_array().unwrap().len(), 1);
+
+    let (status, error) = post(
+        "/api/issues/12/answers",
+        r#"{"answers":["home","a blank page"],"questions":["Which page?","What did you see?"]}"#,
+    );
+    assert_eq!(status, 200, "{error}");
+    let comments = sandbox.issue(12)["comments"].clone();
+    assert_eq!(comments.as_array().unwrap().len(), 2);
+    assert_eq!(
+        comments[1],
+        "**Answers**\n\n1. Which page?\n> home\n\n2. What did you see?\n> a blank page"
+    );
+    assert!(sandbox.labels(12).contains(&"fx: needs info".to_string()));
+}

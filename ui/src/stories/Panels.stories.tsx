@@ -10,7 +10,7 @@ import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
-import { issue, queue, runs, titles } from '@/lib/fixtures'
+import { issue, queue, questions, runs, titles } from '@/lib/fixtures'
 
 export default { title: 'Views' } satisfies StoryDefault
 
@@ -138,6 +138,29 @@ export const IssueReader = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onAnswer={ok}
+      onCreate={ok}
+      composing={false}
+      onCompose={nothing}
+    />
+  </div>
+)
+
+export const IssueReaderNeedsInfo = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={[issue(30, { title: titles.get(30), body, phase: 'needs info', labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }], questions }), issue(31, { title: titles.get(31) })]}
+      runs={[]}
+      selected={30}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      triaging={[]}
+      onTriage={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+      onAnswer={ok}
       onCreate={ok}
       composing={false}
       onCompose={nothing}
@@ -159,6 +182,7 @@ export const IssueReaderTriaging = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onAnswer={ok}
       onCreate={ok}
       composing={false}
       onCompose={nothing}
@@ -180,6 +204,7 @@ export const IssueComposer = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onAnswer={ok}
       onCreate={ok}
       composing
       onCompose={nothing}
@@ -203,6 +228,7 @@ export const IssueComposerCreateFails = () => (
       onOpenAgents={nothing}
       onEdit={ok}
       onComment={ok}
+      onAnswer={ok}
       onCreate={fails}
       composing
       onCompose={nothing}

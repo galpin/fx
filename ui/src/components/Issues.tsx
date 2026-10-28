@@ -2,6 +2,7 @@ import { Check, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Label } from '@/components/Label'
 import { Markdown } from '@/components/Markdown'
+import { Questions } from '@/components/Questions'
 import { Button } from '@/components/ui/button'
 import { ago, inBacklog, inQueue, type Issue } from '@/lib/issues'
 import { dot, stateOf, type Run } from '@/lib/runs'
@@ -18,6 +19,7 @@ type Props = {
   onOpenAgents: () => void
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
+  onAnswer: (n: number, answers: string[], questions: string[]) => Promise<boolean>
   onCreate: (fields: { title: string; body: string }) => Promise<boolean>
   composing: boolean
   onCompose: (composing: boolean) => void
@@ -25,7 +27,7 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onCreate, composing, onCompose }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
@@ -95,6 +97,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             run={runs.find((r) => r.number === issue.number) ?? null}
             onEdit={onEdit}
             onComment={onComment}
+            onAnswer={onAnswer}
             queuePosition={queue.findIndex((q) => q.number === issue.number)}
             queueLength={queue.length}
             onQueue={onQueue}
@@ -179,9 +182,10 @@ type ReaderProps = {
   onOpenAgents: () => void
   onEdit: Props['onEdit']
   onComment: Props['onComment']
+  onAnswer: Props['onAnswer']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer }: ReaderProps) {
   const [editing, setEditing] = useState<'title' | 'body' | null>(null)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
@@ -348,6 +352,9 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             <Markdown text={c.body} className="text-sm leading-[1.5]" />
           </Post>
         ))}
+        {issue.questions.length > 0 && (
+          <Questions key={JSON.stringify(issue.questions)} questions={issue.questions} onAnswer={(answers) => onAnswer(issue.number, answers, issue.questions.map((q) => q.question))} />
+        )}
         <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
           <Avatar login="Y" />
           <div className="flex flex-col gap-2">

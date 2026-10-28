@@ -3,6 +3,8 @@ import { api } from '@/lib/api'
 
 export type Comment = { author: { login: string }; body: string; createdAt: string }
 
+export type Question = { question: string; options: string[]; recommended: string | null }
+
 export type Issue = {
   number: number
   title: string
@@ -15,6 +17,7 @@ export type Issue = {
   standing: 'needs_you' | 'in_flight' | 'queued' | 'rest'
   phase: string | null
   live: boolean
+  questions: Question[]
 }
 
 export const inQueue = (i: Issue) => i.phase === 'queued' && !i.live
