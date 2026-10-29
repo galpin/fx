@@ -8,6 +8,8 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Changed
 
+- `fx remove` is now `fx close` (#122)
+
 ### Fixed
 
 - A merging change shows as working, not under needs you, and a terminal waiting at **Merge?** reads "waiting in a terminal". A merge that was interrupted shows as stopped, and `fx merge N` carries it on. (#134)

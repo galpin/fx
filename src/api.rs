@@ -59,7 +59,7 @@ pub fn handle(
             json!({})
         }
         (Method::Delete, ["issues", n]) => {
-            drive::remove(ctx, number(n)?)?;
+            drive::close(ctx, number(n)?)?;
             json!({})
         }
         (Method::Post, ["issues", n]) => {

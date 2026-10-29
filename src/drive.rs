@@ -330,7 +330,7 @@ fn refuse_live(ctx: &Ctx, number: u64) -> Result<()> {
     Ok(())
 }
 
-pub fn remove(ctx: &Ctx, number: u64) -> Result<()> {
+pub fn close(ctx: &Ctx, number: u64) -> Result<()> {
     refuse_live(ctx, number)?;
     if ctx.gh.view(number)?.phase() == Some(Phase::Queued) {
         ctx.gh.label(number, None, false, &[], &[])?;
@@ -338,16 +338,16 @@ pub fn remove(ctx: &Ctx, number: u64) -> Result<()> {
     ctx.gh.close(number)
 }
 
-pub fn confirm_remove(ctx: &Ctx, number: u64) -> Result<()> {
+pub fn confirm_close(ctx: &Ctx, number: u64) -> Result<()> {
     refuse_live(ctx, number)?;
     if !out::can_ask() {
-        bail!("removing an issue needs you at a terminal to confirm");
+        bail!("closing an issue needs you at a terminal to confirm");
     }
-    if out::choose(&format!("Remove #{number}?"), &["yes", "no"]) != Some('y') {
+    if out::choose(&format!("Close #{number}?"), &["yes", "no"]) != Some('y') {
         return Ok(());
     }
-    remove(ctx, number)?;
-    out::done(&format!("removed #{number}; it is closed as not planned"));
+    close(ctx, number)?;
+    out::done(&format!("closed #{number} as not planned"));
     Ok(())
 }
 
