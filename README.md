@@ -248,7 +248,7 @@ fx add "copy branch name button in the workspace header"
 fx add "first idea" "second idea"
 ```
 
-Files each idea as an issue, then triages it as `fx triage` does, and prints the issue number, the verdict and the issue's URL. The title is the idea's first line, cut at a word boundary under 72 characters. The body is the rest of the idea, empty for a one-line idea. Ideas are added in turn. Given exactly one idea in a terminal, when triage ends in needs info, it asks the questions as `fx triage` does, posts the answers and triages again. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. It never asks `Start it now?`. If triage fails, the issue stays filed and `fx issues` shows it as `not triaged`; `fx triage 12` tries again.
+Files each idea as an issue, then triages it as `fx triage` does, and prints the issue number, the verdict and the issue's URL. The title is the idea's first line, cut at a word boundary under 72 characters. The body is the rest of the idea, empty for a one-line idea. Ideas are added in turn. Given exactly one idea in a terminal, when triage ends in needs info, it asks the questions as `fx triage` does, posts the answers and triages again. Given exactly one idea in a terminal, when the final verdict is ready, it asks `Start it now? [y]es / [n]o`; yes carries on as `fx go 12`, and no leaves the issue ready. With several ideas, without a terminal, or when the verdict is not ready, it does not ask. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. If triage fails, the issue stays filed and `fx issues` shows it as `not triaged`; `fx triage 12` tries again.
 
 In `fx ui`, the **+** button in the header, or `N`, opens the same thing as a bar.
 
