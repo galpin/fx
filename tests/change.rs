@@ -630,6 +630,22 @@ fn a_refused_merge_leaves_the_change_ready_and_a_rerun_merges_it() {
 }
 
 #[test]
+fn an_interrupted_merge_is_carried_on_without_the_prompt_and_logged_once() {
+    let sandbox = proposed_change();
+    let out = merge(&sandbox, &[("FAKE_GH_REFUSE_MERGE", "1")]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let types = types(&sandbox);
+    assert_eq!(types.iter().filter(|t| *t == "merge_started").count(), 1);
+    assert!(!types.contains(&"merged".to_string()));
+    let out = sandbox.fx(&["merge", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("Merge?"), "{}", text(&out));
+    let types = self::types(&sandbox);
+    assert_eq!(types.iter().filter(|t| *t == "merge_started").count(), 1);
+    assert_eq!(types.last().map(String::as_str), Some("merged"));
+}
+
+#[test]
 fn a_transient_refusal_is_retried_and_the_change_merges() {
     let sandbox = proposed_change();
     let out = merge(

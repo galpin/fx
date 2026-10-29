@@ -45,10 +45,11 @@ const doing: Record<string, string> = {
   verify: 'verifying',
   review: 'reviewing',
   message: 'writing the message',
+  merging: 'merging',
 }
 
 export function stateOf(r: Run): string {
-  if (r.stop === 'merge') return r.driven ? 'merging' : 'Ready for review'
+  if (r.stop === 'merge') return r.driven ? 'waiting in a terminal' : 'Ready for review'
   if (r.step === 'failed') return 'Failed'
   if (r.stop) return 'Has a question'
   if (!r.driven) return 'Stopped'
