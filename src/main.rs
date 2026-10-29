@@ -249,11 +249,12 @@ fn triage_all(ctx: &Ctx, mut issues: Vec<u64>, may_offer_propose: bool) -> Resul
 
 fn add_all(ctx: &Ctx, ideas: &[String]) -> Result<()> {
     let mut failed = 0;
+    let single = ideas.len() == 1;
     for idea in ideas {
         if out::interrupted() {
             bail!("interrupted");
         }
-        if let Err(e) = add_one(ctx, idea) {
+        if let Err(e) = add_one(ctx, idea, single) {
             out::failed(&format!("{e:#}"));
             failed += 1;
         }
@@ -264,26 +265,19 @@ fn add_all(ctx: &Ctx, ideas: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn add_one(ctx: &Ctx, idea: &str) -> Result<()> {
+fn add_one(ctx: &Ctx, idea: &str, single: bool) -> Result<()> {
     let (title, body) = idea::split(idea).ok_or_else(|| anyhow!("an idea can't be blank"))?;
     let number = ctx
         .gh
         .create_issue(&title, &body)
         .with_context(|| format!("could not file \"{title}\""))?;
     out::step(&format!("added #{number}"));
-    triage::triage(ctx, number).with_context(|| format!("#{number}"))?;
+    triage_answering(ctx, number, single).with_context(|| format!("#{number}"))?;
     Ok(())
 }
 
 fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
-    let mut verdict = triage::triage(ctx, issue)?;
-    while offer_propose && !out::unattended() && verdict.state == report::Triage::NeedsInfo {
-        let Some(answers) = answer_questions(&verdict.questions) else {
-            break;
-        };
-        ctx.gh.comment(issue, &answers)?;
-        verdict = triage::triage(ctx, issue)?;
-    }
+    let verdict = triage_answering(ctx, issue, offer_propose)?;
     if offer_propose
         && verdict.state == report::Triage::Ready
         && out::choose("Start it now?", &["yes", "no"]) == Some('y')
@@ -291,6 +285,19 @@ fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
         return drive::go(ctx, issue, false, false);
     }
     Ok(())
+}
+
+// Asks the questions only when `answer` is set and a person is at the terminal.
+fn triage_answering(ctx: &Ctx, issue: u64, answer: bool) -> Result<report::Verdict> {
+    let mut verdict = triage::triage(ctx, issue)?;
+    while answer && !out::unattended() && verdict.state == report::Triage::NeedsInfo {
+        let Some(answers) = answer_questions(&verdict.questions) else {
+            break;
+        };
+        ctx.gh.comment(issue, &answers)?;
+        verdict = triage::triage(ctx, issue)?;
+    }
+    Ok(verdict)
 }
 
 // One answer per question; None as soon as the person chooses later.
