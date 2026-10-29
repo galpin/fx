@@ -227,7 +227,7 @@ pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
     let lock = ctx.project.lock(number)?;
     let events = ctx.log.events(number)?;
     match current(ctx, &events).map(|c| c.next) {
-        Some(Next::Merge) => drive(ctx, number, false, lock),
+        Some(Next::Merge | Next::Merging) => drive(ctx, number, false, lock),
         Some(Next::Gone) | None => bail!("#{number} has no change to merge"),
         Some(_) => bail!("#{number} is not ready to merge; run `fx go {number}` to continue it"),
     }
@@ -287,7 +287,7 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
         (Decision::GoOn(notes), Next::Checkpoint) => at.go_on(notes),
         (Decision::Answer(answer), Next::Ask { question }) => at.record_answer(question, answer),
         (Decision::Message(message), Next::Merge) => at.set_message(message).map(|_| ()),
-        (Decision::Merge, Next::Merge) => {
+        (Decision::Merge, Next::Merge | Next::Merging) => {
             let message = change
                 .message
                 .clone()
@@ -481,6 +481,12 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             Next::Ask { question } => at.ask(&question)?,
             Next::Message => at.message()?,
             Next::Merge => at.merge()?,
+            Next::Merging => at.land(
+                change
+                    .message
+                    .as_deref()
+                    .expect("a merging change has its message"),
+            )?,
             Next::Failed { reason } => {
                 ctx.gh
                     .label(issue.number, Some(Phase::Failed), false, &[], &[])?;
@@ -491,7 +497,10 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             }
             Next::Gone => false,
         };
-        if !matches!(next, Next::Merge | Next::Failed { .. } | Next::Gone) {
+        if !matches!(
+            next,
+            Next::Merge | Next::Merging | Next::Failed { .. } | Next::Gone
+        ) {
             merge::publish(ctx, number, &issue.title)?;
         }
         if !carry_on {

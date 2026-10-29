@@ -53,6 +53,9 @@ impl Steps<'_> {
         let root = &self.ctx.project.root;
         let (base, branch) = (&self.change.base, &self.change.branch);
         let n = self.number;
+        if self.change.next != Next::Merging {
+            self.ctx.log.append(n, Event::MergeStarted)?;
+        }
         let gh_hint = format!(
             "check that `gh` is signed in (`gh auth login`) and can reach the repository, then run `fx merge {n}`"
         );

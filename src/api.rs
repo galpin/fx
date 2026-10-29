@@ -197,7 +197,7 @@ pub fn handle(
                     let next = drive::current(ctx, &events)
                         .filter(|_| log::live(&events))
                         .map(|c| c.next);
-                    if next != Some(Next::Merge) {
+                    if !matches!(next, Some(Next::Merge | Next::Merging)) {
                         bail!("cannot merge #{n}: it is not ready to merge");
                     }
                     driver.run(n, move |ctx| drive::decide(ctx, n, Decision::Merge))?

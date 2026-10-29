@@ -18,6 +18,7 @@ pub enum Next {
     Ask { question: Question },
     Message,
     Merge,
+    Merging,
     Failed { reason: String },
     Gone,
 }
@@ -56,6 +57,7 @@ impl Next {
             Next::Review => ("review", Some("review"), None),
             Next::Message => ("message", Some("merge"), None),
             Next::Merge => ("merge", Some("merge"), Some("merge")),
+            Next::Merging => ("merging", Some("merge"), None),
             Next::Failed { .. } => ("failed", None, None),
             Next::Gone => ("gone", None, None),
         }
@@ -326,6 +328,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool, limits: Limits) ->
                     trouble: notes.clone(),
                 };
             }
+            Event::MergeStarted => change.next = Next::Merging,
             Event::PullOpened { url } => change.pull = Some(url.clone()),
             Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
             Event::Started { .. } | Event::Triaged { .. } => {}
@@ -461,6 +464,7 @@ mod tests {
             Next::Ask { question },
             Next::Message,
             Next::Merge,
+            Next::Merging,
             Next::Failed {
                 reason: String::new(),
             },
@@ -496,6 +500,38 @@ mod tests {
             commit: "abc".into(),
         });
         assert_eq!(next(&events), Next::Gone);
+    }
+
+    #[test]
+    fn merge_started_is_a_step_with_no_stop_until_merged() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(passed());
+        events.extend(attempt(2, Stage::Review, Outcome::Done, vec![]));
+        events.push(Event::Messaged {
+            message: "fix: x".into(),
+        });
+        events.push(Event::MergeStarted);
+        let merging = next(&events);
+        assert_eq!(merging, Next::Merging);
+        assert_eq!(merging.name(), ("merging", Some("merge"), None));
+        events.push(Event::Merged {
+            commit: "abc".into(),
+        });
+        assert_eq!(next(&events), Next::Gone);
+    }
+
+    #[test]
+    fn a_merge_that_fails_is_no_longer_merging() {
+        let mut events = vec![started(true)];
+        events.extend(attempt(1, Stage::Build, Outcome::Done, vec![]));
+        events.push(passed());
+        events.push(Event::MergeStarted);
+        events.push(failed());
+        assert!(matches!(next(&events), Next::Step { .. }));
+        events.push(Event::MergeStarted);
+        events.push(Event::Failed { reason: "x".into() });
+        assert!(matches!(next(&events), Next::Failed { .. }));
     }
 
     #[test]

@@ -106,6 +106,7 @@ pub enum Event {
     PullOpened {
         url: String,
     },
+    MergeStarted,
     Merged {
         commit: String,
     },
