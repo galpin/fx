@@ -6,9 +6,15 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- `fx remove <issue>` closes an issue as not planned after you confirm, and the web UI can do the same. It refuses while the issue has a change, so run `fx drop` first, and it takes the issue off the queue. (#119)
+- `fx show <issue>` prints an issue's state, body and comments in the terminal. (#127)
+- `fx add` with a single idea now asks a needs-info verdict's questions in the terminal, posts your answers as one comment and triages the issue again. Several ideas still file and triage without stopping. (#124)
+- `fx add` with a single idea in a terminal now asks `Start it now?` when the idea ends ready, and yes carries on as `fx go`. (#123)
+
 ### Changed
 
 - `fx remove` is now `fx close` (#122)
+- In the web UI, the button that closes an issue reads Close and sits at the end of the issue view. It asks you to confirm in a dialog, and Cancel, Esc or a click outside the dialog leaves the issue open. (#131)
 
 ### Fixed
 

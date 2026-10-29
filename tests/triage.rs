@@ -567,20 +567,48 @@ fn add_one_idea_asks_posts_one_comment_and_triages_again() {
         { "when": "Triage GitHub issue #1", "reply": needs_info(crash_questions()) },
         { "when": "> a blank page", "reply": ready("bug") }
     ]));
-    let out = sandbox.fx_typing(&["add", "Crash on login"], "1\na blank page\n");
+    let out = sandbox.fx_typing(&["add", "Crash on login"], "1\na blank page\nn\n");
     assert!(out.status.success(), "{}", text(&out));
     assert!(
         text(&out).contains("1. login (recommended)"),
         "{}",
         text(&out)
     );
-    assert!(!text(&out).contains("Start it now?"), "{}", text(&out));
+    assert!(text(&out).contains("Start it now?"), "{}", text(&out));
     let comments = sandbox.issue(1)["comments"].clone();
     let comments = comments.as_array().unwrap();
     assert_eq!(comments.len(), 3, "{comments:?}");
     assert_eq!(
         comments[1].as_str().unwrap(),
         "**Answers**\n\n1. Which page?\n> login\n\n2. What did you see?\n> a blank page"
+    );
+    assert!(sandbox.labels(1).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn add_one_ready_idea_yes_carries_on_as_go() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("bug") }]));
+    let out = sandbox.fx_typing(&["add", "Crash on login"], "y\n");
+    assert!(text(&out).contains("Start it now?"), "{}", text(&out));
+    assert!(
+        sandbox.events().iter().any(|e| e["type"] == "started"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn add_one_ready_idea_no_leaves_it_ready() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("bug") }]));
+    let out = sandbox.fx_typing(&["add", "Crash on login"], "n\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("Start it now?"), "{}", text(&out));
+    assert!(
+        !sandbox.events().iter().any(|e| e["type"] == "started"),
+        "{}",
+        text(&out)
     );
     assert!(sandbox.labels(1).contains(&"fx: ready".into()));
 }

@@ -276,13 +276,18 @@ fn add_one(ctx: &Ctx, idea: &str, single: bool) -> Result<()> {
         .create_issue(&title, &body)
         .with_context(|| format!("could not file \"{title}\""))?;
     out::step(&format!("added #{number}"));
-    triage_answering(ctx, number, single).with_context(|| format!("#{number}"))?;
+    let verdict = triage_answering(ctx, number, single).with_context(|| format!("#{number}"))?;
+    offer_start(ctx, number, &verdict, single).with_context(|| format!("#{number}"))?;
     Ok(())
 }
 
 fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
     let verdict = triage_answering(ctx, issue, offer_propose)?;
-    if offer_propose
+    offer_start(ctx, issue, &verdict, offer_propose)
+}
+
+fn offer_start(ctx: &Ctx, issue: u64, verdict: &report::Verdict, offer: bool) -> Result<()> {
+    if offer
         && verdict.state == report::Triage::Ready
         && out::choose("Start it now?", &["yes", "no"]) == Some('y')
     {
