@@ -29,6 +29,7 @@ The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follo
 
 - **OpenSpec for every change.** Propose under `openspec/changes/<name>/` (proposal, design when needed, tasks, spec deltas), implement, then archive with `openspec archive <name> -y` once merged.
 - **Conventional Commits** for every commit: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, with a scope when one fits.
+- **Changelog.** A user-visible `feat`, `fix` or `perf` change, and any breaking change, adds one line to `Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the same change that is merged. Put the line under Added, Changed, Fixed or Removed, write it for people who use `fx`, and end it with the issue number, such as `(#42)`. `docs`, `test`, `refactor` and `chore` changes need no entry unless they change behaviour.
 - **Before a change is committed,** run these pstack skills over its diff and act on what they find:
   - `thermo-nuclear-code-quality-review` for structure and complexity;
   - `ponytail-review` for code that doesn't need to exist;
