@@ -199,8 +199,29 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
     setRemoving(false)
     closeButton.current?.focus()
   }
+  const dialog = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (removing) cancelButton.current?.focus()
+    if (!removing) return
+    cancelButton.current?.focus()
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setRemoving(false)
+        closeButton.current?.focus()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const buttons = dialog.current?.querySelectorAll('button')
+      if (!buttons?.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      const at = document.activeElement
+      if (!dialog.current?.contains(at) || (e.shiftKey && at === first) || (!e.shiftKey && at === last)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      }
+    }
+    document.addEventListener('keydown', keys)
+    return () => document.removeEventListener('keydown', keys)
   }, [removing])
   const start = (field: 'title' | 'body') => {
     setEditing(field)
@@ -403,10 +424,10 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
       {removing && !issue.live && (
         <div
           onClick={dismiss}
-          onKeyDown={(e) => e.key === 'Escape' && dismiss()}
           className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
         >
           <section
+            ref={dialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="close-title"

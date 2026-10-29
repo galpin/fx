@@ -51,9 +51,21 @@ it('leaves the issue open on Cancel and on Esc', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' })
+  fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(onRemove).not.toHaveBeenCalled()
+})
+
+it('keeps Tab inside the dialog', () => {
+  show(issue(7))
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  const dialog = screen.getByRole('dialog')
+  const [cancel, close] = within(dialog).getAllByRole('button')
+  close.focus()
+  fireEvent.keyDown(document, { key: 'Tab' })
+  expect(document.activeElement).toBe(cancel)
+  fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+  expect(document.activeElement).toBe(close)
 })
 
 it('offers no Close on an issue with a live change, and no Remove in the header', () => {
