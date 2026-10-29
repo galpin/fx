@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Issues } from '@/components/Issues'
-import { issue } from '@/lib/fixtures'
+import { issue, questions } from '@/lib/fixtures'
 
 afterEach(cleanup)
 
@@ -11,7 +11,7 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = []) =>
   render(
     <Issues
       issues={[item]}
@@ -20,7 +20,7 @@ const show = (item: ReturnType<typeof issue>, onRemove = ok) =>
       onSelect={nothing}
       onQueue={nothing}
       onUnqueue={nothing}
-      triaging={[]}
+      triaging={triaging}
       onTriage={nothing}
       onOpenAgents={nothing}
       onEdit={ok}
@@ -66,6 +66,16 @@ it('keeps Tab inside the dialog', () => {
   expect(document.activeElement).toBe(cancel)
   fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
   expect(document.activeElement).toBe(close)
+})
+
+it('shows the question form for a needs-info issue', () => {
+  show(issue(7, { questions }))
+  expect(screen.getByRole('region', { name: 'Questions' })).toBeTruthy()
+})
+
+it('hides the question form while the issue is triaging', () => {
+  show(issue(7, { questions }), ok, [7])
+  expect(screen.queryByRole('region', { name: 'Questions' })).toBeNull()
 })
 
 it('offers no Close on an issue with a live change, and no Remove in the header', () => {
