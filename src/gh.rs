@@ -212,6 +212,10 @@ impl Gh {
         self.issue("comment", number, &["--body-file", "-"], Some(body))
     }
 
+    pub fn close(&self, number: u64) -> Result<()> {
+        self.issue("close", number, &["--reason", "not planned"], None)
+    }
+
     pub fn edit_body(&self, number: u64, body: &str) -> Result<()> {
         self.issue("edit", number, &["--body-file", "-"], Some(body))
     }

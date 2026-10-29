@@ -419,6 +419,38 @@ fn dropping_needs_a_terminal() {
     );
 }
 
+#[test]
+fn removing_closes_the_issue_after_confirmation() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 7, "title": "Old idea", "labels": ["fx: queued"] },
+        { "number": 8, "title": "Keeper" }
+    ]));
+    let out = sandbox.fx(&["remove", "7"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("terminal"));
+
+    let out = sandbox.fx_typing(&["remove", "8"], "n\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_ne!(sandbox.issue(8)["state"], "closed");
+
+    let out = sandbox.fx_typing(&["remove", "7"], "y\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(7)["state"], "closed");
+    assert!(sandbox.labels(7).is_empty(), "{:?}", sandbox.labels(7));
+    let closed = sandbox.fx(&["issues", "--closed"]);
+    assert!(text(&closed).contains("Old idea"), "{}", text(&closed));
+}
+
+#[test]
+fn removing_refuses_while_a_change_is_live() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    sandbox.fx(&["go", "12"]);
+    let out = sandbox.fx_typing(&["remove", "12"], "y\n");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("fx drop 12"), "{}", text(&out));
+    assert_ne!(sandbox.issue(12)["state"], "closed");
+}
+
 fn fail_proposal(sandbox: &Sandbox) {
     let path = sandbox.home.join("events.jsonl");
     let mut events = std::fs::read_to_string(&path).unwrap();

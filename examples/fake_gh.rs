@@ -210,6 +210,13 @@ fn main() {
                 println!("https://github.com/test/app/issues/{n}");
             });
         }
+        (Some("issue"), Some("close")) => {
+            let n = number(2);
+            update(store, |store| {
+                let at = find(store, n);
+                store["issues"][at]["state"] = json!("closed");
+            });
+        }
         (Some("issue"), Some("edit")) => {
             let n = number(2);
             let body = (flag(&args, "--body-file") == Some("-")).then(stdin);
