@@ -17,6 +17,7 @@ mod report;
 mod roles;
 mod settings;
 mod shell;
+mod show;
 mod skills;
 mod triage;
 mod ui;
@@ -47,6 +48,8 @@ enum Command {
         #[arg(long)]
         closed: bool,
     },
+    /// Print an issue's details and comments, e.g. `fx show 12`
+    Show { issue: u64 },
     /// Check each issue is clear enough to work on, e.g. `fx triage 1 2 3`
     #[command(group(ArgGroup::new("target").required(true).args(["issues", "all"])))]
     Triage {
@@ -141,6 +144,7 @@ fn run(command: Command) -> Result<()> {
     match command {
         Command::Init => init::init(&ctx),
         Command::Issues { closed } => issues::list(&ctx, closed),
+        Command::Show { issue } => show::show(&ctx, issue),
         Command::Triage { issues, all: false } => triage_all(&ctx, issues, true),
         Command::Triage { all: true, .. } => {
             let issues = issues::untriaged(&ctx)?;

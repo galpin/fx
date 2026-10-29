@@ -185,7 +185,15 @@ impl Gh {
 
     pub fn view(&self, number: u64) -> Result<Issue> {
         let n = number.to_string();
-        let args = ["issue", "view", &n, "--repo", &self.repo, "--json", FIELDS];
+        let args = [
+            "issue",
+            "view",
+            &n,
+            "--repo",
+            &self.repo,
+            "--json",
+            CLOSED_FIELDS,
+        ];
         parse(&gh(&args, None)?, &args)
     }
 
