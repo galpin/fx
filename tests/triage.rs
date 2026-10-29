@@ -509,3 +509,63 @@ fn add_files_and_triages_each_idea_and_reports_a_failure() {
     let issues = text(&sandbox.fx(&["issues"]));
     assert!(issues.contains("not triaged"), "{issues}");
 }
+
+#[test]
+fn add_one_idea_asks_posts_one_comment_and_triages_again() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #1", "reply": needs_info(crash_questions()) },
+        { "when": "> a blank page", "reply": ready("bug") }
+    ]));
+    let out = sandbox.fx_typing(&["add", "Crash on login"], "1\na blank page\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("1. login (recommended)"),
+        "{}",
+        text(&out)
+    );
+    assert!(!text(&out).contains("Start it now?"), "{}", text(&out));
+    let comments = sandbox.issue(1)["comments"].clone();
+    let comments = comments.as_array().unwrap();
+    assert_eq!(comments.len(), 3, "{comments:?}");
+    assert_eq!(
+        comments[1].as_str().unwrap(),
+        "**Answers**\n\n1. Which page?\n> login\n\n2. What did you see?\n> a blank page"
+    );
+    assert!(sandbox.labels(1).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn add_one_idea_later_posts_nothing() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(
+        json!([{ "when": "Triage GitHub issue #1", "reply": needs_info(crash_questions()) }]),
+    );
+    let out = sandbox.fx_typing(&["add", "Crash on login"], "\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(1)["comments"].as_array().unwrap().len(), 1);
+    assert!(sandbox.labels(1).contains(&"fx: needs info".into()));
+}
+
+#[test]
+fn add_several_ideas_or_no_terminal_asks_nothing() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #1", "reply": needs_info(crash_questions()) },
+        { "when": "Triage GitHub issue #2", "reply": needs_info(crash_questions()) },
+        { "when": "Triage GitHub issue #3", "reply": needs_info(crash_questions()) }
+    ]));
+    let out = sandbox.fx_typing(
+        &["add", "Crash on login", "Blank page"],
+        "1\na blank page\n",
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("Which page?\n"), "{}", text(&out));
+    assert_eq!(sandbox.issue(1)["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(sandbox.issue(2)["comments"].as_array().unwrap().len(), 1);
+
+    let out = sandbox.fx(&["add", "Crash on login"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("Which page?\n"), "{}", text(&out));
+    assert_eq!(sandbox.issue(1)["comments"].as_array().unwrap().len(), 1);
+}
