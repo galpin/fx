@@ -135,6 +135,35 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     Ok(verdict)
 }
 
+pub fn settle(ctx: &Ctx, number: u64) -> Result<Verdict> {
+    let mut verdict = triage(ctx, number)?;
+    while !out::unattended() && verdict.state == Triage::NeedsInfo {
+        let Some(answers) = answer_questions(&verdict.questions) else {
+            break;
+        };
+        ctx.gh.comment(number, &answers)?;
+        verdict = triage(ctx, number)?;
+    }
+    Ok(verdict)
+}
+
+// One answer per question; None as soon as the person chooses later.
+fn answer_questions(questions: &[Question]) -> Option<String> {
+    let answers = questions
+        .iter()
+        .map(|q| {
+            if q.options.is_empty() {
+                Some(out::ask(&format!("{} (blank for later)", q.question))?)
+                    .filter(|a| !a.is_empty())
+            } else {
+                let at = out::pick(&q.question, &q.options, q.recommended.as_deref())?;
+                Some(q.options[at].clone())
+            }
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(answers_comment(questions, &answers))
+}
+
 fn link(issue: &Issue) -> &str {
     &issue.url
 }

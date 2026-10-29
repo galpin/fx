@@ -135,7 +135,7 @@ fn describe(call: &LeadCall) -> String {
     }
 }
 
-pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool) -> Result<()> {
+pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool, ask: bool) -> Result<()> {
     let live = log::live(&ctx.log.events(number)?);
     if live && yolo {
         bail!("#{number} already has a change; run `fx go {number}` to continue it");
@@ -158,8 +158,15 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool) -> Result<()>
     let issue = ctx.gh.view(number)?;
     let fresh = verdict(ctx, number)?.filter(|(_, basis)| *basis == triage::basis(&issue));
     let ready = fresh.is_some_and(|(v, _)| v.state == Triage::Ready);
-    if !ready && triage::triage(ctx, number)?.state != Triage::Ready {
-        return Ok(());
+    if !ready {
+        let verdict = if ask {
+            triage::settle(ctx, number)?
+        } else {
+            triage::triage(ctx, number)?
+        };
+        if verdict.state != Triage::Ready {
+            return Ok(());
+        }
     }
     let lock = ctx.project.lock(number)?;
     start(ctx, &ctx.gh.view(number)?, false)?;

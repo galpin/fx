@@ -481,6 +481,56 @@ fn unattended_runs_do_not_answer() {
 }
 
 #[test]
+fn go_answers_questions_and_carries_on_when_ready() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) },
+        { "when": "> a blank page", "reply": ready("bug") }
+    ]));
+    let out = sandbox.fx_typing(&["go", "6"], "2\na blank page\n");
+    let comments = sandbox.issue(6)["comments"].clone();
+    let comments = comments.as_array().unwrap();
+    assert_eq!(comments.len(), 3, "{}", text(&out));
+    assert_eq!(
+        comments[1],
+        "**Answers**\n\n1. Which page?\n> home\n\n2. What did you see?\n> a blank page"
+    );
+    assert!(
+        sandbox.events().iter().any(|e| e["type"] == "started"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn go_asked_later_posts_nothing_and_stops() {
+    let sandbox = Sandbox::new(json!([{ "number": 6, "title": "Crash", "body": "it crashes" }]));
+    sandbox.script(
+        json!([{ "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) }]),
+    );
+    let out = sandbox.fx_typing(&["go", "6"], "1\n\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
+    assert!(sandbox.labels(6).contains(&"fx: needs info".into()));
+}
+
+#[test]
+fn go_asks_nothing_unattended_or_for_several_issues() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 6, "title": "Crash", "body": "it crashes" },
+        { "number": 7, "title": "Crash", "body": "it crashes" }
+    ]));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #6", "reply": needs_info(crash_questions()) },
+        { "when": "Triage GitHub issue #7", "reply": needs_info(crash_questions()) }
+    ]));
+    sandbox.fx_typing_with(&["go", "6"], "", &[("FACTORY_YES", "1")]);
+    sandbox.fx_typing(&["go", "6", "7"], "1\n\n");
+    assert_eq!(sandbox.issue(6)["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(sandbox.issue(7)["comments"].as_array().unwrap().len(), 1);
+}
+
+#[test]
 fn add_files_and_triages_each_idea_and_reports_a_failure() {
     let sandbox = Sandbox::new(json!([]));
     sandbox.script(json!([{

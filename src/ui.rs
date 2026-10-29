@@ -115,7 +115,9 @@ impl Driver {
     }
 
     pub fn start(self: &Arc<Self>, number: u64) -> Result<()> {
-        self.run(number, move |ctx| drive::go(ctx, number, false, false))
+        self.run(number, move |ctx| {
+            drive::go(ctx, number, false, false, false)
+        })
     }
 
     pub fn run(
