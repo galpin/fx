@@ -147,6 +147,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx costs`](#fx-costs) | what bots spent on each attempt in this project, with each issue's total under its attempts and the project total |
 | [`fx merge 12`](#fx-merge) | land #12's change as one commit |
 | [`fx drop 12`](#fx-drop) | throw #12's change away |
+| [`fx remove 12`](#fx-remove) | close #12 on GitHub as not planned |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
 | [`fx roles`](#fx-roles) | each role's stage, tier, models and skills |
@@ -337,6 +338,18 @@ Throws #12's change away: its worktree, its branch and its partial work.
 - Removes factory's stage labels and `fx: queued`, and leaves the issue open, with its triage.
 - The costs stay in the log and the ledger.
 - A merged change can't be dropped.
+
+### fx remove
+
+```
+fx remove 12
+```
+
+Closes #12 on GitHub as not planned. It stays on GitHub and shows in `fx issues --closed`.
+
+- Asks `Remove #12? [y]es / [n]o` first. Without a terminal, it refuses.
+- Refuses while #12 has a change, and says to run `fx drop 12` first. It never drops a change.
+- Removes `fx: queued` as it closes, so reopening the issue doesn't queue it again.
 
 ### fx open
 

@@ -316,6 +316,34 @@ pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
     drop_now(ctx, number, log::current(&events))
 }
 
+fn refuse_live(ctx: &Ctx, number: u64) -> Result<()> {
+    if log::live(&ctx.log.events(number)?) {
+        bail!("#{number} has a live change; drop it with `fx drop {number}`");
+    }
+    Ok(())
+}
+
+pub fn remove(ctx: &Ctx, number: u64) -> Result<()> {
+    refuse_live(ctx, number)?;
+    if ctx.gh.view(number)?.phase() == Some(Phase::Queued) {
+        ctx.gh.label(number, None, false, &[], &[])?;
+    }
+    ctx.gh.close(number)
+}
+
+pub fn confirm_remove(ctx: &Ctx, number: u64) -> Result<()> {
+    refuse_live(ctx, number)?;
+    if !out::can_ask() {
+        bail!("removing an issue needs you at a terminal to confirm");
+    }
+    if out::choose(&format!("Remove #{number}?"), &["yes", "no"]) != Some('y') {
+        return Ok(());
+    }
+    remove(ctx, number)?;
+    out::done(&format!("removed #{number}; it is closed as not planned"));
+    Ok(())
+}
+
 fn drop_now(ctx: &Ctx, number: u64, change: &[Event]) -> Result<()> {
     discard(ctx, number, change)?;
     ctx.gh.label(number, None, false, &[], &[])?;

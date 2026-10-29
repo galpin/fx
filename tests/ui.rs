@@ -190,6 +190,14 @@ fn lists_issues_in_standing_order_and_queues_them() {
     let (status, _) = call("DELETE", "/api/issues/21/queue");
     assert_eq!(status, 200);
     assert_eq!(sandbox.labels(21), ["enhancement"]);
+
+    let (status, error) = call("DELETE", "/api/issues/12");
+    assert_eq!(status, 500);
+    assert!(error["error"].as_str().unwrap().contains("fx drop 12"));
+    assert_ne!(sandbox.issue(12)["state"], "closed");
+    let (status, _) = call("DELETE", "/api/issues/18");
+    assert_eq!(status, 200);
+    assert_eq!(sandbox.issue(18)["state"], "closed");
 }
 
 #[test]

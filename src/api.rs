@@ -58,6 +58,10 @@ pub fn handle(
             ctx.gh.label(n, None, false, &[], &[])?;
             json!({})
         }
+        (Method::Delete, ["issues", n]) => {
+            drive::remove(ctx, number(n)?)?;
+            json!({})
+        }
         (Method::Post, ["issues", n]) => {
             let n = number(n)?;
             let body = parse(body);

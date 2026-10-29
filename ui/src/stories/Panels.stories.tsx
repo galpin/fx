@@ -139,6 +139,7 @@ export const IssueReader = () => (
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
+      onRemove={ok}
       onCreate={ok}
       composing={false}
       onCompose={nothing}
@@ -161,6 +162,7 @@ export const IssueReaderNeedsInfo = () => (
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
+      onRemove={ok}
       onCreate={ok}
       composing={false}
       onCompose={nothing}
@@ -183,6 +185,7 @@ export const IssueReaderTriaging = () => (
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
+      onRemove={ok}
       onCreate={ok}
       composing={false}
       onCompose={nothing}
@@ -205,6 +208,7 @@ export const IssueComposer = () => (
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
+      onRemove={ok}
       onCreate={ok}
       composing
       onCompose={nothing}
@@ -229,6 +233,7 @@ export const IssueComposerCreateFails = () => (
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
+      onRemove={ok}
       onCreate={fails}
       composing
       onCompose={nothing}
