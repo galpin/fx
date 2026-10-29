@@ -966,6 +966,25 @@ fn choosing_open_at_merge_opens_the_pull_request_and_asks_again_without_a_state_
 }
 
 #[test]
+fn choosing_open_at_approve_opens_the_pull_request_and_asks_again_without_a_state_change() {
+    let baseline = sandbox(json!([ready_bug(), proposer()]));
+    let out = baseline.fx_typing(&["go", "12"], "l\n");
+    assert!(out.status.success(), "{}", text(&out));
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    let out = sandbox.fx_typing(&["go", "12"], "o\nl\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(text(&out).matches("Approve?").count(), 2, "{}", text(&out));
+    assert_eq!(
+        calls(
+            &sandbox,
+            "pr view https://github.com/test/app/pull/1 --repo test/app --web"
+        ),
+        1
+    );
+    assert_eq!(types(&sandbox), types(&baseline));
+}
+
+#[test]
 fn a_pull_request_that_cannot_be_opened_is_reported_and_the_question_is_asked_again() {
     let sandbox = proposed_change();
     let out = sandbox.fx_typing_with(&["merge", "12"], "o\nl\n", &[("FAKE_GH_PR_FAILS", "1")]);
