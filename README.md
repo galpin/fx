@@ -263,7 +263,7 @@ fx go 1 2 3
 
 Starts or continues #12's change until it needs you, asking you at each stop. With several issues (`fx go 1 2 3`) it drives them all at once: every line starts with `#N`, each prompt names its issue and is asked one at a time while the others keep working, the first Ctrl-C stops all of them, and the exit code is `130` if interrupted, else `1` if any failed. With no change yet it starts one and takes it from the queue to the merge. With a live change, whether it stopped or was left waiting on you, it carries it on from where it stands.
 
-1. **Triages first** when #12 has no fresh `ready` verdict. Any other verdict ends the command there.
+1. **Triages first** when #12 has no fresh `ready` verdict. On `needs info` with one issue, in a terminal, it asks the questions as `fx triage` does, posts your answers, triages again, and carries on once the issue is ready; answer **later** and it ends there. Any other verdict, and `needs info` without a terminal, under `FACTORY_YES` or with several issues, ends the command there.
 2. **Queues** #12 by labelling it `fx: queued`, and makes its change, a branch and a worktree from your current branch. factory never touches your own checkout.
 3. **Proposes** it, labelled `fx: proposing`. The proposer reproduces a bug first, then writes the OpenSpec proposal. factory works out the estimate from past costs, and predicts the files and requirements the change will touch. It warns you about any other change in flight that touches the same ones.
 4. **Asks** `Approve? [y]es / [o]pen / [r]evise / [d]rop / [l]ater`, after printing the proposal's summary, its estimate and its overlaps, and the pull request's link. The issue is labelled `fx: proposed` and `fx: needs you` while it waits.

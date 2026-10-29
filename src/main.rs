@@ -181,14 +181,14 @@ fn go_all(ctx: &Ctx, mut issues: Vec<u64>, skip_approval: bool, yolo: bool) -> R
     let mut seen = HashSet::new();
     issues.retain(|issue| seen.insert(*issue));
     if let [issue] = issues[..] {
-        return drive::go(ctx, issue, skip_approval, yolo);
+        return drive::go(ctx, issue, skip_approval, yolo, true);
     }
     let results: Vec<(u64, Result<()>)> = std::thread::scope(|scope| {
         let threads: Vec<_> = issues
             .iter()
             .map(|&issue| {
                 let thread = scope.spawn(move || {
-                    out::with_issue(issue, || drive::go(ctx, issue, skip_approval, yolo))
+                    out::with_issue(issue, || drive::go(ctx, issue, skip_approval, yolo, false))
                 });
                 (issue, thread)
             })
@@ -286,39 +286,18 @@ fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
         && verdict.state == report::Triage::Ready
         && out::choose("Start it now?", &["yes", "no"]) == Some('y')
     {
-        return drive::go(ctx, issue, false, false);
+        return drive::go(ctx, issue, false, false, false);
     }
     Ok(())
 }
 
 // Asks the questions only when `answer` is set and a person is at the terminal.
 fn triage_answering(ctx: &Ctx, issue: u64, answer: bool) -> Result<report::Verdict> {
-    let mut verdict = triage::triage(ctx, issue)?;
-    while answer && !out::unattended() && verdict.state == report::Triage::NeedsInfo {
-        let Some(answers) = answer_questions(&verdict.questions) else {
-            break;
-        };
-        ctx.gh.comment(issue, &answers)?;
-        verdict = triage::triage(ctx, issue)?;
+    if answer {
+        triage::settle(ctx, issue)
+    } else {
+        triage::triage(ctx, issue)
     }
-    Ok(verdict)
-}
-
-// One answer per question; None as soon as the person chooses later.
-fn answer_questions(questions: &[report::Question]) -> Option<String> {
-    let answers = questions
-        .iter()
-        .map(|q| {
-            if q.options.is_empty() {
-                Some(out::ask(&format!("{} (blank for later)", q.question))?)
-                    .filter(|a| !a.is_empty())
-            } else {
-                let at = out::pick(&q.question, &q.options, q.recommended.as_deref())?;
-                Some(q.options[at].clone())
-            }
-        })
-        .collect::<Option<Vec<_>>>()?;
-    Some(triage::answers_comment(questions, &answers))
 }
 
 #[cfg(test)]
