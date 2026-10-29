@@ -386,7 +386,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             <Markdown text={c.body} className="text-sm leading-[1.5]" />
           </Post>
         ))}
-        {issue.questions.length > 0 && (
+        {issue.questions.length > 0 && !triaging && (
           <Questions key={JSON.stringify(issue.questions)} questions={issue.questions} onAnswer={(answers) => onAnswer(issue.number, answers, issue.questions.map((q) => q.question))} />
         )}
         <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">

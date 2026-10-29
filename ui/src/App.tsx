@@ -58,6 +58,11 @@ export function App() {
     await act(`issues/${n}/triage`, 'POST')
     setTriaging((t) => t.filter((m) => m !== n))
   }
+  const answer = (n: number, answers: string[], questions: string[]) =>
+    act(`issues/${n}/answers`, 'POST', { answers, questions }).then((ok) => {
+      if (ok) triage(n)
+      return ok
+    })
   const resume = (n: number) => act(`runs/${n}/resume`, 'POST').then(reloadRuns)
   const setLimit = (n: number) => act(`limit/${n}`, 'POST').then(reloadRuns)
   const decide = (n: number) => (action: string, fields: Record<string, string> = {}) =>
@@ -224,7 +229,7 @@ export function App() {
                 onOpenAgents={() => setView('agents')}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
-                onAnswer={(n, answers, questions) => act(`issues/${n}/answers`, 'POST', { answers, questions })}
+                onAnswer={answer}
                 onRemove={(n) => act(`issues/${n}`, 'DELETE')}
                 onCreate={createAndSelect}
                 composing={composing}
