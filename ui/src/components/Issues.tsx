@@ -193,6 +193,36 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
   const [removing, setRemoving] = useState(false)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const dismiss = () => {
+    setRemoving(false)
+    closeButton.current?.focus()
+  }
+  const dialog = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!removing) return
+    cancelButton.current?.focus()
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setRemoving(false)
+        closeButton.current?.focus()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const buttons = dialog.current?.querySelectorAll('button')
+      if (!buttons?.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      const at = document.activeElement
+      if (!dialog.current?.contains(at) || (e.shiftKey && at === first) || (!e.shiftKey && at === last)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      }
+    }
+    document.addEventListener('keydown', keys)
+    return () => document.removeEventListener('keydown', keys)
+  }, [removing])
   const start = (field: 'title' | 'body') => {
     setEditing(field)
     setDraft(field === 'title' ? issue.title : issue.body)
@@ -292,11 +322,6 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                 Merged
               </span>
             )}
-            {!issue.live && (
-              <Button variant="ghost" size="lg" onClick={() => setRemoving(!removing)} aria-pressed={removing} className="px-4 text-[13px] text-muted-foreground">
-                Remove
-              </Button>
-            )}
             {queued && (
               <>
                 <span className="mr-1 text-[13px] text-muted-foreground">
@@ -309,14 +334,6 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             )}
           </div>
         </div>
-        {removing && !issue.live && (
-          <div className="flex items-center justify-between gap-2 text-[13px]">
-            <span>Remove this issue? It closes on GitHub as not planned.</span>
-            <Button onClick={() => onRemove(issue.number).then((ok) => ok || setRemoving(false))} className="text-[13px]">
-              Remove
-            </Button>
-          </div>
-        )}
         {issue.labels.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {issue.labels.map((l) => (
@@ -396,7 +413,44 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             </div>
           </div>
         </div>
+        {!issue.live && (
+          <div className="flex justify-end">
+            <Button ref={closeButton} variant="ghost" size="lg" onClick={() => setRemoving(true)} className="px-4 text-[13px] text-muted-foreground">
+              Close
+            </Button>
+          </div>
+        )}
       </section>
+      {removing && !issue.live && (
+        <div
+          onClick={dismiss}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
+        >
+          <section
+            ref={dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="close-title"
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-input bg-card p-6 shadow-[var(--shadow-lg)]"
+          >
+            <div className="flex flex-col gap-1">
+              <h2 id="close-title" className="text-sm font-semibold">
+                Close this issue?
+              </h2>
+              <p className="text-[13px] text-muted-foreground">It closes on GitHub as not planned.</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button ref={cancelButton} variant="outline" onClick={dismiss} className="border-input bg-transparent text-[13px]">
+                Cancel
+              </Button>
+              <Button onClick={() => onRemove(issue.number).then((ok) => ok || dismiss())} className="text-[13px]">
+                Close
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }
