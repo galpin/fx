@@ -148,7 +148,11 @@ fn main() {
         store["issues"]
             .as_array()
             .and_then(|issues| issues.iter().position(|i| i["number"] == n))
-            .unwrap_or_else(|| fail(&format!("no issue {n}")))
+            .unwrap_or_else(|| {
+                fail(&format!(
+                    "GraphQL: Could not resolve to an Issue with the number of {n}. (repository.issue)"
+                ))
+            })
     };
     let stdin = || {
         let mut text = String::new();

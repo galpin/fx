@@ -139,6 +139,7 @@ fx go 12         # start or continue #12 until it needs you
 | --- | --- |
 | [`fx init`](#fx-init) | sets factory up in this repository |
 | [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same. `--closed` lists closed issues instead |
+| [`fx show 12`](#fx-show) | print #12's details and comments in your terminal |
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx add "idea"`](#fx-add) | file an idea as an issue and triage it |
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
@@ -202,6 +203,21 @@ Lists the repository's open issues and where each stands. It writes nothing. Run
 ```
 
 It lists the open issues as one flat list by issue number, newest first, whatever their standing. It reads GitHub on every run and keeps no cache. It flags a stale verdict when an issue's body or comments changed after triage. A verdict on GitHub counts when this computer's log has none: an issue whose body starts with the `fx:issue` marker, or that carries an `fx:` stage label, `duplicate` or `wontfix`, is not shown as `not triaged`, and with no log there is no basis to call it stale.
+
+### fx show
+
+```
+fx show 12
+```
+
+Prints #12 in the terminal, so you can read it without opening GitHub.
+
+- **Header.** The number and title, then whether the issue is `open` or `closed`, who opened it and when, its labels when it has any, and its URL.
+- **Body, then comments.** The issue's body, then each comment in order, with its author and date.
+- **Plain.** Colour only marks the state, and it is left out when the output is piped or `NO_COLOR` is set.
+- **No such issue.** `#999 does not exist on GitHub` and exit `1`.
+
+It reads GitHub on every run and writes nothing.
 
 ### fx triage
 

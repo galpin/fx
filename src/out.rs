@@ -78,6 +78,18 @@ pub fn heading(text: &str) {
     println!("{}", tag(&format!("{BOLD}{text}{BOLD:#}")));
 }
 
+pub fn line(text: &str) {
+    println!("{text}");
+}
+
+pub fn state(open: bool) -> String {
+    if open {
+        format!("{DONE}open{DONE:#}")
+    } else {
+        format!("{DIM}closed{DIM:#}")
+    }
+}
+
 pub fn setting(key: &str, value: &Value, from: &str, overrides: bool) {
     let note = if overrides {
         format!(" {WAITING}overrides the repository{WAITING:#}")
