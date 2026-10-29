@@ -225,6 +225,7 @@ export function App() {
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
                 onAnswer={(n, answers, questions) => act(`issues/${n}/answers`, 'POST', { answers, questions })}
+                onRemove={(n) => act(`issues/${n}`, 'DELETE')}
                 onCreate={createAndSelect}
                 composing={composing}
                 onCompose={setComposing}

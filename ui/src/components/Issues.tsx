@@ -20,6 +20,7 @@ type Props = {
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
   onAnswer: (n: number, answers: string[], questions: string[]) => Promise<boolean>
+  onRemove: (n: number) => Promise<boolean>
   onCreate: (fields: { title: string; body: string }) => Promise<boolean>
   composing: boolean
   onCompose: (composing: boolean) => void
@@ -27,7 +28,7 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onCreate, composing, onCompose }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
@@ -98,6 +99,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             onEdit={onEdit}
             onComment={onComment}
             onAnswer={onAnswer}
+            onRemove={onRemove}
             queuePosition={queue.findIndex((q) => q.number === issue.number)}
             queueLength={queue.length}
             onQueue={onQueue}
@@ -183,12 +185,14 @@ type ReaderProps = {
   onEdit: Props['onEdit']
   onComment: Props['onComment']
   onAnswer: Props['onAnswer']
+  onRemove: Props['onRemove']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
   const [editing, setEditing] = useState<'title' | 'body' | null>(null)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
+  const [removing, setRemoving] = useState(false)
   const start = (field: 'title' | 'body') => {
     setEditing(field)
     setDraft(field === 'title' ? issue.title : issue.body)
@@ -288,6 +292,11 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                 Merged
               </span>
             )}
+            {!issue.live && (
+              <Button variant="ghost" size="lg" onClick={() => setRemoving(!removing)} aria-pressed={removing} className="px-4 text-[13px] text-muted-foreground">
+                Remove
+              </Button>
+            )}
             {queued && (
               <>
                 <span className="mr-1 text-[13px] text-muted-foreground">
@@ -300,6 +309,14 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             )}
           </div>
         </div>
+        {removing && !issue.live && (
+          <div className="flex items-center justify-between gap-2 text-[13px]">
+            <span>Remove this issue? It closes on GitHub as not planned.</span>
+            <Button onClick={() => onRemove(issue.number).then((ok) => ok || setRemoving(false))} className="text-[13px]">
+              Remove
+            </Button>
+          </div>
+        )}
         {issue.labels.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {issue.labels.map((l) => (
