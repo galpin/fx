@@ -78,7 +78,7 @@ impl Kind {
 pub enum Triage {
     Ready,
     NeedsInfo,
-    Split,
+    Explore,
     NotPlanned,
 }
 
@@ -95,7 +95,7 @@ pub struct Verdict {
     #[serde(default)]
     pub body: Option<String>,
     #[serde(default)]
-    pub sub_issues: Vec<SubIssue>,
+    pub reason: String,
     #[serde(default)]
     pub duplicate_of: Option<u64>,
     #[serde(default)]
@@ -110,13 +110,6 @@ pub struct Question {
     pub options: Vec<String>,
     #[serde(default)]
     pub recommended: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct SubIssue {
-    pub title: String,
-    pub covers: String,
 }
 
 // Bots leave `id` out; factory numbers findings across the change.
@@ -158,7 +151,7 @@ pub struct Propose {
     #[serde(default)]
     pub files: Vec<String>,
     #[serde(default)]
-    pub split: Vec<SubIssue>,
+    pub explore: String,
 }
 
 fn standard() -> crate::settings::Tier {

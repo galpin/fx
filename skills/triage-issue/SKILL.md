@@ -21,7 +21,7 @@ Follow the path from the reported action to the reported result in the code, far
 
 - **ready:** every section of the issue format for its kind can be filled from what's there.
 - **needs_info:** a person must answer first. Ask as few questions as you can. When an answer is one of a few, list the options and recommend one.
-- **split:** the issue holds several separate asks. Propose one sub-issue per ask. Don't judge whether a single ask is too big; that needs design and is the proposer's call. You may hint at it in your notes.
+- **explore:** the issue holds several separate asks. Say why in `reason`; a person breaks it down in Explore. Don't judge whether a single ask is too big; that needs design and is the proposer's call. You may hint at it in your notes.
 - **not_planned:** out of scope, or a duplicate. Before calling a duplicate, check open issues that report the same thing, and merged commits or open pull requests that already fix it. A long-closed issue is a lead for a regression, not a duplicate.
 
 When you can't tell a bug from a feature, ask one focused question.

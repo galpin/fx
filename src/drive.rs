@@ -15,13 +15,14 @@ const INVALID: &str = "`openspec validate --strict` fails on the proposal:";
 
 impl Report for reports::Propose {
     fn check(&self) -> Result<(), String> {
-        if self.split.is_empty() && self.proposal.trim().is_empty() {
-            return Err("`proposal` is required unless you propose a split".into());
+        match (
+            self.proposal.trim().is_empty(),
+            self.explore.trim().is_empty(),
+        ) {
+            (true, true) => Err("`proposal` is required unless you set `explore`".into()),
+            (false, false) => Err("set `proposal` or `explore`, not both".into()),
+            _ => Ok(()),
         }
-        if self.split.len() == 1 {
-            return Err("a split needs at least two sub-issues".into());
-        }
-        Ok(())
     }
 
     fn ended(&self) -> Ended {
@@ -624,24 +625,14 @@ impl Steps<'_> {
         else {
             return self.later("was not proposed, because the proposer got stuck");
         };
-        if !propose.split.is_empty() {
-            let list: String = propose
-                .split
-                .iter()
-                .enumerate()
-                .map(|(i, s)| format!("{}. **{}**: {}\n", i + 1, s.title, s.covers))
-                .collect();
-            self.ctx.gh.comment(
-                self.number,
-                &format!(
-                    "**This issue is too big for one change.** Proposed sub-issues, in the order to build them:\n\n{list}\n<sub>factory</sub> {}",
-                    triage::SIGNED
-                ),
-            )?;
+        if !propose.explore.trim().is_empty() {
+            self.ctx
+                .gh
+                .comment(self.number, &triage::explore_comment(&propose.explore))?;
             discard(self.ctx, self.number, self.events)?;
-            self.label(Phase::Split, false)?;
+            self.label(Phase::Parent, false)?;
             out::waiting(&format!(
-                "#{} should be split; the sub-issues are on the issue",
+                "#{} is too big for one change; explore it in fx ui",
                 self.number
             ));
             return Ok(false);

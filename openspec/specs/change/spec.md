@@ -15,7 +15,7 @@ After proposing, factory SHALL print the proposal's summary, its estimate and it
 
 ### Requirement: Skipping approval
 
-`fx go <n> --skip-approval` SHALL start or continue #n without stopping for approval, so the person's first stop is the merge. For an issue with no change, factory SHALL propose and build. For a change waiting for approval, factory SHALL approve it and build. Either way factory SHALL record the approval in the log as automatic and still print the proposal's summary and estimate. A proposal the proposer marks as a split SHALL still stop. `--skip-approval` SHALL NOT be combined with `--yolo`.
+`fx go <n> --skip-approval` SHALL start or continue #n without stopping for approval, so the person's first stop is the merge. For an issue with no change, factory SHALL propose and build. For a change waiting for approval, factory SHALL approve it and build. Either way factory SHALL record the approval in the log as automatic and still print the proposal's summary and estimate. A proposal the proposer reports as explore SHALL still stop. `--skip-approval` SHALL NOT be combined with `--yolo`.
 
 #### Scenario: Involved only at the end
 - **WHEN** a person runs `fx go 12 --skip-approval` on an issue with no change
@@ -36,14 +36,6 @@ The estimate SHALL be worked out from the ledger, never by a bot. With fewer tha
 #### Scenario: Printed is recorded
 - **WHEN** more changes merge between proposing and approval
 - **THEN** the approval prompt shows the range recorded on the `proposed` event, not a new one
-
-### Requirement: Split at proposing
-
-When the proposer finds one ask too big for one change, factory SHALL label the issue `fx: split`, comment with the proposed sub-issues in order, and drop the change.
-
-#### Scenario: Too big
-- **WHEN** the proposer reports a split
-- **THEN** the issue gets `fx: split` and a comment, and the change is gone
 
 ### Requirement: The fixed stages
 
@@ -196,3 +188,15 @@ A change that failed SHALL stay on the floor, not driven, until it is resumed or
 #### Scenario: No terminal
 - **WHEN** `fx go 12` runs on a failed change without a terminal
 - **THEN** fx reports the failure and exits `1`
+
+### Requirement: Explore at proposing
+
+When the proposer finds one ask too big for one change, it SHALL report an `explore` reason and no proposal. factory SHALL then label the issue `fx: parent`, comment "**This issue is too big for one change.** {reason} Explore it in `fx ui` to break it down.", drop the change, and not add `fx: needs you`.
+
+#### Scenario: Too big
+- **WHEN** the proposer reports `explore`
+- **THEN** the issue gets `fx: parent` and the comment, and the change is gone
+
+#### Scenario: Both set
+- **WHEN** the proposer reports both `explore` and a `proposal`
+- **THEN** the report is rejected as invalid

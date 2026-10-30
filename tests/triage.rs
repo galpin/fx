@@ -664,3 +664,44 @@ fn a_parent_is_not_triaged() {
     assert_eq!(sandbox.labels(145), ["fx: parent"]);
     assert!(sandbox.events().is_empty());
 }
+
+#[test]
+fn an_explore_verdict_makes_the_issue_a_parent() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Several things", "body": "do a, b and c" }
+    ]));
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #12",
+        "reply": report(json!({
+            "state": "explore", "kind": "feature", "summary": "Three asks.",
+            "reason": "It holds three separate asks.",
+            "body": null
+        }))
+    }]));
+    let out = sandbox.fx(&["triage", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let labels = sandbox.labels(12);
+    assert!(
+        labels.contains(&"fx: parent".into()) && !labels.contains(&"fx: needs you".into()),
+        "{labels:?}"
+    );
+    let issue = sandbox.issue(12);
+    let comment = issue["comments"][0].as_str().unwrap();
+    assert!(
+        comment.starts_with("**This issue is too big for one change.** It holds three separate asks. Explore it in `fx ui` to break it down."),
+        "{comment}"
+    );
+}
+
+#[test]
+fn an_explore_verdict_without_a_reason_is_sent_back() {
+    let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Several things" }]));
+    let bad = report(json!({ "state": "explore", "kind": "feature", "summary": "Three asks." }));
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #12", "reply": bad.clone() },
+        { "when": "explore needs a `reason`", "reply": bad }
+    ]));
+    let out = sandbox.fx(&["triage", "12"]);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(!sandbox.labels(12).contains(&"fx: parent".into()));
+}

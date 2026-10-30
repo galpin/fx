@@ -107,7 +107,6 @@ impl Sandbox {
         let labels: Vec<&str> = [
             "fx: parent",
             "fx: needs info",
-            "fx: split",
             "fx: ready",
             "fx: queued",
             "fx: proposing",
