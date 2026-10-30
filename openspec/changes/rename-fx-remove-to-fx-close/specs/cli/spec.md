@@ -1,8 +1,3 @@
-## RENAMED Requirements
-
-- FROM: `### Requirement: Remove an issue`
-- TO: `### Requirement: Close an issue`
-
 ## MODIFIED Requirements
 
 ### Requirement: Close an issue
@@ -23,4 +18,4 @@
 
 #### Scenario: Old name
 - **WHEN** a person runs `fx remove 7`
-- **THEN** fx fails as for an unknown command
+- **THEN** fx reports an unknown command and exits non-zero
