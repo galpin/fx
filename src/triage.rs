@@ -2,13 +2,13 @@ use crate::bot::{self, Ended, Job, Report};
 use crate::gh::{Issue, Phase};
 use crate::log::{self, Event};
 use crate::report::{Kind, Outcome, Question, Role, Stage, Triage, Verdict};
-use crate::{Ctx, out, roles};
+use crate::{Ctx, out, parent, roles};
 use anyhow::{Result, bail};
 
 // Ends every comment factory writes, so a verdict's basis can leave them out.
 pub const SIGNED: &str = "<!-- fx -->";
 pub const MARKER: &str = "<!-- fx:issue v1 ";
-const ORIGINAL: &str = "<details><summary>Original issue</summary>";
+pub(crate) const ORIGINAL: &str = "<details><summary>Original issue</summary>";
 const TITLE: &str = "**Title:** ";
 
 // What a verdict stands on: the body and what people said. factory's own comments don't count.
@@ -75,6 +75,9 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         bail!("#{number} has a change in progress; run `fx go {number}` to continue it");
     }
     let mut issue = ctx.gh.view(number)?;
+    if issue.phase() == Some(Phase::Parent) {
+        return Err(parent::refusal(number, &[]));
+    }
     out::step(&format!("triaging #{number} {}", issue.title));
     let prompt = bot::render(
         &roles::get(Role::Triager).prompt,
@@ -193,7 +196,7 @@ fn retitle<'a>(verdict: &'a Verdict, current: &str) -> Option<&'a str> {
 
 // The rewritten body, then the reporter's original, collapsed. A body that already holds its
 // original keeps it as it was. The reporter's title is recorded there once, when triage replaces it.
-fn canonical(rewritten: &str, current: &str, replaced: Option<&str>) -> String {
+pub(crate) fn canonical(rewritten: &str, current: &str, replaced: Option<&str>) -> String {
     let original = match current.find(ORIGINAL) {
         Some(at) => {
             let section = current[at..].trim_end();

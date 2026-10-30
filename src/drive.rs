@@ -5,7 +5,7 @@ use crate::git::{self, git};
 use crate::log::{self, ESTIMATE_METHOD, Estimate, Event, Log};
 use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
 use crate::settings::{Checkpoints, Tier};
-use crate::{Ctx, merge, out, roles, triage};
+use crate::{Ctx, merge, out, parent, roles, triage};
 use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::process::Command;
@@ -583,6 +583,10 @@ impl Steps<'_> {
     }
 
     fn propose(&self, notes: &str) -> Result<bool> {
+        let open = parent::open(&self.ctx.gh.sub_issues(self.number)?);
+        if !open.is_empty() {
+            return Err(parent::refusal(self.number, &open));
+        }
         self.label(Phase::Proposing, false)?;
         let reproduce = match (
             self.ctx.settings.settings.verify.as_deref(),

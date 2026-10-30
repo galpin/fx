@@ -11,6 +11,7 @@ pub const NEEDS_YOU: &str = "fx: needs you";
 // An issue's stage, as its `fx:` label shows it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
+    Parent,
     NeedsInfo,
     Split,
     Ready,
@@ -24,7 +25,8 @@ pub enum Phase {
 }
 
 impl Phase {
-    pub const ALL: [Phase; 10] = [
+    pub const ALL: [Phase; 11] = [
+        Phase::Parent,
         Phase::NeedsInfo,
         Phase::Split,
         Phase::Ready,
@@ -39,6 +41,7 @@ impl Phase {
 
     pub fn label(self) -> &'static str {
         match self {
+            Phase::Parent => "fx: parent",
             Phase::NeedsInfo => "fx: needs info",
             Phase::Split => "fx: split",
             Phase::Ready => "fx: ready",
@@ -54,6 +57,7 @@ impl Phase {
 
     pub fn colour(self) -> &'static str {
         match self {
+            Phase::Parent => "5319e7",
             Phase::NeedsInfo => "d93f0b",
             Phase::Split => "fbca04",
             Phase::Ready | Phase::ReadyToMerge => "0e8a16",
@@ -89,6 +93,38 @@ pub struct Issue {
     pub labels: Vec<Label>,
     #[serde(rename = "closedAt", default)]
     pub closed_at: Option<String>,
+}
+
+// An issue as the REST API shapes it.
+#[derive(Deserialize)]
+struct Rest {
+    id: u64,
+    number: u64,
+    title: String,
+    html_url: String,
+    body: Option<String>,
+    user: Option<Author>,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    labels: Vec<Label>,
+    closed_at: Option<String>,
+}
+
+impl From<Rest> for Issue {
+    fn from(rest: Rest) -> Issue {
+        Issue {
+            number: rest.number,
+            title: rest.title,
+            url: rest.html_url,
+            body: rest.body.unwrap_or_default(),
+            author: rest.user.unwrap_or_default(),
+            created_at: rest.created_at,
+            comments: Vec::new(),
+            labels: rest.labels,
+            closed_at: rest.closed_at,
+        }
+    }
 }
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -195,6 +231,27 @@ impl Gh {
             CLOSED_FIELDS,
         ];
         parse(&gh(&args, None)?, &args)
+    }
+
+    // GitHub's sub-issues of `number`, in its order, open and closed.
+    pub fn sub_issues(&self, number: u64) -> Result<Vec<Issue>> {
+        let path = format!(
+            "repos/{}/issues/{number}/sub_issues?per_page=100",
+            self.repo
+        );
+        let args = ["api", &path];
+        let issues: Vec<Rest> = parse(&gh(&args, None)?, &args)?;
+        Ok(issues.into_iter().map(Issue::from).collect())
+    }
+
+    pub fn add_sub_issue(&self, parent: u64, child: u64) -> Result<()> {
+        let path = format!("repos/{}/issues/{child}", self.repo);
+        let args = ["api", &path];
+        let id = parse::<Rest>(&gh(&args, None)?, &args)?.id.to_string();
+        let path = format!("repos/{}/issues/{parent}/sub_issues", self.repo);
+        let field = format!("sub_issue_id={id}");
+        gh(&["api", "--method", "POST", &path, "-F", &field], None)?;
+        Ok(())
     }
 
     pub fn create_issue(&self, title: &str, body: &str) -> Result<u64> {

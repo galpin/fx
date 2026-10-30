@@ -647,3 +647,20 @@ fn add_several_ideas_or_no_terminal_asks_nothing() {
     assert!(!text(&out).contains("Which page?\n"), "{}", text(&out));
     assert_eq!(sandbox.issue(1)["comments"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn a_parent_is_not_triaged() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 145, "title": "Explore", "labels": ["fx: parent"] }
+    ]));
+    sandbox.script(json!([]));
+    let out = sandbox.fx(&["triage", "145"]);
+    assert!(!out.status.success());
+    assert!(
+        text(&out).contains("#145 is a parent; explore it instead"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(sandbox.labels(145), ["fx: parent"]);
+    assert!(sandbox.events().is_empty());
+}

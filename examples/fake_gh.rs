@@ -73,6 +73,26 @@ fn pick(issue: &Value, fields: &str) -> Value {
     )
 }
 
+// A stored issue's numeric id is 1000 more than its number unless the store gives one.
+fn id_of(issue: &Value) -> u64 {
+    issue["id"]
+        .as_u64()
+        .unwrap_or_else(|| issue["number"].as_u64().unwrap() + 1000)
+}
+
+// As the REST API shapes an issue.
+fn rest(issue: &Value) -> Value {
+    let closed = issue["state"] == "closed";
+    let mut shaped = pick(issue, "number,title,body,createdAt,labels");
+    shaped["id"] = json!(id_of(issue));
+    shaped["html_url"] = pick(issue, "url")["url"].clone();
+    shaped["user"] = pick(issue, "author")["author"].clone();
+    shaped["state"] = json!(if closed { "closed" } else { "open" });
+    shaped["closed_at"] = json!(closed.then_some("2026-10-20T10:00:00Z"));
+    shaped["created_at"] = shaped["createdAt"].take();
+    shaped
+}
+
 fn git(args: &[&str]) -> String {
     let origin = env::var("FAKE_GH_ORIGIN").unwrap_or_else(|_| fail("FAKE_GH_ORIGIN is not set"));
     let out = Command::new("git")
@@ -258,6 +278,53 @@ fn main() {
                     issue["assignees"] = json!([who]);
                 }
             });
+        }
+        (Some("api"), Some(path)) => {
+            let path = path.split('?').next().unwrap_or(path);
+            let parts: Vec<&str> = path.split('/').collect();
+            let posting = flag(&args, "--method") == Some("POST");
+            match (&parts[3..], posting) {
+                (["issues", n, "sub_issues"], false) => {
+                    let store = load(store);
+                    let children = store["issues"][find(&store, n.parse().unwrap())]["sub_issues"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    let children: Vec<Value> = children
+                        .iter()
+                        .map(|c| rest(&store["issues"][find(&store, c.as_u64().unwrap())]))
+                        .collect();
+                    println!("{}", json!(children));
+                }
+                (["issues", n, "sub_issues"], true) => {
+                    let (n, id) = (n.parse().unwrap(), flag(&args, "-F"));
+                    let id: u64 = id
+                        .and_then(|f| f.strip_prefix("sub_issue_id="))
+                        .and_then(|id| id.parse().ok())
+                        .unwrap_or_else(|| fail("no sub_issue_id"));
+                    update(store, |store| {
+                        let child = store["issues"]
+                            .as_array()
+                            .and_then(|i| i.iter().find(|i| id_of(i) == id))
+                            .map(|i| i["number"].clone())
+                            .unwrap_or_else(|| fail("Not Found"));
+                        let at = find(store, n);
+                        let issue = &mut store["issues"][at];
+                        let mut children =
+                            issue["sub_issues"].as_array().cloned().unwrap_or_default();
+                        children.push(child);
+                        issue["sub_issues"] = json!(children);
+                    });
+                }
+                (["issues", n], false) => {
+                    let store = load(store);
+                    println!(
+                        "{}",
+                        rest(&store["issues"][find(&store, n.parse().unwrap())])
+                    );
+                }
+                _ => fail(&format!("fake gh: unknown api {}", args.join(" "))),
+            }
         }
         (Some("repo"), Some("view")) => println!("{}", json!({ "name": "app" })),
         (Some("label"), Some("list")) => {

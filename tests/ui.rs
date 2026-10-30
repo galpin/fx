@@ -851,3 +851,38 @@ fn lists_a_needs_info_issues_questions_and_posts_the_answers_as_one_comment() {
     );
     assert!(sandbox.labels(12).contains(&"fx: needs info".to_string()));
 }
+
+#[test]
+fn refuses_to_queue_a_parent() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 145, "title": "Explore", "labels": ["fx: parent"] }
+    ]));
+    sandbox.script(json!([]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    let (status, error) = call(&http, &base, &token, "POST", "/api/issues/145/queue");
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("#145 is a parent; explore it instead"),
+        "{error}"
+    );
+    assert_eq!(sandbox.labels(145), ["fx: parent"]);
+}
+
+#[test]
+fn never_drives_a_parent_even_when_it_is_also_queued() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 145, "title": "Explore", "labels": ["fx: parent", "fx: queued"] }
+    ]));
+    sandbox.script(json!([]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    assert_eq!(call(&http, &base, &token, "POST", "/api/limit/3").0, 200);
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    assert!(sandbox.events().is_empty(), "{:?}", sandbox.events());
+}
