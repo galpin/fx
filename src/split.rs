@@ -17,6 +17,14 @@ pub fn file(ctx: &Ctx, issue: u64) -> Result<()> {
     let Some(at) = events.iter().rposition(is_split) else {
         bail!("#{issue} has no split; run `fx triage {issue}` to see whether it needs one");
     };
+    let superseded = events[at..]
+        .iter()
+        .any(|e| matches!(e, Event::Triaged { verdict, .. } if verdict.state != Triage::Split));
+    if superseded {
+        bail!(
+            "#{issue}'s split was superseded by a later triage; run `fx triage {issue}` to see whether it needs one"
+        );
+    }
     let sub_issues = match &events[at] {
         Event::Triaged { verdict, .. } => &verdict.sub_issues,
         Event::Split { sub_issues } => sub_issues,

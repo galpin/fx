@@ -734,3 +734,19 @@ fn fx_split_refuses_an_issue_that_was_not_split() {
     assert!(!out.status.success());
     assert!(text(&out).contains("has no split"), "{}", text(&out));
 }
+
+#[test]
+fn fx_split_refuses_a_split_that_a_later_triage_superseded() {
+    let sandbox = big_issue();
+    assert!(sandbox.fx(&["triage", "--all"]).status.success());
+    sandbox.script(json!([
+        { "when": "Triage GitHub issue #12", "reply": split_verdict() },
+        { "when": "Triage GitHub issue #12", "reply": ready("feature") }
+    ]));
+    let retriage = sandbox.fx(&["triage", "12"]);
+    assert!(retriage.status.success(), "{}", text(&retriage));
+    let out = sandbox.fx(&["split", "12"]);
+    assert!(!out.status.success());
+    assert!(text(&out).contains("superseded"), "{}", text(&out));
+    assert!(!sandbox.fx(&["show", "13"]).status.success());
+}
