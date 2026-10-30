@@ -102,7 +102,7 @@ How labels and factory's log relate:
 - **Labels move only between stages, never on every step.** The issue's timeline stays readable.
 - **`fx init` creates the labels** after asking, since creating labels writes to GitHub. It reuses any of GitHub's defaults the repository already has.
 
-What factory writes to an issue: its labels and assignee, its title when triage replaces it, its body in the issue format, the triage verdict, a split message, and a comment a person asked for. Nothing else.
+What factory writes to an issue: its labels and assignee, its title when triage replaces it, its body in the issue format, the triage verdict, a split message, the sub-issues of a split when a person says to file them, and a comment a person asked for. Nothing else.
 
 ### Triage
 
@@ -173,7 +173,7 @@ An issue that should become several issues is **split**. There are two reasons, 
 | The issue holds several separate asks | the triager | at triage, before the queue |
 | One ask is too big for one change | the proposer | at proposing, before approval |
 
-In both cases factory **leaves a message** on the issue. The message proposes the sub-issues, each with a title and what it covers. The proposer's split also gives the order to build them in. factory files nothing itself. A person splits the issue, ideally into GitHub sub-issues of the original, and each new issue is triaged like any other. The split issue stays off the queue until then.
+In both cases factory **leaves a message** on the issue. The message proposes the sub-issues, each with a title and what it covers. The proposer's split also gives the order to build them in. Filing the sub-issues is a deliberate write, and factory does it only when a person says yes: `fx triage 12` and the proposer's split at `fx go` ask `File N sub-issues?`, and `fx split 12` files them later from the log. Each is filed with its `covers` text and `Split from #12`, as a GitHub sub-issue of the original where the repository has them, and is triaged like any other issue. The split issue stays open as a tracker, labelled `fx: split` and off the queue. Closing it when the last sub-issue merges is left to a person.
 
 The triager can also leave a hint in its notes, such as "this looks larger than one change, because…". The hint only tells the proposer where to look; the proposer decides.
 
@@ -493,7 +493,7 @@ What it takes from benny:
 - **It uses the evidence already there** before asking for more.
 - **It traces the cause, within a limit.** With `how`, it follows the path from the reported action to the result. It doesn't need the root cause. It needs enough to tell a bug from intended behaviour, and to tell the proposer where to look. It labels facts and guesses separately.
 - **It classifies:** bug, performance, feature, question or chore. When it can't tell a bug from a feature, it asks one focused question.
-- **It spots several asks in one issue.** It gives the verdict `split` and leaves a message proposing one sub-issue for each ask. It doesn't judge whether one ask is too big; that needs design, so it is left to the proposer, with at most a hint in the notes.
+- **It spots several asks in one issue.** It gives the verdict `split` and leaves a message proposing one sub-issue for each ask. It files nothing; filing the sub-issues is factory's, after a person agrees. It doesn't judge whether one ask is too big; that needs design, so it is left to the proposer, with at most a hint in the notes.
 - **It checks for duplicates:**
   - open issues that report the same thing;
   - merged commits and open PRs that already fix it;

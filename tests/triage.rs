@@ -647,3 +647,90 @@ fn add_several_ideas_or_no_terminal_asks_nothing() {
     assert!(!text(&out).contains("Which page?\n"), "{}", text(&out));
     assert_eq!(sandbox.issue(1)["comments"].as_array().unwrap().len(), 1);
 }
+
+fn split_verdict() -> String {
+    report(json!({
+        "state": "split", "kind": "feature", "summary": "Two asks in one.",
+        "sub_issues": [
+            { "title": "Add export", "covers": "Export to CSV." },
+            { "title": "Add import", "covers": "Import from CSV." }
+        ]
+    }))
+}
+
+fn big_issue() -> Sandbox {
+    let sandbox =
+        Sandbox::new(json!([{ "number": 12, "title": "CSV", "body": "import and export" }]));
+    sandbox.script(json!([{ "when": "Triage GitHub issue #12", "reply": split_verdict() }]));
+    sandbox
+}
+
+#[test]
+fn a_split_is_filed_as_sub_issues_when_the_person_says_yes() {
+    let sandbox = big_issue();
+    let out = sandbox.fx_typing(&["triage", "12"], "y\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("File 2 sub-issues?"), "{}", text(&out));
+    let first = sandbox.issue(13);
+    assert_eq!(first["title"], "Add export");
+    assert_eq!(first["body"], "Export to CSV.\n\nSplit from #12");
+    assert_eq!(sandbox.issue(12)["sub_issues"], json!([13, 14]));
+    assert!(sandbox.labels(12).contains(&"fx: split".into()));
+    assert_ne!(sandbox.issue(12)["state"], "closed");
+}
+
+#[test]
+fn a_split_is_not_filed_when_the_person_says_no() {
+    let sandbox = big_issue();
+    let out = sandbox.fx_typing(&["triage", "12"], "n\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!sandbox.fx(&["show", "13"]).status.success());
+}
+
+#[test]
+fn a_split_is_not_offered_to_all() {
+    let sandbox = big_issue();
+    let out = sandbox.fx_typing(&["triage", "--all"], "y\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("sub-issues?"), "{}", text(&out));
+    assert!(!sandbox.fx(&["show", "13"]).status.success());
+}
+
+#[test]
+fn fx_split_files_the_logged_split_once() {
+    let sandbox = big_issue();
+    assert!(sandbox.fx(&["triage", "--all"]).status.success());
+    let out = sandbox.fx(&["split", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(sandbox.issue(12)["sub_issues"], json!([13, 14]));
+    let again = sandbox.fx(&["split", "12"]);
+    assert!(again.status.success(), "{}", text(&again));
+    assert!(text(&again).contains("already filed"), "{}", text(&again));
+    assert!(!sandbox.fx(&["show", "15"]).status.success());
+}
+
+#[test]
+fn a_sub_issue_is_still_filed_when_it_cannot_be_linked() {
+    let sandbox = big_issue();
+    assert!(sandbox.fx(&["triage", "--all"]).status.success());
+    let out = sandbox.fx_with(&["split", "12"], &[("FAKE_GH_NO_SUB_ISSUES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("not linked"), "{}", text(&out));
+    assert!(
+        sandbox.issue(14)["body"]
+            .as_str()
+            .unwrap()
+            .ends_with("Split from #12")
+    );
+    assert!(sandbox.issue(12)["sub_issues"].is_null());
+}
+
+#[test]
+fn fx_split_refuses_an_issue_that_was_not_split() {
+    let sandbox = Sandbox::new(json!([{ "number": 1, "title": "One", "body": "a" }]));
+    sandbox.script(json!([{ "when": "Triage GitHub issue #1", "reply": ready("bug") }]));
+    assert!(sandbox.fx(&["triage", "1"]).status.success());
+    let out = sandbox.fx(&["split", "1"]);
+    assert!(!out.status.success());
+    assert!(text(&out).contains("has no split"), "{}", text(&out));
+}

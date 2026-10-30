@@ -35,4 +35,4 @@ End your reply with one fenced json block, your report:
 }
 ```
 
-`body` is required when the state is `ready` or `needs_info`, and must leave out the original text. `title` is `null` unless the state is `ready` or `needs_info`. Give one only when the reporter's title is unclear, misleading or too vague, and then say in plain words what the issue is about, guessing no cause. `questions` is required for `needs_info`, `sub_issues` for `split`. Leave options empty for an open question.
+`body` is required when the state is `ready` or `needs_info`, and must leave out the original text. `title` is `null` unless the state is `ready` or `needs_info`. Give one only when the reporter's title is unclear, misleading or too vague, and then say in plain words what the issue is about, guessing no cause. `questions` is required for `needs_info`, `sub_issues` for `split`. You never file the sub-issues: for a `split`, factory offers to file them from your `sub_issues`, each as `covers` plus `Split from #<number>`. Leave options empty for an open question.

@@ -216,6 +216,32 @@ impl Gh {
             .with_context(|| format!("gh did not print the new issue's URL: {}", url.trim()))
     }
 
+    // Makes `child` a sub-issue of `parent`. The endpoint wants the child's database id, not its number.
+    pub fn link_sub_issue(&self, parent: u64, child: u64) -> Result<()> {
+        let repo = &self.repo;
+        let id = gh(
+            &[
+                "api",
+                &format!("repos/{repo}/issues/{child}"),
+                "--jq",
+                ".id",
+            ],
+            None,
+        )?;
+        gh(
+            &[
+                "api",
+                "--method",
+                "POST",
+                &format!("repos/{repo}/issues/{parent}/sub_issues"),
+                "-F",
+                &format!("sub_issue_id={}", id.trim()),
+            ],
+            None,
+        )?;
+        Ok(())
+    }
+
     pub fn comment(&self, number: u64, body: &str) -> Result<()> {
         self.issue("comment", number, &["--body-file", "-"], Some(body))
     }

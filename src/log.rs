@@ -1,4 +1,4 @@
-use crate::report::{Finding, LeadCall, Outcome, Resolution, Role, Stage, Verdict};
+use crate::report::{Finding, LeadCall, Outcome, Resolution, Role, Stage, SubIssue, Verdict};
 use crate::settings::Tier;
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -114,6 +114,14 @@ pub enum Event {
         notes: String,
     },
     Dropped,
+    // The proposer found the ask too big for one change; the sub-issues are in build order.
+    Split {
+        sub_issues: Vec<SubIssue>,
+    },
+    SubFiled {
+        title: String,
+        number: u64,
+    },
     Failed {
         reason: String,
     },
@@ -531,6 +539,29 @@ mod tests {
         log.append(2, proposed_with(Some(none.clone()))).unwrap();
         assert_eq!(log.events(1).unwrap(), [proposed_with(Some(range))]);
         assert_eq!(log.events(2).unwrap(), [proposed_with(Some(none))]);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn split_events_round_trip() {
+        let home = home("split-events");
+        let log = Log::new(&home, "o/a");
+        let events = [
+            Event::Split {
+                sub_issues: vec![SubIssue {
+                    title: "A".into(),
+                    covers: "the first".into(),
+                }],
+            },
+            Event::SubFiled {
+                title: "A".into(),
+                number: 7,
+            },
+        ];
+        for event in &events {
+            log.append(1, event.clone()).unwrap();
+        }
+        assert_eq!(log.events(1).unwrap(), events);
         fs::remove_dir_all(home).unwrap();
     }
 

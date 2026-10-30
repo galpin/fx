@@ -331,7 +331,10 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool, limits: Limits) ->
             Event::MergeStarted => change.next = Next::Merging,
             Event::PullOpened { url } => change.pull = Some(url.clone()),
             Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
-            Event::Started { .. } | Event::Triaged { .. } => {}
+            Event::Started { .. }
+            | Event::Triaged { .. }
+            | Event::Split { .. }
+            | Event::SubFiled { .. } => {}
         }
         if let Next::Lead { trouble: now } = &change.next {
             trouble = now.clone();

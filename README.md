@@ -143,6 +143,7 @@ fx go 12         # start or continue #12 until it needs you
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx add "idea"`](#fx-add) | file an idea as an issue and triage it |
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
+| [`fx split 12`](#fx-split) | file the sub-issues of #12's split as GitHub sub-issues of it |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx path 12`](#fx-path) | print the path of #12's change worktree |
 | [`fx costs`](#fx-costs) | what bots spent on each attempt in this project, with each issue's total under its attempts and the project total |
@@ -233,7 +234,7 @@ The triager reads #12, with its comments and attachments, and gives a verdict. N
 | --- | --- | --- |
 | **ready** | `fx: ready`, the kind label, the body in the issue format, and a verdict comment with notes for the proposer | with one number (not `--all`), asks `Start it now? [y]es / [n]o`; yes carries on as `fx go 12` |
 | **needs info** | `fx: needs info`, the body in the issue format with its gaps marked, and a comment with its questions for the reporter | exits |
-| **split** | `fx: split`, and a comment proposing one sub-issue per ask | exits. A person files the sub-issues |
+| **split** | `fx: split`, and a comment proposing one sub-issue per ask | with one number (not `--all`), asks `File N sub-issues? [y]es / [n]o`; yes files them as `fx split 12` does. Otherwise exits, and `fx split 12` files them later |
 | **not planned** | `duplicate` or `wontfix`, and a comment linking the original | exits. A person closes the issue |
 
 - The rewrite keeps every fact from the body and comments, invents none, and puts the reporter's original text in a collapsed **Original issue** section at the end.
@@ -272,7 +273,7 @@ Starts or continues #12's change until it needs you, asking you at each stop. Wi
    - **drop** does what `fx drop 12` does;
    - **yes** assigns the issue to you and carries on.
 
-When the proposer finds one ask too big for one change, it proposes a split instead. factory labels the issue `fx: split`, comments with the sub-issues in the order to build them, and drops the change.
+When the proposer finds one ask too big for one change, it proposes a split instead. factory labels the issue `fx: split`, comments with the sub-issues in the order to build them, logs the split and drops the change. With one issue number it then asks `File N sub-issues? [y]es / [n]o`; yes files them as `fx split` does.
 
 **`--skip-approval`** doesn't stop at the proposal: the first stop is the merge. factory records the approval as automatic and still prints the proposal's summary and estimate. On a change already waiting for approval, it approves it and carries on. It can't be combined with `--yolo`.
 
@@ -341,6 +342,14 @@ Lands #12's change, once it's ready.
 4. **Updates the pull request.** The change and its archived proposal are pushed on the change's own branch, to the draft pull request opened when the change was proposed (or to a new one, if there is none), which is already ready for review from the moment `Merge?` was asked (factory marks it ready first if it is somehow a draft). `fx` prints the pull request's address when it shows you the proposal, the checkpoint and `Merge?`; it keeps the address in the event log.
 5. **Merges it.** factory squash-merges the pull request on GitHub with the commit message, ending `Fixes #12`, so the base gets one commit for the change and GitHub closes the issue. If GitHub won't merge it yet (branch protection, a required review or check), factory gives you its address and leaves the change ready to merge; run `fx merge 12` again once it can.
 6. **Cleans up.** Only once the pull request has merged does factory record the merge, remove the worktree and the branch, delete the pushed branch, and label the issue `fx: merged`. It then brings your local base branch up to date with `origin`, without overwriting your edits.
+
+### fx split
+
+```sh
+fx split 12
+```
+
+Files the sub-issues of #12's latest split, from the triager's `split` verdict or the proposer's split, whichever the log holds last. This is the deferred case: the splits an `fx triage --all` run left can be dealt with later. Each sub-issue is created with its `covers` text and a line `Split from #12` as its body, then linked as a GitHub sub-issue of #12 with `gh api`; no bot is called, since the new issue is triaged like any other. If the link fails, say because the repository has no sub-issues, factory warns and the issue stays filed with the `Split from #12` line. #12 stays open as a tracker, keeps `fx: split` and stays off the queue. A sub-issue already filed for the split is not filed again, so a second run files nothing and says so. When #12 has no split it says so and exits `1`.
 
 ### fx drop
 

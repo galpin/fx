@@ -1160,3 +1160,37 @@ fn a_builder_that_finishes_a_conflicted_rebase_sends_the_change_back_to_be_check
     assert_eq!(calls(&sandbox, "pr merge"), 1);
     assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
 }
+
+fn splitting_proposer() -> Value {
+    json!({
+        "when": "You are factory's proposer",
+        "reply": report(json!({
+            "summary": "Too big.",
+            "split": [
+                { "title": "Dedupe sends", "covers": "Claim before sending." },
+                { "title": "Test retries", "covers": "Cover the retry path." }
+            ]
+        }))
+    })
+}
+
+#[test]
+fn a_split_at_proposing_is_logged_and_filed_when_the_person_says_yes() {
+    let sandbox = sandbox(json!([ready_bug(), splitting_proposer()]));
+    let out = sandbox.fx_typing(&["go", "12"], "y\n");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("File 2 sub-issues?"), "{}", text(&out));
+    assert_eq!(
+        types(&sandbox),
+        [
+            "triaged",
+            "started",
+            "split",
+            "dropped",
+            "sub_filed",
+            "sub_filed"
+        ]
+    );
+    assert_eq!(sandbox.issue(12)["sub_issues"], json!([13, 14]));
+    assert!(sandbox.labels(12).contains(&"fx: split".into()));
+}

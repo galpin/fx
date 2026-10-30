@@ -148,12 +148,12 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool, ask: bool) ->
         {
             return Ok(());
         }
-        return drive(ctx, number, skip_approval, ctx.project.lock(number)?);
+        return drive(ctx, number, skip_approval, ask, ctx.project.lock(number)?);
     }
     if yolo {
         let lock = ctx.project.lock(number)?;
         start(ctx, &ctx.gh.view(number)?, true)?;
-        return drive(ctx, number, false, lock);
+        return drive(ctx, number, false, ask, lock);
     }
     let issue = ctx.gh.view(number)?;
     let fresh = verdict(ctx, number)?.filter(|(_, basis)| *basis == triage::basis(&issue));
@@ -170,7 +170,7 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool, ask: bool) ->
     }
     let lock = ctx.project.lock(number)?;
     start(ctx, &ctx.gh.view(number)?, false)?;
-    drive(ctx, number, skip_approval, lock)
+    drive(ctx, number, skip_approval, ask, lock)
 }
 
 // Asks what to do with a failed change. True when it was resumed and should be driven.
@@ -227,7 +227,7 @@ pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
     let lock = ctx.project.lock(number)?;
     let events = ctx.log.events(number)?;
     match current(ctx, &events).map(|c| c.next) {
-        Some(Next::Merge | Next::Merging) => drive(ctx, number, false, lock),
+        Some(Next::Merge | Next::Merging) => drive(ctx, number, false, false, lock),
         Some(Next::Gone) | None => bail!("#{number} has no change to merge"),
         Some(_) => bail!("#{number} is not ready to merge; run `fx go {number}` to continue it"),
     }
@@ -273,6 +273,7 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
         issue: &issue,
         change: &change,
         events: log::current(&events),
+        ask: false,
     };
     match (decision, &change.next) {
         (Decision::Drop, _) => at.drop_now(),
@@ -293,7 +294,7 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
                 .clone()
                 .expect("a change ready to merge has its message");
             if at.land(&message)? {
-                drive(ctx, number, false, lock)?;
+                drive(ctx, number, false, false, lock)?;
             }
             Ok(())
         }
@@ -450,7 +451,13 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
     Ok(())
 }
 
-fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> Result<()> {
+fn drive(
+    ctx: &Ctx,
+    number: u64,
+    skip_approval: bool,
+    ask: bool,
+    _lock: std::fs::File,
+) -> Result<()> {
     loop {
         if out::interrupted() {
             bail!("interrupted");
@@ -466,6 +473,7 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             issue: &issue,
             change: &change,
             events: log::current(&events),
+            ask,
         };
         let next = change.next.clone();
         let carry_on = match next.clone() {
@@ -516,6 +524,7 @@ pub(crate) struct Steps<'a> {
     pub(crate) issue: &'a Issue,
     pub(crate) change: &'a Change,
     pub(crate) events: &'a [Event],
+    pub(crate) ask: bool,
 }
 
 impl Steps<'_> {
@@ -634,12 +643,21 @@ impl Steps<'_> {
                     triage::SIGNED
                 ),
             )?;
+            self.ctx.log.append(
+                self.number,
+                Event::Split {
+                    sub_issues: propose.split.clone(),
+                },
+            )?;
             discard(self.ctx, self.number, self.events)?;
             self.label(Phase::Split, false)?;
             out::waiting(&format!(
                 "#{} should be split; the sub-issues are on the issue",
                 self.number
             ));
+            if self.ask {
+                crate::split::offer(self.ctx, self.number, propose.split.len())?;
+            }
             return Ok(false);
         }
         let worktree = self.worktree();

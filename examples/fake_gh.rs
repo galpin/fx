@@ -4,7 +4,8 @@
 // request merges by squashing its branch onto the base of the bare repository FAKE_GH_ORIGIN names;
 // FAKE_GH_REFUSE_MERGE makes GitHub refuse the merge, FAKE_GH_LEAVE_OPEN leaves it open,
 // FAKE_GH_FLAKY_MERGE=<n> makes the first n merge requests fail with a transient refusal, and
-// FAKE_GH_STUCK_MERGE makes every merge request fail with it.
+// FAKE_GH_STUCK_MERGE makes every merge request fail with it, and FAKE_GH_NO_SUB_ISSUES makes the
+// sub-issues endpoint fail as it does on a repository without them.
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -258,6 +259,42 @@ fn main() {
                     issue["assignees"] = json!([who]);
                 }
             });
+        }
+        (Some("api"), _) => {
+            let path = args
+                .iter()
+                .find(|a| a.starts_with("repos/"))
+                .unwrap_or_else(|| fail("no api path"));
+            let parts: Vec<&str> = path.split('/').collect();
+            let parent_or_child = |at: usize| -> u64 {
+                parts
+                    .get(at)
+                    .and_then(|n| n.parse().ok())
+                    .unwrap_or_else(|| fail("no issue number"))
+            };
+            match parts.as_slice() {
+                ["repos", _, _, "issues", _] => {
+                    println!("{}", 1000 + parent_or_child(4));
+                }
+                ["repos", _, _, "issues", _, "sub_issues"] => {
+                    if env::var_os("FAKE_GH_NO_SUB_ISSUES").is_some() {
+                        fail("Not Found (HTTP 404)");
+                    }
+                    let parent = parent_or_child(4);
+                    let id = flag(&args, "-F")
+                        .and_then(|f| f.strip_prefix("sub_issue_id="))
+                        .and_then(|n| n.parse::<u64>().ok())
+                        .unwrap_or_else(|| fail("no sub_issue_id"));
+                    update(store, |store| {
+                        let at = find(store, parent);
+                        let issue = &mut store["issues"][at];
+                        let mut subs = issue["sub_issues"].as_array().cloned().unwrap_or_default();
+                        subs.push(json!(id - 1000));
+                        issue["sub_issues"] = json!(subs);
+                    });
+                }
+                _ => fail(&format!("fake gh: unknown api {path}")),
+            }
         }
         (Some("repo"), Some("view")) => println!("{}", json!({ "name": "app" })),
         (Some("label"), Some("list")) => {

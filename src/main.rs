@@ -19,6 +19,7 @@ mod settings;
 mod shell;
 mod show;
 mod skills;
+mod split;
 mod triage;
 mod ui;
 
@@ -74,6 +75,8 @@ enum Command {
         #[arg(long)]
         yolo: bool,
     },
+    /// File the sub-issues of the issue's split as GitHub sub-issues of it, e.g. `fx split 12`
+    Split { issue: u64 },
     /// Show the git diff of the issue's change so far
     Diff { issue: u64 },
     /// Print the path of the issue's change worktree, e.g. `cd (fx path 12)`
@@ -161,6 +164,7 @@ fn run(command: Command) -> Result<()> {
             skip_approval,
             yolo,
         } => go_all(&ctx, issues, skip_approval, yolo),
+        Command::Split { issue } => split::file(&ctx, issue),
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Path { issue } => drive::path(&ctx, issue),
         Command::Costs => costs::show(&ctx),
@@ -287,13 +291,16 @@ fn triage_one(ctx: &Ctx, issue: u64, offer_propose: bool) -> Result<()> {
 }
 
 fn offer_start(ctx: &Ctx, issue: u64, verdict: &report::Verdict, offer: bool) -> Result<()> {
-    if offer
-        && verdict.state == report::Triage::Ready
-        && out::choose("Start it now?", &["yes", "no"]) == Some('y')
-    {
-        return drive::go(ctx, issue, false, false, false);
+    if !offer {
+        return Ok(());
     }
-    Ok(())
+    match verdict.state {
+        report::Triage::Ready if out::choose("Start it now?", &["yes", "no"]) == Some('y') => {
+            drive::go(ctx, issue, false, false, true)
+        }
+        report::Triage::Split => split::offer(ctx, issue, verdict.sub_issues.len()),
+        _ => Ok(()),
+    }
 }
 
 // Asks the questions only when `answer` is set and a person is at the terminal.
