@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- `fx init` creates an `fx: parent` label. fx never triages, queues, proposes or drives an issue that carries it, and never proposes an issue that has open sub-issues; `fx go` on a parent names the open sub-issues to run instead. (#145)
 - `fx remove <issue>` closes an issue as not planned after you confirm, and the web UI can do the same. It refuses while the issue has a change, so run `fx drop` first, and it takes the issue off the queue. (#119)
 - `fx show <issue>` prints an issue's state, body and comments in the terminal. (#127)
 - `fx add` with a single idea now asks a needs-info verdict's questions in the terminal, posts your answers as one comment and triages the issue again. Several ideas still file and triage without stopping. (#124)

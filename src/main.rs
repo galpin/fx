@@ -12,6 +12,8 @@ mod issues;
 mod log;
 mod merge;
 mod out;
+#[allow(dead_code, reason = "#147 and #150 read and write parents through it")]
+mod parent;
 mod project;
 mod report;
 mod roles;
@@ -180,6 +182,12 @@ fn run(command: Command) -> Result<()> {
 fn go_all(ctx: &Ctx, mut issues: Vec<u64>, skip_approval: bool, yolo: bool) -> Result<()> {
     let mut seen = HashSet::new();
     issues.retain(|issue| seen.insert(*issue));
+    for &issue in &issues {
+        if ctx.gh.view(issue)?.phase() == Some(gh::Phase::Parent) {
+            let subs = ctx.gh.sub_issues(issue)?;
+            return Err(parent::refusal(issue, &parent::open(&subs)));
+        }
+    }
     if let [issue] = issues[..] {
         return drive::go(ctx, issue, skip_approval, yolo, true);
     }

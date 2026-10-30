@@ -1160,3 +1160,37 @@ fn a_builder_that_finishes_a_conflicted_rebase_sends_the_change_back_to_be_check
     assert_eq!(calls(&sandbox, "pr merge"), 1);
     assert_eq!(sandbox.labels(12), ["bug", "fx: merged"]);
 }
+
+#[test]
+fn go_refuses_a_parent_and_names_its_open_sub_issues() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 145, "title": "Explore", "labels": ["fx: parent"], "sub_issues": [146, 147, 148] },
+        { "number": 146, "title": "One" },
+        { "number": 147, "title": "Two" },
+        { "number": 148, "title": "Done", "state": "closed" },
+    ]));
+    sandbox.script(json!([]));
+    let out = sandbox.fx(&["go", "145"]);
+    assert!(!out.status.success());
+    assert!(text(&out).contains("`fx go 146 147`"), "{}", text(&out));
+    let out = sandbox.fx(&["go", "146", "145"]);
+    assert!(!out.status.success());
+    assert!(text(&out).contains("`fx go 146 147`"), "{}", text(&out));
+    assert!(sandbox.events().is_empty());
+}
+
+#[test]
+fn an_issue_with_open_sub_issues_is_not_proposed_with_or_without_the_label() {
+    for labels in [json!([]), json!(["fx: ready"])] {
+        let sandbox = Sandbox::new(json!([
+            { "number": 12, "title": "Big", "labels": labels, "sub_issues": [13] },
+            { "number": 13, "title": "Part" },
+        ]));
+        sandbox.script(json!([ready_bug(), proposer()]));
+        let out = sandbox.fx(&["go", "12"]);
+        assert!(!out.status.success(), "{}", text(&out));
+        assert!(text(&out).contains("#12 is a parent"), "{}", text(&out));
+        assert!(!sandbox.labels(12).contains(&"fx: proposing".into()));
+        assert!(sandbox.events().iter().all(|e| e["stage"] != "propose"));
+    }
+}

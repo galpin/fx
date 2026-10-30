@@ -5,7 +5,7 @@ use crate::git::git;
 use crate::log::{Event, Record};
 use crate::report::Question;
 use crate::ui::Driver;
-use crate::{Ctx, drive, issues, log, shell, triage};
+use crate::{Ctx, drive, issues, log, parent, shell, triage};
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -38,6 +38,9 @@ pub fn handle(
             let n = number(n)?;
             if log::live(&ctx.log.events(n)?) {
                 bail!("#{n} already has a change; `fx go {n}` continues it");
+            }
+            if ctx.gh.view(n)?.phase() == Some(Phase::Parent) {
+                return Err(parent::refusal(n, &[]));
             }
             ctx.gh.label(n, Some(Phase::Queued), false, &[], &[])?;
             driver.requeue(n);

@@ -105,6 +105,7 @@ impl Sandbox {
         std::os::unix::fs::symlink(built("fake_gh"), bin.join("gh")).unwrap();
         let store = dir.join("gh.json");
         let labels: Vec<&str> = [
+            "fx: parent",
             "fx: needs info",
             "fx: split",
             "fx: ready",
