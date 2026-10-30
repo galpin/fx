@@ -9,10 +9,9 @@ use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use std::{env, process};
 
-const LABELS: [&str; 20] = [
+const LABELS: [&str; 19] = [
     "fx: parent",
     "fx: needs info",
-    "fx: split",
     "fx: ready",
     "fx: queued",
     "fx: proposing",

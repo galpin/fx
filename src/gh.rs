@@ -13,7 +13,6 @@ pub const NEEDS_YOU: &str = "fx: needs you";
 pub enum Phase {
     Parent,
     NeedsInfo,
-    Split,
     Ready,
     Queued,
     Proposing,
@@ -25,10 +24,9 @@ pub enum Phase {
 }
 
 impl Phase {
-    pub const ALL: [Phase; 11] = [
+    pub const ALL: [Phase; 10] = [
         Phase::Parent,
         Phase::NeedsInfo,
-        Phase::Split,
         Phase::Ready,
         Phase::Queued,
         Phase::Proposing,
@@ -43,7 +41,6 @@ impl Phase {
         match self {
             Phase::Parent => "fx: parent",
             Phase::NeedsInfo => "fx: needs info",
-            Phase::Split => "fx: split",
             Phase::Ready => "fx: ready",
             Phase::Queued => "fx: queued",
             Phase::Proposing => "fx: proposing",
@@ -59,7 +56,6 @@ impl Phase {
         match self {
             Phase::Parent => "5319e7",
             Phase::NeedsInfo => "d93f0b",
-            Phase::Split => "fbca04",
             Phase::Ready | Phase::ReadyToMerge => "0e8a16",
             Phase::Queued => "c5def5",
             Phase::Proposing => "bfd4f2",

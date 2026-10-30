@@ -52,8 +52,11 @@ impl Report for Verdict {
         if self.state == Triage::NeedsInfo && self.questions.is_empty() {
             return Err("needs_info needs at least one question".into());
         }
-        if self.state == Triage::Split && self.sub_issues.len() < 2 {
-            return Err("split needs at least two sub_issues".into());
+        if self.state == Triage::Explore && self.reason.trim().is_empty() {
+            return Err("explore needs a `reason`".into());
+        }
+        if self.state != Triage::Explore && !self.reason.is_empty() {
+            return Err("`reason` must be empty unless the state is explore".into());
         }
         for q in &self.questions {
             if let Some(r) = &q.recommended
@@ -108,7 +111,7 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
     let (phase, closing) = match verdict.state {
         Triage::Ready => (Some(Phase::Ready), None),
         Triage::NeedsInfo => (Some(Phase::NeedsInfo), None),
-        Triage::Split => (Some(Phase::Split), None),
+        Triage::Explore => (Some(Phase::Parent), None),
         Triage::NotPlanned if verdict.duplicate_of.is_some() => (None, Some("duplicate")),
         Triage::NotPlanned => (None, Some("wontfix")),
     };
@@ -120,7 +123,13 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         .filter(|k| *k != verdict.kind.label())
         .collect();
     ctx.gh.label(issue.number, phase, false, &add, &stale)?;
-    ctx.gh.comment(number, &comment(&verdict))?;
+    ctx.gh.comment(
+        number,
+        &match verdict.state {
+            Triage::Explore => explore_comment(&verdict.reason),
+            _ => comment(&verdict),
+        },
+    )?;
     ctx.log.append(
         number,
         Event::Triaged {
@@ -222,7 +231,7 @@ fn headline(verdict: &Verdict) -> &'static str {
     match verdict.state {
         Triage::Ready => "is ready to propose",
         Triage::NeedsInfo => "needs information",
-        Triage::Split => "should be split",
+        Triage::Explore => "is too big for one change",
         Triage::NotPlanned => "is not planned",
     }
 }
@@ -244,17 +253,18 @@ fn comment(verdict: &Verdict) -> String {
             lines.extend(options(q));
         }
     }
-    if !verdict.sub_issues.is_empty() {
-        lines.extend(["".into(), "**Proposed sub-issues**".into()]);
-        for s in &verdict.sub_issues {
-            lines.push(format!("- **{}**: {}", s.title, s.covers));
-        }
-    }
     if let Some(original) = verdict.duplicate_of {
         lines.extend(["".into(), format!("Duplicate of #{original}.")]);
     }
     lines.extend(["".into(), format!("<sub>factory</sub> {SIGNED}")]);
     lines.join("\n")
+}
+
+pub fn explore_comment(reason: &str) -> String {
+    format!(
+        "**This issue is too big for one change.** {} Explore it in `fx ui` to break it down.\n\n<sub>factory</sub> {SIGNED}",
+        reason.trim()
+    )
 }
 
 pub fn answers_comment(questions: &[Question], answers: &[String]) -> String {
@@ -418,10 +428,21 @@ mod tests {
             questions: Vec::new(),
             notes: String::new(),
             body: None,
-            sub_issues: Vec::new(),
+            reason: String::new(),
             duplicate_of: None,
             title: None,
         }
+    }
+
+    #[test]
+    fn a_reason_goes_with_explore_and_nothing_else() {
+        let mut explore = blank_verdict(Triage::Explore);
+        assert!(explore.check().is_err());
+        explore.reason = "Three asks.".into();
+        assert!(explore.check().is_ok());
+        let mut ready = blank_verdict(Triage::NotPlanned);
+        ready.reason = "Three asks.".into();
+        assert!(ready.check().is_err());
     }
 
     #[test]

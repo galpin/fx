@@ -76,6 +76,58 @@ fn types(sandbox: &Sandbox) -> Vec<String> {
 }
 
 #[test]
+fn a_proposal_that_says_explore_makes_the_issue_a_parent_and_drops_the_change() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        {
+            "when": "You are factory's proposer",
+            "reply": report(json!({
+                "summary": "Too big.", "explore": "It needs a new store and a new UI."
+            }))
+        }
+    ]));
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let labels = sandbox.labels(12);
+    assert!(
+        labels.contains(&"fx: parent".into()) && !labels.contains(&"fx: needs you".into()),
+        "{labels:?}"
+    );
+    let issue = sandbox.issue(12);
+    let comment = issue["comments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .find(|c| c.contains("too big for one change"))
+        .expect("an explore comment");
+    assert!(
+        comment.starts_with("**This issue is too big for one change.** It needs a new store and a new UI. Explore it in `fx ui` to break it down."),
+        "{comment}"
+    );
+    assert!(!sandbox.home.join("test__app/worktrees/12").exists());
+    assert_eq!(types(&sandbox).last().unwrap(), "dropped");
+}
+
+#[test]
+fn a_proposal_with_both_a_name_and_explore_is_sent_back() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        {
+            "when": "You are factory's proposer",
+            "reply": report(json!({ "proposal": "x", "summary": "s", "explore": "big" }))
+        },
+        {
+            "when": "not both",
+            "reply": report(json!({ "summary": "Too big.", "explore": "big" }))
+        }
+    ]));
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(sandbox.labels(12).contains(&"fx: parent".into()));
+}
+
+#[test]
 fn proposes_then_waits_for_approval_without_a_terminal() {
     let sandbox = sandbox(json!([ready_bug(), proposer()]));
     let out = sandbox.fx(&["go", "12"]);
