@@ -1,6 +1,6 @@
 ## 1. The role
 
-- [ ] 1.1 Add `Role::Explorer` and `Stage::Explore` in `src/report.rs`, `roles/explorer.md`, and `(Role::Explorer, &[Stage::Explore])` to `CHANGE` in `src/roles.rs` (length 8). Check `fx roles` and the roles tests, and `fx costs` with the new names.
+- [x] 1.1 Add `Role::Explorer` and `Stage::Explore` in `src/report.rs`, `roles/explorer.md`, and `(Role::Explorer, &[Stage::Explore])` to `CHANGE` in `src/roles.rs` (length 8). Check `fx roles` and the roles tests, and `fx costs` with the new names.
 
 ## 2. The breakdown and its actions
 

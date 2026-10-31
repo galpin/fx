@@ -14,6 +14,7 @@ pub enum Role {
     InitChecks,
     #[serde(rename = "init-verify-skill")]
     InitVerifySkill,
+    Explorer,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +30,7 @@ pub enum Stage {
     Lead,
     Message,
     Init,
+    Explore,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

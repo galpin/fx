@@ -281,6 +281,7 @@ fn roles_lists_each_role_in_the_order_it_runs_then_the_init_roles() {
             "reviewer",
             "lead",
             "scribe",
+            "explorer",
             "At",
             "init-checks",
             "init-verify-skill",
@@ -295,6 +296,14 @@ fn roles_lists_each_role_in_the_order_it_runs_then_the_init_roles() {
             && verifier.contains("claude/a, claude/b")
             && verifier.contains("control-ui, control-cli, openspec-verify-change, verify"),
         "{verifier}"
+    );
+    let explorer = lines.iter().find(|l| l.starts_with("explorer")).unwrap();
+    assert!(
+        explorer.contains("explore ")
+            && explorer.contains(
+                "openspec-explore, blast-radius, principle-sequence-verifiable-units, triage-issue"
+            ),
+        "{explorer}"
     );
     let builder = lines.iter().find(|l| l.starts_with("builder")).unwrap();
     assert!(

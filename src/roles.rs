@@ -24,7 +24,7 @@ pub struct Definition {
     pub prompt: String,
 }
 
-const CHANGE: [(Role, &[Stage]); 7] = [
+const CHANGE: [(Role, &[Stage]); 8] = [
     (Role::Triager, &[Stage::Triage]),
     (Role::Proposer, &[Stage::Propose]),
     (Role::Builder, &[Stage::Build, Stage::Fix]),
@@ -32,6 +32,7 @@ const CHANGE: [(Role, &[Stage]); 7] = [
     (Role::Reviewer, &[Stage::Review]),
     (Role::Lead, &[Stage::Lead]),
     (Role::Scribe, &[Stage::Message]),
+    (Role::Explorer, &[Stage::Explore]),
 ];
 const INIT: [(Role, &[Stage]); 2] = [
     (Role::InitChecks, &[Stage::Init]),

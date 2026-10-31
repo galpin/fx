@@ -1029,6 +1029,7 @@ fn verb(stage: Stage) -> &'static str {
         Stage::Lead => "leading",
         Stage::Message => "writing the message for",
         Stage::Init => "setting up",
+        Stage::Explore => "exploring",
     }
 }
 

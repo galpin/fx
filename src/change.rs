@@ -200,7 +200,12 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool, limits: Limits) ->
                 change.next = match (stage, outcome) {
                     (_, Outcome::Interrupted)
                     | (
-                        Stage::Propose | Stage::Lead | Stage::Message | Stage::Triage | Stage::Init,
+                        Stage::Propose
+                        | Stage::Lead
+                        | Stage::Message
+                        | Stage::Triage
+                        | Stage::Init
+                        | Stage::Explore,
                         _,
                     ) => {
                         continue;
