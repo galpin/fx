@@ -967,3 +967,189 @@ fn lists_a_parent_with_its_sub_issues_and_marks_them_part_of_it() {
     let calls = std::fs::read_to_string(sandbox.store.with_extension("calls")).unwrap();
     assert_eq!(calls.matches("sub_issues").count(), 1, "{calls}");
 }
+
+fn status(http: &ureq::Agent, base: &str, token: &str, method: &str, path: &str) -> u16 {
+    let url = format!("{base}{path}");
+    let response = match method {
+        "DELETE" => http.delete(&url).header("X-Fx-Token", token).call(),
+        _ => http.get(&url).header("X-Fx-Token", token).call(),
+    };
+    response.unwrap().status().as_u16()
+}
+
+fn actions(text: &str, actions: serde_json::Value) -> String {
+    format!("{text}\n```json\n{}\n```\n", json!({ "actions": actions }))
+}
+
+#[test]
+fn explores_an_issue_over_several_messages_then_closes_and_records_its_cost() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 30, "title": "Plan big features", "body": "the big idea",
+          "labels": ["enhancement", "fx: ready"], "sub_issues": [31] },
+        { "number": 31, "title": "Nest", "labels": ["fx: ready"] },
+    ]));
+    sandbox.script(json!([
+        {
+            "when": "You are factory's explorer",
+            "delay_ms": 1000,
+            "reply": actions("Two parts.", json!([
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "First part" },
+                { "tool": "add_issue", "list": "later", "title": "Two", "note": "after One" },
+            ]))
+        },
+        { "when": "Split it", "reply": "Here is no block." },
+        {
+            "when": "no action was applied: no fenced json block",
+            "reply": actions("Dropped it.", json!([
+                { "tool": "remove_issue", "id": "d1" },
+                { "tool": "remove_issue", "id": "d7" },
+                { "tool": "set_outline", "outcome": "Big features are planned.", "decided": ["Two parts"] },
+            ]))
+        },
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
+    let message = |text: &str| {
+        send(
+            &http,
+            &base,
+            &token,
+            "POST",
+            "/api/issues/30/explore/messages",
+            &json!({ "text": text }).to_string(),
+        )
+    };
+    let answered = |count: usize| {
+        let started = std::time::Instant::now();
+        loop {
+            let (_, state) = call("GET", "/api/issues/30/explore");
+            if state["busy"] == false && state["messages"].as_array().unwrap().len() == count {
+                return state;
+            }
+            assert!(started.elapsed().as_secs() < 30, "{state}");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    };
+
+    assert_eq!(
+        status(&http, &base, &token, "GET", "/api/issues/30/explore"),
+        404
+    );
+    let (code, state) = call("POST", "/api/issues/30/explore");
+    assert_eq!(code, 200, "{state}");
+    assert_eq!(state["busy"], true);
+    assert_eq!(sandbox.labels(30), ["enhancement", "fx: parent"]);
+    let body = sandbox.issue(30)["body"].as_str().unwrap().to_string();
+    assert!(body.starts_with("<!-- fx:issue v1 explore -->"), "{body}");
+    assert!(
+        body.contains("<summary>Original issue</summary>\n\nthe big idea"),
+        "{body}"
+    );
+    let (code, error) = message("Too soon");
+    assert_eq!(code, 409, "{error}");
+
+    let state = answered(1);
+    assert_eq!(state["model"], "claude/sonnet");
+    assert_eq!(state["usd"], 0.25);
+    assert_eq!(state["messages"][0]["from"], "explorer");
+    assert_eq!(state["messages"][0]["text"], "Two parts.");
+    assert_eq!(state["messages"][0]["actions"][0]["id"], "d1");
+    assert_eq!(
+        state["next"],
+        json!([{ "id": "d1", "title": "One", "summary": "First part", "note": null }])
+    );
+    assert_eq!(
+        state["later"],
+        json!([{ "id": "l1", "title": "Two", "note": "after One" }])
+    );
+    assert_eq!(
+        state["filed"],
+        json!([{ "id": "#31", "number": 31, "title": "Nest", "state": "waiting", "readOnly": true }])
+    );
+
+    assert_eq!(message("Split it").0, 200);
+    let state = answered(3);
+    assert_eq!(
+        state["messages"][1],
+        json!({ "from": "you", "text": "Split it" })
+    );
+    assert_eq!(
+        state["messages"][2]["refused"],
+        json!(["no action was applied: no fenced json block"])
+    );
+    assert_eq!(state["next"].as_array().unwrap().len(), 1);
+
+    assert_eq!(message("Go on").0, 200);
+    let state = answered(5);
+    assert_eq!(state["next"], json!([]));
+    assert_eq!(state["messages"][4]["refused"], json!(["there is no d7"]));
+    assert_eq!(state["outline"]["outcome"], "Big features are planned.");
+    let (_, again) = call("POST", "/api/issues/30/explore");
+    assert_eq!(again["messages"].as_array().unwrap().len(), 5);
+
+    assert_eq!(
+        status(&http, &base, &token, "DELETE", "/api/issues/30/explore"),
+        200
+    );
+    assert_eq!(
+        status(&http, &base, &token, "GET", "/api/issues/30/explore"),
+        404
+    );
+    let started = std::time::Instant::now();
+    let cost = loop {
+        let costs = std::fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap_or_default();
+        if let Some(line) = costs.lines().next() {
+            break serde_json::from_str::<serde_json::Value>(line).unwrap();
+        }
+        assert!(started.elapsed().as_secs() < 10, "no cost recorded");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    assert_eq!(
+        (
+            &cost["issue"],
+            &cost["attempt"],
+            &cost["stage"],
+            &cost["role"]
+        ),
+        (&json!(30), &json!(1), &json!("explore"), &json!("explorer"))
+    );
+    assert_eq!(
+        (&cost["usd"], &cost["outcome"]),
+        (&json!(0.25), &json!("done"))
+    );
+    let transcript = sandbox.home.join("test__app/transcripts/30/1-explore.log");
+    let transcript = std::fs::read_to_string(&transcript).unwrap();
+    assert!(transcript.contains("Go on"), "{transcript}");
+}
+
+#[test]
+fn refuses_to_explore_an_issue_with_a_live_change() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Twice", "labels": ["bug", "fx: building"] }
+    ]));
+    sandbox.script(json!([]));
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
+    )
+    .unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    let (code, error) = call(&http, &base, &token, "POST", "/api/issues/12/explore");
+    assert_eq!(code, 500);
+    assert_eq!(
+        error["error"],
+        "#12 has a change; drop it with `fx drop 12` first"
+    );
+    assert_eq!(sandbox.labels(12), ["bug", "fx: building"]);
+    assert_eq!(
+        status(&http, &base, &token, "GET", "/api/issues/12/explore"),
+        404
+    );
+    assert_eq!(
+        status(&http, &base, &token, "DELETE", "/api/issues/12/explore"),
+        404
+    );
+}

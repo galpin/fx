@@ -4,6 +4,7 @@ use rust_embed::RustEmbed;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(RustEmbed)]
 #[folder = "skills/"]
@@ -32,7 +33,13 @@ fn installed(project: &Project) -> Result<PathBuf> {
     if dir.is_dir() {
         return Ok(dir);
     }
-    let staging = dir.with_extension(format!("tmp{}", std::process::id()));
+    // Unique to this call, since two threads of one fx may install at once.
+    static STAGED: AtomicUsize = AtomicUsize::new(0);
+    let staging = dir.with_extension(format!(
+        "tmp{}-{}",
+        std::process::id(),
+        STAGED.fetch_add(1, Ordering::SeqCst)
+    ));
     for file in Bundled::iter() {
         let target = staging.join(file.as_ref());
         if let Some(parent) = target.parent() {
@@ -117,6 +124,23 @@ mod tests {
             error.contains("`nope`") && error.contains(".claude/skills"),
             "{error}"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn two_threads_can_install_the_bundled_skills_at_once() {
+        let dir = std::env::temp_dir().join(format!("fx-skills-race-{}", std::process::id()));
+        let project = Project {
+            root: dir.clone(),
+            repo: "o/n".into(),
+            home: dir.join("home"),
+        };
+        std::thread::scope(|s| {
+            let installs: Vec<_> = (0..4).map(|_| s.spawn(|| installed(&project))).collect();
+            for install in installs {
+                assert!(install.join().unwrap().unwrap().is_dir());
+            }
+        });
         fs::remove_dir_all(dir).unwrap();
     }
 

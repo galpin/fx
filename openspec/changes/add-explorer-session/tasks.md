@@ -13,14 +13,14 @@
 
 ## 4. The session
 
-- [ ] 4.1 In `src/explore.rs`, add `Session` (shared state, channel, busy flag) and the thread running `converse` with the `next` callback from the design, building the prompt from the parent, sub-issues, Later lines and drafts. On end, write the ledger records and remove the session.
-- [ ] 4.2 Add `explores` to `Driver` in `src/ui.rs`; close and join sessions at shutdown.
-- [ ] 4.3 Add start: refuse a live change, relabel to `fx: parent`, rewrite the body with `parent::render`, spawn the session.
+- [x] 4.1 In `src/explore.rs`, add `Session` (shared state, channel, busy flag) and the thread running `converse` with the `next` callback from the design, building the prompt from the parent, sub-issues, Later lines and drafts. On end, write the ledger records and remove the session.
+- [x] 4.2 Add `explores` to `Driver` in `src/ui.rs`; close and join sessions at shutdown.
+- [x] 4.3 Add start: refuse a live change, relabel to `fx: parent`, rewrite the body with `parent::render`, spawn the session.
 
 ## 5. The API
 
-- [ ] 5.1 Add the four routes in `src/api.rs`, with 404 and 409, and the state JSON.
-- [ ] 5.2 Tests in `tests/ui.rs` on `Sandbox::script`: a session over several messages with actions applied, a malformed block reported back, 409 while busy, start refused on a live change, an issue made a parent, close, and the explore attempt in the costs file.
+- [x] 5.1 Add the four routes in `src/api.rs`, with 404 and 409, and the state JSON.
+- [x] 5.2 Tests in `tests/ui.rs` on `Sandbox::script`: a session over several messages with actions applied, a malformed block reported back, 409 while busy, start refused on a live change, an issue made a parent, close, and the explore attempt in the costs file.
 
 ## 6. Finish
 

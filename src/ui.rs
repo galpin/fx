@@ -1,6 +1,6 @@
 use crate::log::Record;
 use crate::shell::{Out, PROJECT, Shells};
-use crate::{Ctx, api, drive, issues, log, out};
+use crate::{Ctx, api, drive, explore, issues, log, out};
 use anyhow::{Result, anyhow, bail};
 use rust_embed::RustEmbed;
 use std::collections::{HashMap, HashSet};
@@ -72,6 +72,9 @@ pub struct Driver {
     started: Mutex<HashSet<u64>>,
     filling: Mutex<()>,
     pub shells: Shells,
+    // The open Explore sessions, by issue, and the threads that run every session started.
+    pub explores: Mutex<HashMap<u64, Arc<explore::Session>>>,
+    explorers: Mutex<Vec<JoinHandle<()>>>,
 }
 
 impl Driver {
@@ -83,6 +86,8 @@ impl Driver {
             started: Mutex::new(HashSet::new()),
             filling: Mutex::new(()),
             shells: Shells::default(),
+            explores: Mutex::new(HashMap::new()),
+            explorers: Mutex::new(Vec::new()),
         }
     }
 
@@ -203,7 +208,33 @@ impl Driver {
         }
     }
 
+    pub fn explored(&self, thread: JoinHandle<()>) {
+        let mut explorers = self.explorers.lock().unwrap_or_else(|e| e.into_inner());
+        explorers.retain(|thread| !thread.is_finished());
+        explorers.push(thread);
+    }
+
+    // Closes every Explore session, then waits for the sessions and the changes to finish.
     fn join(&self) {
+        let open: Vec<Arc<explore::Session>> = self
+            .explores
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect();
+        for session in open {
+            session.close();
+        }
+        let explorers: Vec<JoinHandle<()>> = self
+            .explorers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .drain(..)
+            .collect();
+        for thread in explorers {
+            let _ = thread.join();
+        }
         let threads: Vec<JoinHandle<()>> = self
             .threads
             .lock()
@@ -253,6 +284,9 @@ fn respond(driver: &Arc<Driver>, mut request: Request, token: &str) {
         p if p.starts_with("/api/") => match api::handle(driver, request.method(), p, &body) {
             Ok(Some(value)) => json(&value),
             Ok(None) => status(404),
+            Err(e) if e.is::<explore::Busy>() => {
+                json(&serde_json::json!({ "error": e.to_string() })).with_status_code(409)
+            }
             Err(e) => json(&serde_json::json!({ "error": format!("{e:#}") })).with_status_code(500),
         },
         _ => status(404),

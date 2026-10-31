@@ -5,7 +5,7 @@ use crate::git::git;
 use crate::log::{Event, Record};
 use crate::report::Question;
 use crate::ui::Driver;
-use crate::{Ctx, drive, issues, log, parent, shell, triage};
+use crate::{Ctx, drive, explore, issues, log, parent, shell, triage};
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
@@ -120,6 +120,38 @@ pub fn handle(
             }
             ctx.gh
                 .comment(n, &triage::answers_comment(&questions, &answers))?;
+            json!({})
+        }
+        (Method::Post, ["issues", n, "explore"]) => {
+            let n = number(n)?;
+            explore::start(driver, n)?.state(&explore::filed(ctx, n)?)
+        }
+        (Method::Get, ["issues", n, "explore"]) => {
+            let n = number(n)?;
+            let Some(session) = explore::open(driver, n) else {
+                return Ok(None);
+            };
+            session.state(&explore::filed(ctx, n)?)
+        }
+        (Method::Post, ["issues", n, "explore", "messages"]) => {
+            let Some(session) = explore::open(driver, number(n)?) else {
+                return Ok(None);
+            };
+            let body = parse(body);
+            let Some(text) = body["text"]
+                .as_str()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+            else {
+                bail!("`text` is needed");
+            };
+            session.send(text)?;
+            json!({})
+        }
+        (Method::Delete, ["issues", n, "explore"]) => {
+            if !explore::close(driver, number(n)?) {
+                return Ok(None);
+            }
             json!({})
         }
         (Method::Get, ["runs"]) => runs(driver)?,
