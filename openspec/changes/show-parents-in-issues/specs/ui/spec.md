@@ -14,11 +14,11 @@ For each open issue labelled `fx: parent`, `GET /api/issues` SHALL fetch its sub
 
 ### Requirement: Parents in the Issues view
 
-The backlog SHALL show a sub-issue of a listed parent under that parent, not at the top level. A parent row SHALL show a disclosure triangle, its number, title and `merged/total`; each sub-issue row a state mark (✓ merged, ● running in the working colour, ○ otherwise), then "N later" as a muted row. The reader of a parent SHALL show a `parent` chip beside the kind chip, a bar with one segment per sub-issue and Later line, the status line with "$N.NN so far", the outline's Outcome and Decided as cards, the sub-issues with their stage, and the Later lines. Its one action SHALL be Explore, disabled with the title "Coming soon". Running and Queue rows of a sub-issue SHALL show "part of #N" in muted text. Nothing about a parent SHALL appear under Needs you, and the floor SHALL be unchanged.
+The backlog SHALL stay a flat list. A sub-issue of a listed parent SHALL show "part of #N" in muted text on its row, and a parent row SHALL show `merged/total`. The reader of a parent SHALL show a `parent` chip beside the kind chip, a bar with one segment per sub-issue and Later line, the status line with "$N.NN so far", the outline's Outcome and Decided as cards, the sub-issues with their stage, and the Later lines. Its one action SHALL be Explore, disabled with the title "Coming soon". Running and Queue rows of a sub-issue SHALL show "part of #N" in muted text. Nothing about a parent SHALL appear under Needs you, and the floor SHALL be unchanged.
 
-#### Scenario: Nested backlog
-- **WHEN** #141 is a sub-issue of listed parent #140
-- **THEN** #141 appears under #140, and #140 shows `1/5`
+#### Scenario: Flat backlog
+- **WHEN** #144 is a sub-issue of listed parent #140
+- **THEN** #144 and #140 are both top-level rows, #144 reads "part of #140", and #140 shows `1/5`
 
 #### Scenario: Running row
 - **WHEN** #142, a sub-issue of #140, is running

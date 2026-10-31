@@ -39,8 +39,6 @@ export type Issue = {
   partOf?: number
 }
 
-export const nested = (i: Issue) => i.partOf !== undefined
-
 export const inQueue = (i: Issue) => i.phase === 'queued' && !i.live
 export const inBacklog = (i: Issue) => !inQueue(i) && !i.live
 

@@ -1,78 +1,8 @@
-import { ChevronRight } from 'lucide-react'
-import { useState } from 'react'
-import type { Issue, Parent, SubIssue } from '@/lib/issues'
+import type { Parent, SubIssue } from '@/lib/issues'
 
-const total = (p: Parent) => p.subIssues.length + p.later.length
-const merged = (p: Parent) => p.subIssues.filter((s) => s.state === 'merged').length
+export const progress = (p: Parent) => `${p.subIssues.filter((s) => s.state === 'merged').length}/${p.subIssues.length + p.later.length}`
 
 const stage = (s: SubIssue) => ({ merged: 'Merged', running: s.phase ?? 'Running', queued: 'Queue', waiting: 'Waiting' })[s.state]
-
-function Mark({ state }: { state: SubIssue['state'] }) {
-  if (state === 'merged') return <span aria-label="Merged">✓</span>
-  if (state === 'running') return <span aria-label="Running" className="text-working">●</span>
-  return <span aria-label="Not started">○</span>
-}
-
-type BacklogProps = {
-  issue: Issue & { parent: Parent }
-  open: number[]
-  current: number | null
-  onSelect: (n: number) => void
-}
-
-export function BacklogParent({ issue, open, current, onSelect }: BacklogProps) {
-  const [expanded, setExpanded] = useState(true)
-  const { parent } = issue
-  const row = (n: number) =>
-    `t-micro grid w-full gap-2 border-l-[3px] py-2 pr-5 text-left transition-[background] hover:bg-muted ${n === current ? 'border-foreground bg-popover' : 'border-transparent'}`
-  return (
-    <>
-      <div className="flex items-start">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={expanded ? `Hide sub-issues of #${issue.number}` : `Show sub-issues of #${issue.number}`}
-          onClick={() => setExpanded(!expanded)}
-          className="flex size-8 shrink-0 items-center justify-center pl-3 pt-3 text-muted-foreground"
-        >
-          <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className={`t-ui transition-transform ${expanded ? 'rotate-90' : ''}`} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelect(issue.number)}
-          aria-current={issue.number === current}
-          className={`${row(issue.number)} grid-cols-[44px_minmax(0,1fr)_auto] py-4 pl-2`}
-        >
-          <span className="pt-[3px] font-mono text-xs text-muted-foreground">#{issue.number}</span>
-          <span className="line-clamp-2 text-sm font-medium leading-[1.35]">{issue.title}</span>
-          <span className="pt-[3px] text-xs text-muted-foreground tabular-nums">
-            {merged(parent)}/{total(parent)}
-          </span>
-        </button>
-      </div>
-      {expanded && (
-        <ul className="m-0 list-none p-0 pb-2">
-          {parent.subIssues.map((s) => (
-            <li key={s.number}>
-              <button
-                type="button"
-                disabled={!open.includes(s.number)}
-                onClick={() => onSelect(s.number)}
-                aria-current={s.number === current}
-                className={`${row(s.number)} grid-cols-[16px_44px_minmax(0,1fr)] pl-12 text-[13px]`}
-              >
-                <Mark state={s.state} />
-                <span className="font-mono text-xs text-muted-foreground">#{s.number}</span>
-                <span className="line-clamp-2">{s.title}</span>
-              </button>
-            </li>
-          ))}
-          {parent.later.length > 0 && <li className="py-2 pl-12 pr-5 text-xs text-muted-foreground">{parent.later.length} later</li>}
-        </ul>
-      )}
-    </>
-  )
-}
 
 const segment = (state: SubIssue['state'] | 'later') =>
   ({

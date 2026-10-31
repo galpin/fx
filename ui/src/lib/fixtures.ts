@@ -82,5 +82,6 @@ export const parentIssues: Issue[] = [
   issue(140, { title: 'Plan big features with the explorer', phase: 'parent', labels: [{ name: 'enhancement' }, { name: 'fx: parent' }], parent }),
   issue(142, { title: parent.subIssues[1].title, partOf: 140, live: true, phase: 'building' }),
   issue(143, { title: parent.subIssues[2].title, partOf: 140, phase: 'queued' }),
+  issue(144, { title: 'Explore a parent again', partOf: 140 }),
   issue(139, { title: 'Show cost per stage' }),
 ]

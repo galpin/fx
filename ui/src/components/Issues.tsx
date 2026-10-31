@@ -1,11 +1,11 @@
 import { Check, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Label } from '@/components/Label'
-import { BacklogParent, ParentReader } from '@/components/Parent'
+import { ParentReader, progress } from '@/components/Parent'
 import { Markdown } from '@/components/Markdown'
 import { Questions } from '@/components/Questions'
 import { Button } from '@/components/ui/button'
-import { ago, inBacklog, inQueue, nested, type Issue } from '@/lib/issues'
+import { ago, inBacklog, inQueue, type Issue } from '@/lib/issues'
 import { dot, stateOf, type Run } from '@/lib/runs'
 
 type Props = {
@@ -31,8 +31,6 @@ const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
 export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
-  const top = backlog.filter((i) => !nested(i))
-  const open = issues.map((i) => i.number)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
   const issue = issues.find((i) => i.number === current) ?? null
@@ -46,26 +44,15 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
       <nav aria-label="Backlog" className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col border-r border-input @min-[740px]:sticky @min-[740px]:top-0 @min-[740px]:h-[100cqh] @min-[740px]:self-start">
         <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-5">
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
-          <span className="flex-1 text-xs text-muted-foreground tabular-nums">{top.length} open</span>
+          <span className="flex-1 text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
           <Button variant="outline" onClick={() => onCompose(true)} className="border-input bg-transparent text-[13px]">
             <Plus strokeWidth={2} />
             New issue
           </Button>
         </div>
         <ol ref={list} className="m-0 flex-1 list-none overflow-auto overscroll-contain border-t border-input p-0">
-          {top.map((i) => (
+          {backlog.map((i) => (
             <li key={i.number} className="border-b border-border">
-              {i.parent ? (
-                <BacklogParent
-                  issue={{ ...i, parent: i.parent }}
-                  open={open}
-                  current={current}
-                  onSelect={(n) => {
-                    onCompose(false)
-                    onSelect(n)
-                  }}
-                />
-              ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -90,14 +77,15 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
                   <span className="text-xs text-muted-foreground">
                     {i.author.login} · {ago(i.createdAt)}
                     {i.comments.length > 0 && ` · ${comments(i.comments.length)}`}
+                    {i.parent && ` · ${progress(i.parent)}`}
+                    {i.partOf !== undefined && ` · part of #${i.partOf}`}
                   </span>
                 </span>
               </button>
-              )}
             </li>
           ))}
         </ol>
-        {top.length === 0 && <p className="m-0 px-5 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
+        {backlog.length === 0 && <p className="m-0 px-5 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
       </nav>
 
       <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-x-clip">

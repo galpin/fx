@@ -152,7 +152,7 @@ export const IssueBacklogParent = () => (
     <Issues
       issues={parentIssues}
       runs={[]}
-      selected={142}
+      selected={144}
       onSelect={nothing}
       onQueue={nothing}
       onUnqueue={nothing}

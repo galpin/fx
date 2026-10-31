@@ -5,7 +5,7 @@ A parent (#145) is invisible in `fx ui` today: it shows as an ordinary backlog r
 ## What Changes
 
 - `GET /api/issues` adds `parent` to each open issue labelled `fx: parent` (sub-issues with state and phase, Later lines, outline, status, cost) and `partOf` to each open sub-issue of a listed parent. One `gh api` call per parent.
-- The backlog nests sub-issues under their parent, which shows `merged/total`.
+- The backlog stays a flat list: a sub-issue row says "part of #N" and a parent row shows `merged/total`.
 - The reader shows a parent's chip, segmented bar, status line with cost, Outcome and Decided cards, sub-issues and Later lines. Its **Explore** button is disabled ("Coming soon") until #149.
 - Running and Queue rows of a sub-issue read "part of #N". Needs you and the floor are unchanged.
 

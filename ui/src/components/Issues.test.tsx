@@ -84,14 +84,12 @@ it('offers no Close on an issue with a live change, and no Remove in the header'
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
 })
 
-it('nests sub-issues under their parent in the backlog', () => {
+it('lists a parent and its sub-issues flat, marking the sub-issue', () => {
   show(parentIssues[0], ok, [], parentIssues)
   const backlog = screen.getByRole('navigation', { name: 'Backlog' })
-  expect(within(backlog).getByText('1/5')).toBeTruthy()
-  expect(within(backlog).getByText('2 later')).toBeTruthy()
-  expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(2)
-  expect(within(backlog).getByLabelText('Merged')).toBeTruthy()
-  expect(within(backlog).getByLabelText('Running')).toBeTruthy()
+  expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(3)
+  expect(within(backlog).getByText(/· 1\/5/)).toBeTruthy()
+  expect(within(backlog).getByText(/· part of #140/)).toBeTruthy()
 })
 
 it('shows a parent with its status and cost and a disabled Explore', () => {

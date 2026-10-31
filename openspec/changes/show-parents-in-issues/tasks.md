@@ -10,7 +10,7 @@
 
 ## 3. Backlog
 
-- [x] 3.1 Nest sub-issues under their parent in `Issues.tsx`, with `merged/total`, state marks and the "N later" row; extend `Issues.test.tsx`
+- [x] 3.1 Keep the backlog flat in `Issues.tsx`, with "part of #N" on sub-issue rows and `merged/total` on the parent row; extend `Issues.test.tsx`
 
 ## 4. Reader
 
