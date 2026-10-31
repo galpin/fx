@@ -34,6 +34,7 @@ pub enum Estimate {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
     Triaged {
+        #[serde(deserialize_with = "read_verdict")]
         verdict: Verdict,
         basis: String,
     },
@@ -296,6 +297,16 @@ fn read_role<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Role
     Role::deserialize(IntoDeserializer::<D::Error>::into_deserializer(name))
 }
 
+fn read_verdict<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Verdict, D::Error> {
+    let mut verdict = serde_json::Value::deserialize(d)?;
+    if let Some(fields) = verdict.as_object_mut()
+        && fields.get("state").and_then(|s| s.as_str()) == Some("split")
+    {
+        fields.insert("state".into(), "explore".into());
+    }
+    Verdict::deserialize(verdict).map_err(serde::de::Error::custom)
+}
+
 fn read_lines<T: for<'de> Deserialize<'de>>(
     path: &Path,
     keep: impl Fn(&T) -> bool,
@@ -347,6 +358,7 @@ pub fn live(events: &[Event]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::report::Triage;
     use std::fs;
 
     fn started() -> Event {
@@ -422,6 +434,72 @@ mod tests {
         ));
         let cost = &log.costs().unwrap()[0];
         assert_eq!((cost.stage, cost.role), (Stage::Propose, Role::Proposer));
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn reads_verdicts_written_before_split_became_explore() {
+        let home = home("old-split");
+        fs::write(
+            home.join("events.jsonl"),
+            concat!(
+                "{\"at\":1,\"project\":\"o/a\",\"issue\":1,\"type\":\"triaged\",\"verdict\":{\"state\":\"ready\",\"kind\":\"bug\",\"summary\":\"s\",\"sub_issues\":[]},\"basis\":\"b\"}\n",
+                "{\"at\":2,\"project\":\"o/a\",\"issue\":1,\"type\":\"triaged\",\"verdict\":{\"state\":\"split\",\"kind\":\"feature\",\"summary\":\"s\",\"sub_issues\":[{\"title\":\"t\",\"covers\":\"c\"}]},\"basis\":\"b\"}\n",
+            ),
+        )
+        .unwrap();
+        let states: Vec<Triage> = Log::new(&home, "o/a")
+            .events(1)
+            .unwrap()
+            .into_iter()
+            .map(|e| match e {
+                Event::Triaged { verdict, .. } => verdict.state,
+                _ => panic!("not a verdict"),
+            })
+            .collect();
+        assert_eq!(states, [Triage::Ready, Triage::Explore]);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn ignores_unknown_fields_on_the_reports_it_stores() {
+        let home = home("unknown-fields");
+        let question = r#"{"question":"q","extra":1}"#;
+        let verdict = format!(
+            r#"{{"state":"needs_info","kind":"bug","summary":"s","extra":1,"questions":[{question}]}}"#
+        );
+        let lines = [
+            format!(r#""type":"triaged","verdict":{verdict},"basis":"b""#),
+            r#""type":"attempt_ended","attempt":1,"outcome":"findings","summary":"s","usd":0.0,"secs":1,"findings":[{"file":"f","problem":"p","fix":"x","extra":1}],"resolutions":[{"resolution":"fixed","finding":1,"extra":1}]"#.into(),
+            format!(r#""type":"led","call":{{"tool":"ask_you","question":{question},"extra":1}}"#),
+            r#""type":"led","call":{"tool":"give_up","reason":"r","extra":1}"#.into(),
+        ];
+        let text: String = lines
+            .iter()
+            .map(|l| format!("{{\"at\":1,\"project\":\"o/a\",\"issue\":1,{l}}}\n"))
+            .collect();
+        fs::write(home.join("events.jsonl"), text).unwrap();
+        assert_eq!(Log::new(&home, "o/a").events(1).unwrap().len(), lines.len());
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn reads_every_shape_fx_has_ever_written() {
+        let home = home("fixtures");
+        for (name, text) in [
+            (
+                "events.jsonl",
+                include_str!("../tests/fixtures/events.jsonl"),
+            ),
+            ("costs.jsonl", include_str!("../tests/fixtures/costs.jsonl")),
+        ] {
+            let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+            fs::write(home.join(name), lines.join("\n") + "\n").unwrap();
+        }
+        let log = Log::new(&home, "o/a");
+        let events = log.records().unwrap();
+        let costs = log.costs().unwrap();
+        assert!(!events.is_empty() && !costs.is_empty());
         fs::remove_dir_all(home).unwrap();
     }
 

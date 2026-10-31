@@ -43,3 +43,4 @@ The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follo
 - Every non-trivial branch, parser or fold gets a small test. Tests use a scripted agent and a fake `gh`, never the network.
 - Errors carry what the person should do next.
 - Output is plain text with a little colour for status, through `anstream`/`anstyle`. It respects `NO_COLOR` and stays readable when piped.
+- `events.jsonl` and `costs.jsonl` are append-only and read back forever. Never remove a field, variant or event type that has been written, or change its type; map old values when reading, and add a line for each new shape to the fixtures in `tests/fixtures/`.
