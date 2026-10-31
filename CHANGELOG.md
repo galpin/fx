@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- The explorer, a read-only bot that talks a big issue through with you and keeps a breakdown of it into sub-issues. `fx roles` lists it, `fx ui` runs one session with it per parent for the Explore chat to come, and `fx costs` shows each session as an explore attempt on the parent. Starting Explore on an issue makes it a parent, and is refused while the issue has a change. (#148)
 - `fx ui` shows an explored parent in Issues: the backlog stays flat, a sub-issue says which parent it is part of and a parent shows its progress, and its reader shows progress, cost, outline, sub-issues and later lines. Running and Queue rows of a sub-issue say which parent they belong to. (#147)
 - `fx init` creates an `fx: parent` label. fx never triages, queues, proposes or drives an issue that carries it, and never proposes an issue that has open sub-issues; `fx go` on a parent names the open sub-issues to run instead. (#145)
 - `fx remove <issue>` closes an issue as not planned after you confirm, and the web UI can do the same. It refuses while the issue has a change, so run `fx drop` first, and it takes the issue off the queue. (#119)

@@ -297,7 +297,7 @@ fn environment(ctx: &Ctx) -> Result<()> {
 fn agent_starts(ctx: &Ctx) -> Result<()> {
     let transcript = ctx.project.transcript(0, "init-agent")?;
     let (model, reply) =
-        bot::first_model(ctx, bot::tier(ctx, Role::InitChecks), |agent, model| {
+        bot::first_model(ctx, bot::tier(ctx, Role::InitChecks), |agent, model, _| {
             acp::converse(
                 agent,
                 model,
@@ -305,6 +305,7 @@ fn agent_starts(ctx: &Ctx) -> Result<()> {
                 &transcript,
                 "Reply with the word ok.".into(),
                 roles::get(Role::InitChecks).read_only,
+                None,
                 |_| None,
             )
         })?;
