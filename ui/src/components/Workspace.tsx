@@ -23,7 +23,15 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
   // The shell starts the first time the tab shows, not for every workspace opened.
   const [shellSeen, setShellSeen] = useState(false)
   const action = run.driven || run.step === 'failed' || tab === 'Question' ? null : run.stop ? mainAction(run) : { label: 'Resume', action: 'resume' }
-  const click = (a: string) => (a === 'merge' ? onCollapse() : a === 'resume' ? onResume() : a === 'answer' ? setTab('Question') : onDecide(a))
+  const click = (a: string) => {
+    if (a === 'approve') {
+      onDecide(a)
+      onCollapse()
+    } else if (a === 'merge') onCollapse()
+    else if (a === 'resume') onResume()
+    else if (a === 'answer') setTab('Question')
+    else onDecide(a)
+  }
   const diff = useDiff(run.number, version, run.driven)
   const summary = summarise(diff.files)
   return (

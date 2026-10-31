@@ -17,6 +17,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 - Where triage and the proposer said split, they now say explore this: the issue is labelled `fx: parent` and the comment points to Explore in `fx ui`. fx no longer reads or creates `fx: split`. (#146)
 - `fx remove` is now `fx close` (#122)
 - In the web UI, the button that closes an issue reads Close and sits at the end of the issue view. It asks you to confirm in a dialog, and Cancel, Esc or a click outside the dialog leaves the issue open. (#131)
+- In the web UI, Approve in a maximized Workspace sends the approval and collapses the Workspace at once, as the collapse button does. (#156)
 
 ### Fixed
 

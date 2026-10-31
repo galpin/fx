@@ -28,8 +28,9 @@ const asking = run({ stop: 'ask', detail: { question: 'Which way?', options: ['L
 const open = (r: Run) => {
   const onDecide = vi.fn()
   const onResume = vi.fn()
-  render(<Workspace run={r} issue={undefined} version={0} onCollapse={() => {}} onClose={() => {}} onDecide={onDecide} onResume={onResume} />)
-  return { onDecide, onResume }
+  const onCollapse = vi.fn()
+  render(<Workspace run={r} issue={undefined} version={0} onCollapse={onCollapse} onClose={() => {}} onDecide={onDecide} onResume={onResume} />)
+  return { onDecide, onResume, onCollapse }
 }
 
 afterEach(cleanup)
@@ -73,6 +74,20 @@ describe('Workspace', () => {
     rerender(<Workspace run={run({ driven: true, step: 'step' })} issue={undefined} version={0} onCollapse={() => {}} onClose={() => {}} onDecide={() => {}} onResume={() => {}} />)
     expect(screen.queryByRole('tab', { name: 'Question' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Spec' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('approves and collapses at once', () => {
+    const { onDecide, onCollapse } = open(run({ stop: 'approve' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(onDecide).toHaveBeenCalledWith('approve')
+    expect(onCollapse).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes on without collapsing', () => {
+    const { onDecide, onCollapse } = open(run({ stop: 'checkpoint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go on' }))
+    expect(onDecide).toHaveBeenCalledWith('go_on')
+    expect(onCollapse).not.toHaveBeenCalled()
   })
 
   it('resumes a stopped run', () => {
