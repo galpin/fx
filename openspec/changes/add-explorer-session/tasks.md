@@ -24,4 +24,4 @@
 
 ## 6. Finish
 
-- [ ] 6.1 Add the CHANGELOG line under Added (#148). Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`.
+- [x] 6.1 Add the CHANGELOG line under Added (#148). Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`.
