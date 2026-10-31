@@ -23,6 +23,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Every command that reads the event log or cost ledger failed on a log written before explore replaced split. Old verdicts now read, with `split` read as `explore`, and the log ignores unknown fields on the reports it stores, while bot reports with unknown fields are still rejected. (#163)
 - A merging change shows as working, not under needs you, and a terminal waiting at **Merge?** reads "waiting in a terminal". A merge that was interrupted shows as stopped, and `fx merge N` carries it on. (#134)
 - Answering a needs-info issue's questions in the ui now triages it again, so the question form goes once the answers are in (#137)
 

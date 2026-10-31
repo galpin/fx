@@ -1,0 +1,11 @@
+# Lines are only ever appended: a change that writes a new shape adds a line for it, and never edits or removes an old one.
+{"at":1792531398926,"project":"o/a","issue":1,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"sonnet","tier":"standard","usd":0.1582899,"secs":34,"outcome":"done"}
+{"at":1792531439762,"project":"o/a","issue":1,"attempt":2,"stage":"shape","role":"shaper","agent":"claude","model":"sonnet","tier":"standard","usd":0.0918758,"secs":18,"outcome":"done"}
+{"at":1792531516501,"project":"o/a","issue":1,"attempt":3,"stage":"build","role":"builder","agent":"claude","model":"haiku","tier":"cheap","usd":0.01282488,"secs":67,"outcome":"done"}
+{"at":1792531545360,"project":"o/a","issue":1,"attempt":4,"stage":"review","role":"reviewer","agent":"claude","model":"sonnet","tier":"standard","usd":0.0922314,"secs":22,"outcome":"done"}
+{"at":1792531554459,"project":"o/a","issue":1,"attempt":5,"stage":"message","role":"scribe","agent":"claude","model":"haiku","tier":"cheap","usd":0.00430756,"secs":8,"outcome":"done"}
+{"at":1792702424953,"project":"o/a","issue":34,"attempt":7,"stage":"lead","role":"lead","agent":"claude","model":"opus","tier":"strong","usd":0.2575419,"secs":32,"outcome":"done"}
+{"at":1792834235378,"project":"o/a","issue":32,"attempt":2,"stage":"propose","role":"proposer","agent":"claude","model":"sonnet","tier":"standard","usd":0.1765223,"secs":44,"outcome":"done"}
+{"at":1792838845531,"project":"o/a","issue":58,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"sonnet","tier":"standard","usd":0.15101569999999995,"secs":29,"outcome":"done","fx":"edef68f"}
+{"at":1792853956508,"project":"o/a","issue":66,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"sonnet","tier":"standard","usd":0.246975,"secs":44,"outcome":"done","fx":"f26ea11","tokens":{"input":14,"output":3987,"cache_read":178771,"cache_write":42771},"model_id":"claude-sonnet-5-5"}
+{"at":1792854074698,"project":"o/a","issue":66,"estimate":{"low":0.505878355,"high":1.517635065}}

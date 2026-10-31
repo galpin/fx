@@ -11,3 +11,5 @@ Chosen: parse with `serde_ignored` and reject if any path was ignored, with the 
 ## Fixtures
 
 The reporter's real log is at `~/.factory/` and is the seed: one line per distinct (type, field set), oldest first, long strings shortened, project text replaced with placeholders. Each file starts with a comment line saying lines are only appended. `read_lines` skips only empty lines, so the test strips lines starting with `#`; or, if a comment line cannot be made to pass through `Log`, the test copies the fixture without them into a temp home. The test lives in `src/log.rs` (the crate is a binary, so `tests/` cannot reach `Log`) and loads the files with `include_str!`.
+
+Built: `serde_ignored` did not report unknown keys inside the internally tagged `Resolution`, so `accept` uses the `Serialize` key-comparison fallback.

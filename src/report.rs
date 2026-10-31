@@ -85,7 +85,6 @@ pub enum Triage {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct Verdict {
     pub state: Triage,
     pub kind: Kind,
@@ -105,7 +104,6 @@ pub struct Verdict {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct Question {
     pub question: String,
     #[serde(default)]
@@ -116,7 +114,6 @@ pub struct Question {
 
 // Bots leave `id` out; factory numbers findings across the change.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct Finding {
     #[serde(default)]
     pub id: u32,
@@ -126,14 +123,14 @@ pub struct Finding {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "resolution", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "resolution", rename_all = "snake_case")]
 pub enum Resolution {
     Fixed { finding: u32 },
     Waived { finding: u32, reason: String },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "tool", rename_all = "snake_case")]
 pub enum LeadCall {
     RunStep { goal: String },
     WaiveFinding { finding: u32, reason: String },
@@ -142,7 +139,7 @@ pub enum LeadCall {
 }
 
 // The proposer's report.
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Propose {
     #[serde(default)]
@@ -161,7 +158,7 @@ fn standard() -> crate::settings::Tier {
 }
 
 // What a builder, fixer or verifier reports.
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
     pub outcome: Outcome,
@@ -172,7 +169,7 @@ pub struct Step {
     pub resolutions: Vec<Resolution>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Review {
     pub summary: String,
@@ -180,14 +177,14 @@ pub struct Review {
     pub findings: Vec<Finding>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Message {
     pub message: String,
 }
 
 // The verifier's proposal for a repository: how to set a worktree up and how to check it.
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Checks {
     #[serde(default)]
@@ -195,7 +192,7 @@ pub struct Checks {
     pub checks: Vec<Found>,
 }
 
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Found {
     pub name: String,

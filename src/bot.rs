@@ -4,6 +4,7 @@ use crate::report::{Finding, Outcome, Resolution, Role, Stage};
 use crate::settings::{Agent, Tier};
 use crate::{Ctx, out, roles, skills};
 use anyhow::{Result, anyhow, bail};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::path::Path;
 use std::time::Instant;
@@ -26,7 +27,7 @@ impl Ended {
     }
 }
 
-pub trait Report: DeserializeOwned {
+pub trait Report: DeserializeOwned + Serialize {
     fn check(&self) -> Result<(), String>;
     fn ended(&self) -> Ended;
 }
@@ -240,8 +241,38 @@ pub fn next_attempt(ctx: &Ctx, issue: u64) -> Result<u32> {
 fn accept<T: Report>(text: &str) -> Result<T, String> {
     let (_, block) = json_block(text)?;
     let report: T = serde_json::from_str(&block).map_err(|e| e.to_string())?;
+    let sent: serde_json::Value = serde_json::from_str(&block).map_err(|e| e.to_string())?;
+    let kept = serde_json::to_value(&report).map_err(|e| e.to_string())?;
+    if let Some(path) = unknown_field(&sent, &kept, "") {
+        return Err(format!("unknown field `{path}`"));
+    }
     report.check()?;
     Ok(report)
+}
+
+// Report types the log stores read leniently, so a report's strictness is checked here: the path of
+// the first key in `sent` that the parsed report does not serialize back.
+fn unknown_field(sent: &serde_json::Value, kept: &serde_json::Value, path: &str) -> Option<String> {
+    use serde_json::Value::{Array, Object};
+    match (sent, kept) {
+        (Object(sent), Object(kept)) => sent.iter().find_map(|(key, value)| {
+            let path = if path.is_empty() {
+                key.clone()
+            } else {
+                format!("{path}.{key}")
+            };
+            match kept.get(key) {
+                Some(kept) => unknown_field(value, kept, &path),
+                None => Some(path),
+            }
+        }),
+        (Array(sent), Array(kept)) => sent
+            .iter()
+            .zip(kept)
+            .enumerate()
+            .find_map(|(i, (sent, kept))| unknown_field(sent, kept, &format!("{path}.{i}"))),
+        _ => None,
+    }
 }
 
 // The text before a reply's last fenced json block, and the block. Fences count only on lines of
@@ -291,7 +322,7 @@ mod tests {
     use super::*;
     use serde::Deserialize;
 
-    #[derive(Deserialize)]
+    #[derive(Deserialize, Serialize)]
     struct Note {
         text: String,
     }
@@ -319,6 +350,56 @@ mod tests {
         );
         let empty = "```json\n{\"text\": \"\"}\n```";
         assert_eq!(accept::<Note>(empty).err().unwrap(), "text is empty");
+    }
+
+    fn reply(json: &str) -> String {
+        format!("```json\n{json}\n```")
+    }
+
+    #[test]
+    fn rejects_unknown_fields_in_every_report_the_log_stores() {
+        let verdict = r#"{"state":"not_planned","kind":"bug","summary":"s","sub_issues":[]}"#;
+        let question = r#"{"state":"not_planned","kind":"bug","summary":"s","questions":[{"question":"q","extra":1}]}"#;
+        let finding = r#"{"outcome":"findings","summary":"s","findings":[{"file":"f","problem":"p","fix":"x","extra":1}]}"#;
+        let resolution = r#"{"outcome":"done","summary":"s","resolutions":[{"resolution":"fixed","finding":1,"extra":1}]}"#;
+        let call = r#"{"tool":"give_up","reason":"r","extra":1}"#;
+        let verdicts = [(verdict, "sub_issues"), (question, "questions.0.extra")];
+        for (json, field) in verdicts {
+            let error = accept::<crate::report::Verdict>(&reply(json));
+            assert!(
+                error
+                    .err()
+                    .unwrap()
+                    .contains(&format!("unknown field `{field}`"))
+            );
+        }
+        let steps = [
+            (finding, "findings.0.extra"),
+            (resolution, "resolutions.0.extra"),
+        ];
+        for (json, field) in steps {
+            let error = accept::<crate::report::Step>(&reply(json));
+            assert!(
+                error
+                    .err()
+                    .unwrap()
+                    .contains(&format!("unknown field `{field}`"))
+            );
+        }
+        let error = accept::<crate::report::LeadCall>(&reply(call))
+            .err()
+            .unwrap();
+        assert!(error.contains("unknown field `extra`"));
+    }
+
+    #[test]
+    fn accepts_valid_reports() {
+        let verdict = r#"{"state":"not_planned","kind":"bug","summary":"s"}"#;
+        assert!(accept::<crate::report::Verdict>(&reply(verdict)).is_ok());
+        let step = r#"{"outcome":"done","summary":"s","findings":[{"file":"f","problem":"p","fix":"x"}],"resolutions":[{"resolution":"fixed","finding":1}]}"#;
+        assert!(accept::<crate::report::Step>(&reply(step)).is_ok());
+        let call = r#"{"tool":"give_up","reason":"r"}"#;
+        assert!(accept::<crate::report::LeadCall>(&reply(call)).is_ok());
     }
 
     #[test]
