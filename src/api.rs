@@ -124,14 +124,14 @@ pub fn handle(
         }
         (Method::Post, ["issues", n, "explore"]) => {
             let n = number(n)?;
-            explore::start(driver, n)?.state(&explore::filed(ctx, n)?)
+            explore::start(driver, n)?.state()
         }
         (Method::Get, ["issues", n, "explore"]) => {
             let n = number(n)?;
             let Some(session) = explore::open(driver, n) else {
                 return Ok(None);
             };
-            session.state(&explore::filed(ctx, n)?)
+            session.state()
         }
         (Method::Post, ["issues", n, "explore", "messages"]) => {
             let Some(session) = explore::open(driver, number(n)?) else {

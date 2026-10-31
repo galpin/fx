@@ -8,6 +8,7 @@ use crate::{Ctx, log, out, roles, triage};
 use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -259,11 +260,13 @@ impl std::error::Error for Busy {}
 #[derive(Default)]
 struct State {
     busy: bool,
+    closing: bool,
     activity: Option<String>,
     model: String,
     usd: f64,
     messages: Vec<Value>,
     breakdown: Breakdown,
+    filed: Vec<(Issue, &'static str)>,
 }
 
 // One explorer conversation on a parent, run on a thread of its own. The handlers read its state
@@ -291,13 +294,16 @@ impl Session {
         Ok(())
     }
 
+    // The session stays open until its thread ends, so a turn still running finishes first.
     pub fn close(&self) {
+        self.lock().closing = true;
         let _ = self.input.send(Input::Close);
     }
 
-    pub fn state(&self, filed: &[(Issue, &str)]) -> Value {
+    pub fn state(&self) -> Value {
         let state = self.lock();
-        let filed: Vec<Value> = filed
+        let filed: Vec<Value> = state
+            .filed
             .iter()
             .map(|(sub, sub_state)| {
                 json!({
@@ -325,7 +331,14 @@ impl Session {
 
     // Applies the reply's actions, then waits for the person: their message, led by anything the
     // explorer should know about its last actions, or None once the session is closed.
-    fn answered(&self, reply: &Reply, input: &Receiver<Input>) -> Option<String> {
+    fn answered(
+        &self,
+        ctx: &Ctx,
+        number: u64,
+        reply: &Reply,
+        input: &Receiver<Input>,
+    ) -> Option<String> {
+        let filed = filed(ctx, number);
         let refused = {
             let mut state = self.lock();
             let applied = state
@@ -342,6 +355,9 @@ impl Session {
                 "actions": applied.actions,
                 "refused": applied.refused,
             }));
+            if let Ok(filed) = filed {
+                state.filed = filed;
+            }
             state.usd = reply.cost;
             state.busy = false;
             state.activity = None;
@@ -360,29 +376,44 @@ impl Session {
     }
 }
 
+fn explores(driver: &Driver) -> MutexGuard<'_, HashMap<u64, Arc<Session>>> {
+    driver.explores.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// The session on #`number`, unless there is none or it is closing.
 pub fn open(driver: &Driver, number: u64) -> Option<Arc<Session>> {
-    let explores = driver.explores.lock().unwrap_or_else(|e| e.into_inner());
-    explores.get(&number).cloned()
+    explores(driver)
+        .get(&number)
+        .filter(|s| !s.lock().closing)
+        .cloned()
 }
 
 // Ends the session on #`number`, discarding its drafts. False when none is open.
 pub fn close(driver: &Driver, number: u64) -> bool {
-    let mut explores = driver.explores.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(session) = explores.remove(&number) else {
+    let Some(session) = open(driver, number) else {
         return false;
     };
     session.close();
     true
 }
 
+// The session on #`number`, or an error while one is closing.
+fn existing(driver: &Driver, number: u64) -> Result<Option<Arc<Session>>> {
+    let Some(session) = explores(driver).get(&number).cloned() else {
+        return Ok(None);
+    };
+    if session.lock().closing {
+        bail!("the last Explore on #{number} is still closing; try again shortly");
+    }
+    Ok(Some(session))
+}
+
 // The open session on #`number`, or a new one. Starting makes the issue a parent, in the explore
 // format; an issue with a change is refused.
 pub fn start(driver: &Arc<Driver>, number: u64) -> Result<Arc<Session>> {
     let ctx = &driver.ctx;
-    // One guard from the check to the insert, so two requests cannot open two sessions.
-    let mut explores = driver.explores.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(session) = explores.get(&number) {
-        return Ok(session.clone());
+    if let Some(session) = existing(driver, number)? {
+        return Ok(session);
     }
     if log::live(&ctx.log.events(number)?) {
         bail!("#{number} has a change; drop it with `fx drop {number}` first");
@@ -408,17 +439,26 @@ pub fn start(driver: &Arc<Driver>, number: u64) -> Result<Arc<Session>> {
         }
     };
     let breakdown = Breakdown::new(&outline);
-    let first = prompt(ctx, &issue, &breakdown)?;
+    let filed = filed(ctx, number)?;
+    let first = prompt(ctx, &issue, &breakdown, &filed)?;
     let (input, received) = mpsc::channel();
     let session = Arc::new(Session {
         state: Mutex::new(State {
             busy: true,
             breakdown,
+            filed,
             ..State::default()
         }),
         input,
     });
-    explores.insert(number, session.clone());
+    // The GitHub calls above run unlocked; were two requests racing, the first to get here wins.
+    {
+        let mut explores = explores(driver);
+        if let Some(session) = explores.get(&number) {
+            return Ok(session.clone());
+        }
+        explores.insert(number, session.clone());
+    }
     let (owner, ours) = (driver.clone(), session.clone());
     let thread = std::thread::spawn(move || {
         let ctx = &owner.ctx;
@@ -433,10 +473,7 @@ pub fn start(driver: &Arc<Driver>, number: u64) -> Result<Arc<Session>> {
         if let Err(e) = out::with_issue(number, || run(ctx, &job, &ours, &received)) {
             out::failed(&format!("#{number}: {e:#}"));
         }
-        let mut explores = owner.explores.lock().unwrap_or_else(|e| e.into_inner());
-        if explores.get(&number).is_some_and(|s| Arc::ptr_eq(s, &ours)) {
-            explores.remove(&number);
-        }
+        explores(&owner).remove(&number);
     });
     driver.explored(thread);
     Ok(session)
@@ -461,7 +498,7 @@ fn run(ctx: &Ctx, job: &Job, session: &Session, input: &Receiver<Input>) -> Resu
             job.prompt.clone(),
             roles::get(job.role).read_only,
             Some(&doing),
-            |reply| session.answered(reply, input),
+            |reply| session.answered(ctx, job.issue, reply, input),
         )
     })?;
     let (ended, spent) = match reply {
@@ -480,12 +517,11 @@ fn run(ctx: &Ctx, job: &Job, session: &Session, input: &Receiver<Input>) -> Resu
             None => (Ended::plain(Outcome::Done, "closed"), reply),
         },
     };
-    let attempt = bot::next_attempt(ctx, job.issue)?;
     bot::end_attempt(ctx, job, attempt, model, started, ended, &spent)
 }
 
 // The issue's sub-issues on GitHub, each with its state; one closed without merging is left out.
-pub fn filed(ctx: &Ctx, number: u64) -> Result<Vec<(Issue, &'static str)>> {
+fn filed(ctx: &Ctx, number: u64) -> Result<Vec<(Issue, &'static str)>> {
     let mut filed = Vec::new();
     for sub in ctx.gh.sub_issues(number)? {
         if let Some(state) = parent::state(&sub, &ctx.log.events(sub.number)?) {
@@ -495,8 +531,13 @@ pub fn filed(ctx: &Ctx, number: u64) -> Result<Vec<(Issue, &'static str)>> {
     Ok(filed)
 }
 
-fn prompt(ctx: &Ctx, issue: &Issue, breakdown: &Breakdown) -> Result<String> {
-    let filed: String = filed(ctx, issue.number)?
+fn prompt(
+    ctx: &Ctx,
+    issue: &Issue,
+    breakdown: &Breakdown,
+    filed: &[(Issue, &str)],
+) -> Result<String> {
+    let filed: String = filed
         .iter()
         .map(|(sub, state)| format!("- #{}: {} ({state})\n", sub.number, sub.title))
         .collect();
