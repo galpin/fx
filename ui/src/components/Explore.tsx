@@ -24,13 +24,21 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('Chat')
   const [shellSeen, setShellSeen] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const load = useCallback(() => api<State>(`issues/${number}/explore`).then(setState, () => {}), [number])
+  const [ended, setEnded] = useState(false)
+  const load = useCallback(
+    () =>
+      api<State>(`issues/${number}/explore`).then(setState, (e: Error) => {
+        if (e.message.endsWith(': 404')) setEnded(true)
+      }),
+    [number],
+  )
   const busy = state?.busy ?? true
   useEffect(() => {
+    if (ended) return
     load()
     const timer = setInterval(load, busy ? 1000 : 5000)
     return () => clearInterval(timer)
-  }, [load, busy])
+  }, [load, busy, ended])
 
   const drafts = state?.next.length ?? 0
   const send = async (text: string) => {
@@ -91,7 +99,12 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
         </div>
       </div>
       <div role="tabpanel" aria-label={tab} className="flex min-h-0 flex-1 bg-card">
-        {tab === 'Chat' &&
+        {ended && (
+          <p role="alert" className="m-0 p-4 text-[13px] text-destructive">
+            This chat has ended; close it and open Explore again.
+          </p>
+        )}
+        {!ended && tab === 'Chat' &&
           (state ? (
             <>
               <ExploreChat explore={{ ...state, busy: state.busy || sending }} onSend={send} />
@@ -100,7 +113,7 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
           ) : (
             <p className="m-0 p-4 text-[13px] text-muted-foreground">Loading…</p>
           ))}
-        {tab === 'Outline' && state && <Outline outline={state.outline} />}
+        {!ended && tab === 'Outline' && state && <Outline outline={state.outline} />}
         {shellSeen && (
           <div className={tab === 'Terminal' ? 'contents' : 'hidden'}>
             <Terminal route="shell" />

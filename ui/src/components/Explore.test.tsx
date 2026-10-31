@@ -4,12 +4,17 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Explore } from '@/components/Explore'
 import { explore } from '@/lib/fixtures'
 
-vi.mock('@/lib/api', () => ({ api: () => Promise.resolve(mocked.state) }))
+vi.mock('@/lib/api', () => ({
+  api: () => (mocked.gone ? Promise.reject(new Error('issues/140/explore: 404')) : Promise.resolve(mocked.state)),
+}))
 vi.mock('@/components/Terminal', () => ({ Terminal: () => null }))
 
-const mocked = vi.hoisted(() => ({ state: null as unknown }))
+const mocked = vi.hoisted(() => ({ state: null as unknown, gone: false }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  mocked.gone = false
+})
 
 Element.prototype.scrollIntoView = () => {}
 
@@ -69,4 +74,11 @@ it('keeps the reply when sending fails', async () => {
   await waitFor(() => expect(onSend).toHaveBeenCalled())
   await waitFor(() => expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).disabled).toBe(false))
   expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).value).toBe('Add a test')
+})
+
+it('says the chat has ended when the session is gone', async () => {
+  mocked.gone = true
+  render(<Explore number={140} title="Plan big features" onSend={vi.fn(async () => true)} onClose={vi.fn(async () => true)} />)
+  await screen.findByText(/This chat has ended/)
+  expect(screen.queryByRole('textbox', { name: 'Reply' })).toBeNull()
 })
