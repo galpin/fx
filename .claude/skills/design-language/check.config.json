@@ -7,7 +7,7 @@
   "radii": [2, 6, 8, 12, 9999],
   "durationsMs": [0, 120, 240, 360, 480, 960],
   "spacingExceptionsPx": [1, 3, 5, 11, 13, 17],
-  "workingFiles": ["ui/src/styles/tokens.css", "ui/src/styles/index.css", "ui/src/components/Floor.tsx", "ui/src/lib/runs.ts"],
+  "workingFiles": ["ui/src/styles/tokens.css", "ui/src/styles/index.css", "ui/src/components/Floor.tsx", "ui/src/components/Parent.tsx", "ui/src/lib/runs.ts"],
   "fonts": ["Instrument Sans", "JetBrains Mono"],
   "bannedTerms": [
     { "term": "Floor", "use": "Agents", "caseSensitive": true },

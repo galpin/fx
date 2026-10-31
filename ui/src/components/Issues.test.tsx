@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Issues } from '@/components/Issues'
-import { issue, questions } from '@/lib/fixtures'
+import { issue, parentIssues, questions } from '@/lib/fixtures'
 
 afterEach(cleanup)
 
@@ -11,10 +11,10 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = []) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item]) =>
   render(
     <Issues
-      issues={[item]}
+      issues={all}
       runs={[]}
       selected={item.number}
       onSelect={nothing}
@@ -82,4 +82,25 @@ it('offers no Close on an issue with a live change, and no Remove in the header'
   show(issue(7, { live: true }))
   expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+})
+
+it('nests sub-issues under their parent in the backlog', () => {
+  show(parentIssues[0], ok, [], parentIssues)
+  const backlog = screen.getByRole('navigation', { name: 'Backlog' })
+  expect(within(backlog).getByText('1/5')).toBeTruthy()
+  expect(within(backlog).getByText('2 later')).toBeTruthy()
+  expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(2)
+  expect(within(backlog).getByLabelText('Merged')).toBeTruthy()
+  expect(within(backlog).getByLabelText('Running')).toBeTruthy()
+})
+
+it('shows a parent with its status and cost and a disabled Explore', () => {
+  show(parentIssues[0], ok, [], parentIssues)
+  const reader = screen.getByRole('article', { name: 'Issue' })
+  expect(within(reader).getByText('parent')).toBeTruthy()
+  expect(reader.textContent).toContain('1 merged · 1 running · 1 queued · 2 later · $2.14 so far')
+  const explore = within(reader).getByRole('button', { name: 'Explore' }) as HTMLButtonElement
+  expect(explore.disabled).toBe(true)
+  expect(explore.title).toBe('Coming soon')
+  expect(within(reader).queryByRole('button', { name: 'Queue' })).toBeNull()
 })
