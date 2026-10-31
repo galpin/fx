@@ -243,16 +243,23 @@ fn accept<T: Report>(text: &str) -> Result<T, String> {
     let report: T = serde_json::from_str(&block).map_err(|e| e.to_string())?;
     let sent: serde_json::Value = serde_json::from_str(&block).map_err(|e| e.to_string())?;
     let kept = serde_json::to_value(&report).map_err(|e| e.to_string())?;
-    if let Some(path) = unknown_field(&sent, &kept, "") {
-        return Err(format!("unknown field `{path}`"));
+    if let Some((path, expected)) = unknown_field(&sent, &kept, "") {
+        return Err(format!(
+            "unknown field `{path}`, expected one of {expected}"
+        ));
     }
     report.check()?;
     Ok(report)
 }
 
 // Report types the log stores read leniently, so a report's strictness is checked here: the path of
-// the first key in `sent` that the parsed report does not serialize back.
-fn unknown_field(sent: &serde_json::Value, kept: &serde_json::Value, path: &str) -> Option<String> {
+// the first key in `sent` that the parsed report does not serialize back, with the fields that
+// level of the report has.
+fn unknown_field(
+    sent: &serde_json::Value,
+    kept: &serde_json::Value,
+    path: &str,
+) -> Option<(String, String)> {
     use serde_json::Value::{Array, Object};
     match (sent, kept) {
         (Object(sent), Object(kept)) => sent.iter().find_map(|(key, value)| {
@@ -263,7 +270,13 @@ fn unknown_field(sent: &serde_json::Value, kept: &serde_json::Value, path: &str)
             };
             match kept.get(key) {
                 Some(kept) => unknown_field(value, kept, &path),
-                None => Some(path),
+                None => Some((
+                    path,
+                    kept.keys()
+                        .map(|k| format!("`{k}`"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )),
             }
         }),
         (Array(sent), Array(kept)) => sent
@@ -390,6 +403,18 @@ mod tests {
             .err()
             .unwrap();
         assert!(error.contains("unknown field `extra`"));
+        assert!(error.contains("expected one of `tool`, `reason`"));
+    }
+
+    #[test]
+    fn names_the_valid_fields_of_a_rejected_report() {
+        let verdict = r#"{"state":"not_planned","kind":"bug","summary":"s","sub_issues":[]}"#;
+        let error = accept::<crate::report::Verdict>(&reply(verdict))
+            .err()
+            .unwrap();
+        assert!(error.contains("unknown field `sub_issues`, expected one of `"));
+        assert!(error.contains("`state`"));
+        assert!(error.contains("`summary`"));
     }
 
     #[test]
