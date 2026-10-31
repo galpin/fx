@@ -35,9 +35,10 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
   const drafts = state?.next.length ?? 0
   const send = async (text: string) => {
     setSending(true)
-    await onSend(text)
+    const ok = await onSend(text)
     await load()
     setSending(false)
+    return ok
   }
   const close = () => (drafts > 0 ? setConfirming(true) : onClose())
   return (

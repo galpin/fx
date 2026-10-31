@@ -59,3 +59,14 @@ it('closes at once with no drafts', async () => {
   expect(onClose).toHaveBeenCalled()
   expect(screen.queryByText(/Close the chat/)).toBeNull()
 })
+
+it('keeps the reply when sending fails', async () => {
+  const { onSend } = await open(explore)
+  onSend.mockResolvedValueOnce(false)
+  const box = screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement
+  fireEvent.change(box, { target: { value: 'Add a test' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  await waitFor(() => expect(onSend).toHaveBeenCalled())
+  await waitFor(() => expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).disabled).toBe(false))
+  expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).value).toBe('Add a test')
+})

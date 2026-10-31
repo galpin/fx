@@ -3,7 +3,7 @@ import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { lines, type Explore, type Line } from '@/lib/explore'
 
-type Props = { explore: Explore; onSend: (text: string) => void }
+type Props = { explore: Explore; onSend: (text: string) => Promise<boolean> }
 
 export function ExploreChat({ explore, onSend }: Props) {
   const [reply, setReply] = useState('')
@@ -14,12 +14,11 @@ export function ExploreChat({ explore, onSend }: Props) {
     const el = log.current
     if (el && atBottom.current) el.scrollTop = el.scrollHeight
   })
-  const send = () => {
+  const send = async () => {
     const text = reply.trim()
     if (!text || explore.busy) return
-    setReply('')
     atBottom.current = true
-    onSend(text)
+    if (await onSend(text)) setReply('')
   }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">

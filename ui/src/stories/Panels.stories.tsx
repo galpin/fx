@@ -358,7 +358,7 @@ export const AddBarAdded = () => (
 
 const chat = (state: typeof explore) => (
   <div className="flex h-[560px] w-[900px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
-    <ExploreChat explore={state} onSend={nothing} />
+    <ExploreChat explore={state} onSend={async () => true} />
     <Breakdown explore={state} />
   </div>
 )
