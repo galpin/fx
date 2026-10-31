@@ -224,24 +224,31 @@ fn next_attempt(ctx: &Ctx, issue: u64) -> Result<u32> {
     Ok(last.map_or(1, |a| a + 1))
 }
 
-// The last fenced json block of a reply, parsed and checked. Fences count only on lines of their
-// own, since a string inside the json may quote markdown with fences of its own.
 fn accept<T: Report>(text: &str) -> Result<T, String> {
+    let (_, block) = json_block(text)?;
+    let report: T = serde_json::from_str(&block).map_err(|e| e.to_string())?;
+    report.check()?;
+    Ok(report)
+}
+
+// The text before a reply's last fenced json block, and the block. Fences count only on lines of
+// their own, since a string inside the json may quote markdown with fences of its own.
+pub fn json_block(text: &str) -> Result<(String, String), String> {
     let lines: Vec<&str> = text.lines().collect();
-    let start = lines
+    let fence = lines
         .iter()
         .rposition(|l| l.trim().eq_ignore_ascii_case("```json"))
-        .ok_or("no fenced json block")?
-        + 1;
-    let end = start
-        + lines[start..]
+        .ok_or("no fenced json block")?;
+    let end = fence
+        + 1
+        + lines[fence + 1..]
             .iter()
             .position(|l| l.trim() == "```")
             .ok_or("unterminated json block")?;
-    let report: T =
-        serde_json::from_str(&lines[start..end].join("\n")).map_err(|e| e.to_string())?;
-    report.check()?;
-    Ok(report)
+    Ok((
+        lines[..fence].join("\n").trim_end().to_string(),
+        lines[fence + 1..end].join("\n"),
+    ))
 }
 
 // Fills `{{name}}` placeholders in one pass, so text that goes in is never read as a placeholder.

@@ -4,6 +4,7 @@ mod bot;
 mod change;
 mod costs;
 mod drive;
+mod explore;
 mod gh;
 mod git;
 mod idea;

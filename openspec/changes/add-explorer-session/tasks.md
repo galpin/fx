@@ -4,7 +4,7 @@
 
 ## 2. The breakdown and its actions
 
-- [ ] 2.1 Add `src/explore.rs` with the breakdown (outline, drafts, Later lines, id counters), the action type, parsing of the reply's json block, `apply` in order with per-action refusals, and the single `check` for item rules. Unit tests: order, ids never reused, position, move between lists, unknown id, `#` ids refused, missing and malformed blocks.
+- [x] 2.1 Add `src/explore.rs` with the breakdown (outline, drafts, Later lines, id counters), the action type, parsing of the reply's json block, `apply` in order with per-action refusals, and the single `check` for item rules. Unit tests: order, ids never reused, position, move between lists, unknown id, `#` ids refused, missing and malformed blocks.
 
 ## 3. What the session needs from existing code
 
