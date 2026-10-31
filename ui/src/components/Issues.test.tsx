@@ -11,7 +11,7 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item]) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing) =>
   render(
     <Issues
       issues={all}
@@ -23,6 +23,7 @@ const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] 
       triaging={triaging}
       onTriage={nothing}
       onOpenAgents={nothing}
+      onExplore={onExplore}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -92,13 +93,15 @@ it('lists a parent and its sub-issues flat, marking the sub-issue', () => {
   expect(within(backlog).getByText(/· part of #140/)).toBeTruthy()
 })
 
-it('shows a parent with its status and cost and a disabled Explore', () => {
-  show(parentIssues[0], ok, [], parentIssues)
+it('shows a parent with its status and cost and an Explore button', () => {
+  const onExplore = vi.fn()
+  show(parentIssues[0], ok, [], parentIssues, onExplore)
   const reader = screen.getByRole('article', { name: 'Issue' })
   expect(within(reader).getByText('parent')).toBeTruthy()
   expect(reader.textContent).toContain('1 merged · 1 running · 1 queued · 2 later · $2.14 so far')
   const explore = within(reader).getByRole('button', { name: 'Explore' }) as HTMLButtonElement
-  expect(explore.disabled).toBe(true)
-  expect(explore.title).toBe('Coming soon')
+  expect(explore.disabled).toBe(false)
+  fireEvent.click(explore)
+  expect(onExplore).toHaveBeenCalledWith(140)
   expect(within(reader).queryByRole('button', { name: 'Queue' })).toBeNull()
 })

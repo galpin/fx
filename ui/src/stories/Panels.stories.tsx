@@ -1,5 +1,7 @@
 import type { StoryDefault } from '@ladle/react'
 import { AddBar, AddedList, type Added } from '@/components/AddBar'
+import { Breakdown } from '@/components/Breakdown'
+import { ExploreChat } from '@/components/ExploreChat'
 import { Activity } from '@/components/Activity'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Changes } from '@/components/Changes'
@@ -10,7 +12,7 @@ import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
-import { issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
+import { explore, exploreBusy, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
 
 export default { title: 'Views' } satisfies StoryDefault
 
@@ -135,7 +137,7 @@ export const IssueReader = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -158,7 +160,7 @@ export const IssueBacklogParent = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -181,7 +183,7 @@ export const IssueReaderParent = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -204,7 +206,7 @@ export const IssueReaderNeedsInfo = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -227,7 +229,7 @@ export const IssueReaderTriaging = () => (
       onUnqueue={nothing}
       triaging={[31]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -250,7 +252,7 @@ export const IssueComposer = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -275,7 +277,7 @@ export const IssueComposerCreateFails = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing}
+      onOpenAgents={nothing} onExplore={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -351,5 +353,24 @@ export const AddBarEmpty = () => (
 export const AddBarAdded = () => (
   <div className="w-[640px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
     <AddedList added={added} issues={filed} />
+  </div>
+)
+
+const chat = (state: typeof explore) => (
+  <div className="flex h-[560px] w-[900px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+    <ExploreChat explore={state} onSend={nothing} />
+    <Breakdown explore={state} />
+  </div>
+)
+
+export const ExploreChatIdle = () => chat(explore)
+
+export const ExploreChatBusy = () => chat(exploreBusy)
+
+export const ExploreChatRefused = () => chat(exploreRefused)
+
+export const BreakdownPanel = () => (
+  <div className="flex h-[480px] w-[360px] overflow-hidden rounded-lg border border-input bg-card">
+    <Breakdown explore={explore} />
   </div>
 )

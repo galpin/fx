@@ -1,3 +1,4 @@
+import type { Explore, Message } from '@/lib/explore'
 import type { Issue, Parent, Question } from '@/lib/issues'
 import type { Run } from '@/lib/runs'
 
@@ -85,3 +86,56 @@ export const parentIssues: Issue[] = [
   issue(144, { title: 'Explore a parent again', partOf: 140 }),
   issue(139, { title: 'Show cost per stage' }),
 ]
+
+const exploreMessages: Message[] = [
+  { from: 'you', text: 'A big feature should become sub-issues as we go. Start with the nesting.' },
+  {
+    from: 'explorer',
+    text: 'I read `issues.rs` and `Issues.tsx`. Three pieces stand out.',
+    actions: [
+      { tool: 'add_issue', id: 'd1', title: 'Nest sub-issues under their parent' },
+      { tool: 'add_issue', id: 'd2', title: "Show a parent's progress" },
+      { tool: 'add_issue', id: 'd3', title: 'Show the parent on the floor' },
+    ],
+  },
+  { from: 'you', text: 'Drop the floor one, and add a chat first.' },
+  {
+    from: 'explorer',
+    text: 'Done. Should closing #140 close its sub-issues?',
+    actions: [
+      { tool: 'remove_issue', id: 'd3' },
+      { tool: 'add_issue', id: 'd4', title: 'Talk an issue through in a chat' },
+      { tool: 'move_issue', id: 'd4', position: 0 },
+    ],
+  },
+]
+
+export const explore: Explore = {
+  busy: false,
+  activity: null,
+  model: 'claude/sonnet',
+  usd: 0.52,
+  messages: exploreMessages,
+  outline: parent.outline,
+  next: [
+    { id: 'd4', title: 'Talk an issue through in a chat', summary: '', note: 'Just added' },
+    { id: 'd1', title: 'Nest sub-issues under their parent', summary: '', note: 'Can run beside 1' },
+    { id: 'd2', title: "Show a parent's progress", summary: '', note: 'After 2' },
+  ],
+  later: [
+    { id: 'l1', title: 'Explore a parent again', note: null },
+    { id: 'l2', title: 'Name the parent on running rows', note: null },
+  ],
+  filed: [{ id: `#${parent.subIssues[0].number}`, number: parent.subIssues[0].number, title: 'Mark an issue as a parent', state: 'merged' }],
+}
+
+export const exploreBusy: Explore = { ...explore, busy: true, activity: 'Reading drive.rs' }
+
+export const exploreRefused: Explore = {
+  ...explore,
+  messages: [
+    ...exploreMessages,
+    { from: 'you', text: 'Rename the first one.' },
+    { from: 'explorer', text: 'I could not do that one.', actions: [], refused: [`#${parent.subIssues[0].number} is filed, and filed sub-issues cannot be changed yet`] },
+  ],
+}

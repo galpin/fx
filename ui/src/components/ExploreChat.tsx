@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react'
+import { Markdown } from '@/components/Markdown'
+import { Button } from '@/components/ui/button'
+import { lines, type Explore, type Line } from '@/lib/explore'
+
+type Props = { explore: Explore; onSend: (text: string) => void }
+
+export function ExploreChat({ explore, onSend }: Props) {
+  const [reply, setReply] = useState('')
+  const log = useRef<HTMLDivElement>(null)
+  const atBottom = useRef(true)
+  const marks = lines(explore.messages)
+  useEffect(() => {
+    const el = log.current
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight
+  })
+  const send = () => {
+    const text = reply.trim()
+    if (!text || explore.busy) return
+    setReply('')
+    atBottom.current = true
+    onSend(text)
+  }
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        ref={log}
+        role="log"
+        aria-label="Chat"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+        }}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+      >
+        {explore.messages.map((m, at) =>
+          m.from === 'you' ? (
+            <p key={at} className="m-0 max-w-[80%] self-end whitespace-pre-wrap rounded-md bg-muted px-3 py-2 text-sm leading-[1.5]">
+              {m.text}
+            </p>
+          ) : (
+            <div key={at} className="flex max-w-[90%] flex-col gap-1 self-start">
+              <Markdown text={m.text} className="text-sm leading-[1.6]" />
+              {marks[at].map((l, i) => (
+                <Action key={i} line={l} />
+              ))}
+              {m.refused?.map((reason) => (
+                <p key={reason} className="m-0 text-[13px] text-muted-foreground">
+                  {reason}
+                </p>
+              ))}
+            </div>
+          ),
+        )}
+        {explore.busy && (
+          <p role="status" className="m-0 flex items-center gap-2 text-[13px] text-muted-foreground">
+            <span aria-hidden="true" className="size-2 rounded-full bg-working" />
+            {explore.activity ?? 'Working'}
+          </p>
+        )}
+      </div>
+      <div className="flex gap-2 border-t border-border p-3">
+        <label htmlFor="explore-reply" className="sr-only">
+          Reply
+        </label>
+        <input
+          id="explore-reply"
+          value={reply}
+          disabled={explore.busy}
+          placeholder="Reply"
+          onChange={(e) => setReply(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && send()}
+          className="min-h-9 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 text-sm outline-none disabled:opacity-60"
+        />
+        <Button disabled={explore.busy || !reply.trim()} onClick={send} className="text-[13px]">
+          Send
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function Action({ line }: { line: Line }) {
+  return (
+    <p className="m-0 flex gap-2 text-[13px] leading-[1.4]">
+      <span aria-hidden="true" className="w-3 shrink-0 text-muted-foreground">
+        {line.mark}
+      </span>
+      <span>
+        <span className={line.mark === '−' ? 'line-through' : ''}>{line.title}</span>
+        {line.detail && <span className="text-muted-foreground">, {line.detail}</span>}
+      </span>
+    </p>
+  )
+}
