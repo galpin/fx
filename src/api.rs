@@ -1,6 +1,6 @@
 use crate::change::Next;
 use crate::drive::Decision;
-use crate::gh::Phase;
+use crate::gh::{Issue, Phase};
 use crate::git::git;
 use crate::log::{Event, Record};
 use crate::report::Question;
@@ -8,7 +8,7 @@ use crate::ui::Driver;
 use crate::{Ctx, drive, issues, log, parent, shell, triage};
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use tiny_http::Method;
 
@@ -242,7 +242,9 @@ fn list(ctx: &Ctx) -> Result<Value> {
     let events = issues::events_by_issue(ctx)?;
     let mut open = ctx.gh.list("open")?;
     issues::newest_first(&mut open);
+    let costs = ctx.log.costs()?;
     let mut rows: Vec<Value> = Vec::new();
+    let mut part_of: BTreeMap<u64, u64> = BTreeMap::new();
     for issue in open {
         let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
         let (standing, _) = issues::standing(ctx, &issue, history);
@@ -255,9 +257,79 @@ fn list(ctx: &Ctx) -> Result<Value> {
         } else {
             Vec::new()
         });
+        if issue.phase() == Some(Phase::Parent) {
+            let (parent, children) = parent_row(ctx, &issue, &events, &costs)?;
+            part_of.extend(children.into_iter().map(|child| (child, issue.number)));
+            row["parent"] = parent;
+        }
         rows.push(row);
     }
+    for row in &mut rows {
+        let child = row["number"].as_u64().unwrap_or_default();
+        if let Some(parent) = part_of.get(&child) {
+            row["partOf"] = json!(parent);
+        }
+    }
     Ok(json!({ "repo": ctx.project.repo, "issues": rows }))
+}
+
+// The parent's block for its row, and the numbers of its sub-issues.
+fn parent_row(
+    ctx: &Ctx,
+    issue: &Issue,
+    events: &HashMap<u64, Vec<Event>>,
+    costs: &[log::Cost],
+) -> Result<(Value, Vec<u64>)> {
+    let outline = parent::parse(&issue.body).ok();
+    let subs: Vec<(Issue, Vec<Event>)> = ctx
+        .gh
+        .sub_issues(issue.number)?
+        .into_iter()
+        .map(|sub| {
+            let history = events.get(&sub.number).cloned().unwrap_or_default();
+            (sub, history)
+        })
+        .collect();
+    let later = outline.as_ref().map_or(&[][..], |o| &o.later);
+    let status = parent::status(&subs, later.len(), false);
+    let numbers: Vec<u64> = subs.iter().map(|(sub, _)| sub.number).collect();
+    let usd: f64 = costs
+        .iter()
+        .filter(|c| c.issue == issue.number || numbers.contains(&c.issue))
+        .map(|c| c.usd)
+        .sum();
+    let sub_issues: Vec<Value> = subs
+        .iter()
+        .filter_map(|(sub, history)| {
+            let state = parent::state(sub, history)?;
+            Some(json!({
+                "number": sub.number,
+                "title": sub.title,
+                "state": state,
+                "phase": sub.phase().map(Phase::name),
+            }))
+        })
+        .collect();
+    let later: Vec<Value> = later
+        .iter()
+        .map(|l| json!({ "title": l.title, "note": l.note }))
+        .collect();
+    let open = subs
+        .iter()
+        .filter(|(sub, _)| sub.closed_at.is_none())
+        .map(|(sub, _)| sub.number)
+        .collect();
+    let parent = json!({
+        "subIssues": sub_issues,
+        "later": later,
+        "outline": {
+            "outcome": outline.as_ref().map_or("", |o| &o.outcome),
+            "decided": outline.as_ref().map_or(&[][..], |o| &o.decided),
+        },
+        "status": status.to_string(),
+        "usd": usd,
+    });
+    Ok((parent, open))
 }
 
 fn latest_questions(events: &[Event]) -> Vec<Question> {

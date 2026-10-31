@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- `fx ui` shows an explored parent in Issues: the backlog stays flat, a sub-issue says which parent it is part of and a parent shows its progress, and its reader shows progress, cost, outline, sub-issues and later lines. Running and Queue rows of a sub-issue say which parent they belong to. (#147)
 - `fx init` creates an `fx: parent` label. fx never triages, queues, proposes or drives an issue that carries it, and never proposes an issue that has open sub-issues; `fx go` on a parent names the open sub-issues to run instead. (#145)
 - `fx remove <issue>` closes an issue as not planned after you confirm, and the web UI can do the same. It refuses while the issue has a change, so run `fx drop` first, and it takes the issue off the queue. (#119)
 - `fx show <issue>` prints an issue's state, body and comments in the terminal. (#127)

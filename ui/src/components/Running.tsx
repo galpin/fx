@@ -8,6 +8,7 @@ type Props = {
   runs: Run[]
   queue: Issue[]
   titles: Map<number, string>
+  partOf: Map<number, number>
   limit: number
   running: number
   selected: number | null
@@ -17,7 +18,7 @@ type Props = {
   onResume: (n: number) => void
 }
 
-export function Running({ runs, queue, titles, limit, running, selected, queueOpen: open, onSelect, onLimit, onResume }: Props) {
+export function Running({ runs, queue, titles, partOf, limit, running, selected, queueOpen: open, onSelect, onLimit, onResume }: Props) {
   const [queueOpen, setQueueOpen] = useState(open)
   return (
     <>
@@ -56,6 +57,7 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
                     <span aria-hidden="true" className={`size-2 rounded-full ${dot(r)}`} />
                     <span className="font-mono text-xs text-muted-foreground">#{r.number}</span>
                     <span className="truncate text-[13px]">{titles.get(r.number) ?? r.branch}</span>
+                    <PartOf parent={partOf.get(r.number)} className="col-start-3" />
                   </span>
                   <span className="grid w-full grid-cols-[repeat(5,minmax(0,1fr))_108px] items-center gap-1">
                     {LANES.map((l, i) => (
@@ -96,7 +98,10 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
                 <span className="text-[13px] text-muted-foreground tabular-nums">{at + 1}</span>
                 <button type="button" onClick={() => onSelect(q.number)} className="flex min-w-0 flex-col gap-0.5 text-left">
                   <span className={`truncate text-[13px] ${q.number === selected ? 'font-semibold' : ''}`}>{q.title}</span>
-                  <span className="text-xs text-muted-foreground">#{q.number}</span>
+                  <span className="text-xs text-muted-foreground">
+                    #{q.number}
+                    <PartOf parent={partOf.get(q.number)} />
+                  </span>
                 </button>
               </li>
             ))}
@@ -106,4 +111,9 @@ export function Running({ runs, queue, titles, limit, running, selected, queueOp
       </section>
     </>
   )
+}
+
+function PartOf({ parent, className = '' }: { parent: number | undefined; className?: string }) {
+  if (parent === undefined) return null
+  return <span className={`text-xs text-muted-foreground ${className}`}> part of #{parent}</span>
 }

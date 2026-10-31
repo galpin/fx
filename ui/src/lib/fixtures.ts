@@ -1,4 +1,4 @@
-import type { Issue, Question } from '@/lib/issues'
+import type { Issue, Parent, Question } from '@/lib/issues'
 import type { Run } from '@/lib/runs'
 
 export const run = (number: number, over: Partial<Run> = {}): Run => ({
@@ -58,4 +58,30 @@ export const queue: Issue[] = [issue(30, { title: titles.get(30), phase: 'queued
 export const questions: Question[] = [
   { question: 'Which store should hold the answers?', options: ['SQLite', 'A JSON file', 'GitHub comments'], recommended: 'GitHub comments' },
   { question: 'What should happen to the old data?', options: [], recommended: null },
+]
+
+export const parent: Parent = {
+  subIssues: [
+    { number: 141, title: 'Nest sub-issues under their parent', state: 'merged', phase: 'merged' },
+    { number: 142, title: "Show a parent's progress", state: 'running', phase: 'building' },
+    { number: 143, title: 'Talk an issue through with the explorer', state: 'queued', phase: 'queued' },
+  ],
+  later: [
+    { title: 'Explore a parent again', note: 'once the first three merge' },
+    { title: 'Name the parent on running rows', note: null },
+  ],
+  outline: {
+    outcome: 'Big features are planned in a chat with the explorer, then built as sub-issues.',
+    decided: ['Sub-issues are GitHub sub-issues', 'A parent has no stored status'],
+  },
+  status: '3 issues · 1 merged · 1 running · 1 queued · 2 later',
+  usd: 2.14,
+}
+
+export const parentIssues: Issue[] = [
+  issue(140, { title: 'Plan big features with the explorer', phase: 'parent', labels: [{ name: 'enhancement' }, { name: 'fx: parent' }], parent }),
+  issue(142, { title: parent.subIssues[1].title, partOf: 140, live: true, phase: 'building' }),
+  issue(143, { title: parent.subIssues[2].title, partOf: 140, phase: 'queued' }),
+  issue(144, { title: 'Explore a parent again', partOf: 140 }),
+  issue(139, { title: 'Show cost per stage' }),
 ]

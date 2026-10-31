@@ -1,6 +1,7 @@
 import { Check, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Label } from '@/components/Label'
+import { ParentReader, progress } from '@/components/Parent'
 import { Markdown } from '@/components/Markdown'
 import { Questions } from '@/components/Questions'
 import { Button } from '@/components/ui/button'
@@ -76,6 +77,8 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
                   <span className="text-xs text-muted-foreground">
                     {i.author.login} · {ago(i.createdAt)}
                     {i.comments.length > 0 && ` · ${comments(i.comments.length)}`}
+                    {i.parent && ` · ${progress(i.parent)}`}
+                    {i.partOf !== undefined && ` · part of #${i.partOf}`}
                   </span>
                 </span>
               </button>
@@ -246,6 +249,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
     }
   }
   const queued = queuePosition >= 0
+  const labels = issue.parent ? ['parent', ...issue.labels.map((l) => l.name).filter((n) => n !== 'fx: parent')] : issue.labels.map((l) => l.name)
   const merged = issue.phase === 'merged'
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
@@ -289,7 +293,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!issue.live && !queued && !merged &&
+            {!issue.parent && !issue.live && !queued && !merged &&
               (triaging ? (
                 <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                   <span aria-hidden="true" className="size-2 rounded-full bg-foreground" />
@@ -316,6 +320,11 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                 </Button>
               </>
             )}
+            {issue.parent && (
+              <Button size="lg" disabled title="Coming soon" className="px-4 text-sm">
+                Explore
+              </Button>
+            )}
             {merged && !issue.live && (
               <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <span aria-hidden="true" className="size-2 rounded-full bg-diff-add-foreground" />
@@ -334,14 +343,16 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
             )}
           </div>
         </div>
-        {issue.labels.length > 0 && (
+        {labels.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {issue.labels.map((l) => (
-              <Label key={l.name} name={l.name} />
+            {labels.map((name) => (
+              <Label key={name} name={name} />
             ))}
           </div>
         )}
       </div>
+
+      {issue.parent && <ParentReader parent={issue.parent} />}
 
       <section aria-label="Description and comments" className="flex flex-col gap-3">
         <Post

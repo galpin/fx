@@ -44,6 +44,7 @@ export function App() {
   const queued = issues.filter(inQueue)
   const selected = picked ?? backlog[0]?.number ?? null
   const titles = new Map(issues.map((i) => [i.number, i.title]))
+  const partOf = new Map(issues.flatMap((i) => (i.partOf === undefined ? [] : [[i.number, i.partOf] as const])))
 
   const createAndSelect = async (fields: { title: string; body: string }) => {
     const n = await create(fields)
@@ -137,6 +138,7 @@ export function App() {
       runs={runs}
       queue={queued}
       titles={titles}
+      partOf={partOf}
       limit={limit}
       running={running}
       selected={selected}

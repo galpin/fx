@@ -886,3 +886,84 @@ fn never_drives_a_parent_even_when_it_is_also_queued() {
     std::thread::sleep(std::time::Duration::from_secs(1));
     assert!(sandbox.events().is_empty(), "{:?}", sandbox.events());
 }
+
+#[test]
+fn lists_a_parent_with_its_sub_issues_and_marks_them_part_of_it() {
+    let body = "<!-- fx:issue v1 explore -->\n## Outcome\nPlan big features.\n\n## Decided\n- Sub-issues are GitHub's\n\n## Later\n- Explore again — after the first merge\n- Name the parent\n";
+    let sandbox = Sandbox::new(json!([
+        { "number": 140, "title": "Explore", "body": body, "labels": ["fx: parent", "enhancement"],
+          "sub_issues": [141, 142, 143, 144] },
+        { "number": 141, "title": "Nest", "state": "closed", "labels": ["fx: merged"] },
+        { "number": 142, "title": "Show progress", "labels": ["fx: building"] },
+        { "number": 143, "title": "Talk it through", "labels": ["fx: queued"] },
+        { "number": 144, "title": "Dropped", "state": "closed", "labels": [] },
+        { "number": 139, "title": "Cost per stage", "labels": ["enhancement"] },
+    ]));
+    sandbox.script(json!([]));
+    let cost = |issue: u64, usd: f64| {
+        format!(
+            "{{\"at\":1,\"project\":\"test/app\",\"issue\":{issue},\"attempt\":1,\"stage\":\"build\",\"role\":\"builder\",\"agent\":\"claude\",\"model\":\"m\",\"tier\":\"standard\",\"usd\":{usd},\"secs\":1,\"outcome\":\"done\"}}\n"
+        )
+    };
+    std::fs::write(
+        sandbox.home.join("costs.jsonl"),
+        [
+            cost(140, 0.5),
+            cost(141, 1.0),
+            cost(142, 0.25),
+            cost(139, 9.0),
+        ]
+        .concat(),
+    )
+    .unwrap();
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":142,\"type\":\"started\",\"branch\":\"fx/142-x\",\"base\":\"main\",\"yolo\":false}\n",
+    )
+    .unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+
+    let (_, issues) = call(&agent(), &base, &token, "GET", "/api/issues");
+    let row = |n: u64| {
+        issues["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["number"] == n)
+            .unwrap()
+            .clone()
+    };
+    let parent = &row(140)["parent"];
+    assert_eq!(
+        parent["status"],
+        "3 issues · 1 merged · 1 running · 1 queued · 2 later"
+    );
+    assert_eq!(parent["usd"], 1.75);
+    assert_eq!(parent["outline"]["outcome"], "Plan big features.");
+    assert_eq!(
+        parent["outline"]["decided"],
+        json!(["Sub-issues are GitHub's"])
+    );
+    assert_eq!(
+        parent["later"],
+        json!([
+            { "title": "Explore again", "note": "after the first merge" },
+            { "title": "Name the parent", "note": null },
+        ])
+    );
+    let states: Vec<(u64, &str)> = parent["subIssues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["number"].as_u64().unwrap(), s["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(states, [(141, "merged"), (142, "running"), (143, "queued")]);
+    assert_eq!(parent["subIssues"][1]["phase"], "building");
+
+    assert_eq!(row(142)["partOf"], 140);
+    assert_eq!(row(143)["partOf"], 140);
+    assert!(row(139).get("partOf").is_none());
+    assert!(row(139).get("parent").is_none());
+    let calls = std::fs::read_to_string(sandbox.store.with_extension("calls")).unwrap();
+    assert_eq!(calls.matches("sub_issues").count(), 1, "{calls}");
+}

@@ -10,7 +10,7 @@ import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
-import { issue, queue, questions, runs, titles } from '@/lib/fixtures'
+import { issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
 
 export default { title: 'Views' } satisfies StoryDefault
 
@@ -18,7 +18,7 @@ const nothing = () => {}
 const ok = async () => true
 
 const panel = (queueOpen: boolean, live = runs, queued = queue) => (
-  <Running runs={live} queue={queued} titles={titles} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
+  <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
 )
 
 const header = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (
@@ -130,6 +130,52 @@ export const IssueReader = () => (
       issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31) }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true }))]}
       runs={runs}
       selected={30}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      triaging={[]}
+      onTriage={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+      onAnswer={ok}
+      onRemove={ok}
+      onCreate={ok}
+      composing={false}
+      onCompose={nothing}
+    />
+  </div>
+)
+
+export const IssueBacklogParent = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={parentIssues}
+      runs={[]}
+      selected={144}
+      onSelect={nothing}
+      onQueue={nothing}
+      onUnqueue={nothing}
+      triaging={[]}
+      onTriage={nothing}
+      onOpenAgents={nothing}
+      onEdit={ok}
+      onComment={ok}
+      onAnswer={ok}
+      onRemove={ok}
+      onCreate={ok}
+      composing={false}
+      onCompose={nothing}
+    />
+  </div>
+)
+
+export const IssueReaderParent = () => (
+  <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
+    <Issues
+      issues={parentIssues}
+      runs={[]}
+      selected={140}
       onSelect={nothing}
       onQueue={nothing}
       onUnqueue={nothing}

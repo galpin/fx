@@ -5,6 +5,23 @@ export type Comment = { author: { login: string }; body: string; createdAt: stri
 
 export type Question = { question: string; options: string[]; recommended: string | null }
 
+export type SubIssue = {
+  number: number
+  title: string
+  state: 'merged' | 'running' | 'queued' | 'waiting'
+  phase: string | null
+}
+
+export type Later = { title: string; note: string | null }
+
+export type Parent = {
+  subIssues: SubIssue[]
+  later: Later[]
+  outline: { outcome: string; decided: string[] }
+  status: string
+  usd: number
+}
+
 export type Issue = {
   number: number
   title: string
@@ -18,6 +35,8 @@ export type Issue = {
   phase: string | null
   live: boolean
   questions: Question[]
+  parent?: Parent
+  partOf?: number
 }
 
 export const inQueue = (i: Issue) => i.phase === 'queued' && !i.live

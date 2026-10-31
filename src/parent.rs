@@ -131,6 +131,24 @@ impl fmt::Display for Status {
     }
 }
 
+// None for a sub-issue closed without merging.
+pub fn state(issue: &Issue, events: &[Event]) -> Option<&'static str> {
+    let closed = issue.closed_at.is_some();
+    if issue.has(Phase::Merged.label())
+        || (closed && events.iter().any(|e| matches!(e, Event::Merged { .. })))
+    {
+        Some("merged")
+    } else if closed {
+        None
+    } else if crate::log::live(events) {
+        Some("running")
+    } else if issue.has(Phase::Queued.label()) {
+        Some("queued")
+    } else {
+        Some("waiting")
+    }
+}
+
 // Each sub-issue comes with its change's events. One closed without merging is dropped from the
 // counts. `exploring` is whether the chat is open.
 pub fn status(subs: &[(Issue, Vec<Event>)], later: usize, exploring: bool) -> Status {
@@ -140,18 +158,12 @@ pub fn status(subs: &[(Issue, Vec<Event>)], later: usize, exploring: bool) -> St
         ..Status::default()
     };
     for (issue, events) in subs {
-        let closed = issue.closed_at.is_some();
-        if issue.has(Phase::Merged.label())
-            || (closed && events.iter().any(|e| matches!(e, Event::Merged { .. })))
-        {
-            status.merged += 1;
-        } else if closed {
-        } else if crate::log::live(events) {
-            status.running += 1;
-        } else if issue.has(Phase::Queued.label()) {
-            status.queued += 1;
-        } else {
-            status.waiting += 1;
+        match state(issue, events) {
+            Some("merged") => status.merged += 1,
+            Some("running") => status.running += 1,
+            Some("queued") => status.queued += 1,
+            Some(_) => status.waiting += 1,
+            None => {}
         }
     }
     status
