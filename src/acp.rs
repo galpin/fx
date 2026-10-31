@@ -47,7 +47,8 @@ impl std::error::Error for Unavailable {}
 
 // Runs one ACP session in `cwd`: prompts with `first`, then with whatever `next` returns for each
 // reply, until it returns None or a turn does not end normally. Everything the agent does goes to
-// `transcript`. A Ctrl-C cancels the turn.
+// `transcript`, and `on_tool` hears the title of each tool the agent runs. A Ctrl-C cancels the turn.
+#[allow(clippy::too_many_arguments)]
 pub fn converse(
     agent: &Agent,
     model: &str,
@@ -55,6 +56,7 @@ pub fn converse(
     transcript: &Path,
     first: String,
     read_only: bool,
+    on_tool: Option<&dyn Fn(&str)>,
     mut next: impl FnMut(&Reply) -> Option<String>,
 ) -> Result<Reply> {
     let command = &agent.command;
@@ -160,7 +162,7 @@ pub fn converse(
                                     )
                                     .await
                                     .if_notification(async |n: SessionNotification| {
-                                        record(&mut reply, &mut tools, n.update, &log);
+                                        record(&mut reply, &mut tools, n.update, &log, on_tool);
                                         Ok(())
                                     })
                                     .await
@@ -213,7 +215,18 @@ struct Tools {
     last: String,
 }
 
-fn record(reply: &mut Reply, tools: &mut Tools, update: SessionUpdate, log: &Mutex<File>) {
+fn record(
+    reply: &mut Reply,
+    tools: &mut Tools,
+    update: SessionUpdate,
+    log: &Mutex<File>,
+    on_tool: Option<&dyn Fn(&str)>,
+) {
+    let heard = |title: &str| {
+        if let Some(f) = on_tool {
+            f(title);
+        }
+    };
     let mut log = log.lock().unwrap();
     match update {
         SessionUpdate::AgentMessageChunk(ContentChunk {
@@ -227,6 +240,7 @@ fn record(reply: &mut Reply, tools: &mut Tools, update: SessionUpdate, log: &Mut
         SessionUpdate::ToolCall(call) => {
             let id = call.tool_call_id.0.to_string();
             let _ = writeln!(log, "\n· {}", call.title);
+            heard(&call.title);
             tools.titles.insert(id.clone(), call.title);
             tools.last = id;
             if let Some(output) = output(&call.status, &call.content, call.raw_output.as_ref()) {
@@ -237,6 +251,7 @@ fn record(reply: &mut Reply, tools: &mut Tools, update: SessionUpdate, log: &Mut
             let id = update.tool_call_id.0.to_string();
             let fields = update.fields;
             if let Some(title) = fields.title {
+                heard(&title);
                 tools.titles.insert(id.clone(), title);
             }
             let Some(status) = fields.status else { return };
@@ -401,6 +416,30 @@ mod tests {
             "┊ failed\n┊ boom\n"
         );
         assert!(output(&ToolCallStatus::InProgress, &content, None).is_none());
+    }
+
+    #[test]
+    fn the_hook_hears_each_tools_title() {
+        let path = std::env::temp_dir().join(format!("fx-acp-hook-{}.log", std::process::id()));
+        let log = Mutex::new(File::create(&path).unwrap());
+        let heard = Mutex::new(Vec::new());
+        let hook = |title: &str| heard.lock().unwrap().push(title.to_string());
+        let (mut reply, mut tools) = (Reply::default(), Tools::default());
+        let call: SessionUpdate = serde_json::from_value(json!({
+            "sessionUpdate": "tool_call", "toolCallId": "t1", "title": "Read drive.rs"
+        }))
+        .unwrap();
+        let retitled: SessionUpdate = serde_json::from_value(json!({
+            "sessionUpdate": "tool_call_update", "toolCallId": "t1", "title": "Read drive.rs (1-80)"
+        }))
+        .unwrap();
+        record(&mut reply, &mut tools, call, &log, Some(&hook));
+        record(&mut reply, &mut tools, retitled, &log, Some(&hook));
+        assert_eq!(
+            *heard.lock().unwrap(),
+            ["Read drive.rs", "Read drive.rs (1-80)"]
+        );
+        fs::remove_file(path).unwrap();
     }
 
     #[test]

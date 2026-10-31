@@ -8,8 +8,8 @@
 
 ## 3. What the session needs from existing code
 
-- [ ] 3.1 Add the `on_tool` hook to `acp::converse` and `record`; pass `None` from `bot::run` and `init`. Test that the hook sees a tool title.
-- [ ] 3.2 Pull the attempt and cost writing out of `bot::run`'s `end` closure into a function `explore` can call. `run`'s tests must still pass unchanged.
+- [x] 3.1 Add the `on_tool` hook to `acp::converse` and `record`; pass `None` from `bot::run` and `init`. Test that the hook sees a tool title.
+- [x] 3.2 Pull the attempt and cost writing out of `bot::run`'s `end` closure into a function `explore` can call. `run`'s tests must still pass unchanged.
 
 ## 4. The session
 

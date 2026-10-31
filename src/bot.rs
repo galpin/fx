@@ -76,7 +76,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
         .transcript(job.issue, &format!("{attempt}-{stage}"))?;
     out::detail(&transcript.display().to_string());
     let started = Instant::now();
-    let (model, reply) = first_model(ctx, job.tier, |agent, model| {
+    let (model, reply) = first_model(ctx, job.tier, |agent, model, _| {
         let mut retried = false;
         acp::converse(
             agent,
@@ -85,6 +85,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
             &transcript,
             job.prompt.clone(),
             roles::get(job.role).read_only,
+            None,
             |reply| {
                 let error = accept::<T>(&reply.text).err()?;
                 if retried {
@@ -97,51 +98,8 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
             },
         )
     })?;
-    let (agent_name, model_name) = model.split_once('/').unwrap_or_default();
-    let end = |ended: Ended, spent: &Reply| {
-        let secs = started.elapsed().as_secs();
-        let outcome = ended.outcome;
-        ctx.log.append(
-            job.issue,
-            Event::AttemptStarted {
-                attempt,
-                stage: job.stage,
-                role: job.role,
-                model: model.to_string(),
-            },
-        )?;
-        ctx.log.end_attempt(
-            Event::AttemptEnded {
-                attempt,
-                outcome,
-                summary: ended.summary,
-                usd: spent.cost,
-                secs,
-                fx: FX.to_string(),
-                findings: ended.findings,
-                resolutions: ended.resolutions,
-                tokens: spent.tokens,
-                model_id: spent.model_id.clone(),
-            },
-            Cost {
-                at: now(),
-                project: ctx.log.project().to_string(),
-                issue: job.issue,
-                attempt,
-                stage: job.stage,
-                role: job.role,
-                agent: agent_name.to_string(),
-                model: model_name.to_string(),
-                tier: job.tier,
-                usd: spent.cost,
-                secs,
-                outcome,
-                fx: FX.to_string(),
-                tokens: spent.tokens,
-                model_id: spent.model_id.clone(),
-            },
-        )
-    };
+    let end =
+        |ended: Ended, spent: &Reply| end_attempt(ctx, &job, attempt, model, started, ended, spent);
     let stuck = |reason: String| {
         Err(format!(
             "the {stage} bot got stuck on #{}: {reason}\ntranscript: {}",
@@ -181,12 +139,67 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
     }
 }
 
+// Writes the attempt to the log and the ledger once it is over. `model` is `agent/model`.
+pub fn end_attempt(
+    ctx: &Ctx,
+    job: &Job,
+    attempt: u32,
+    model: &str,
+    started: Instant,
+    ended: Ended,
+    spent: &Reply,
+) -> Result<()> {
+    let (agent_name, model_name) = model.split_once('/').unwrap_or_default();
+    let secs = started.elapsed().as_secs();
+    let outcome = ended.outcome;
+    ctx.log.append(
+        job.issue,
+        Event::AttemptStarted {
+            attempt,
+            stage: job.stage,
+            role: job.role,
+            model: model.to_string(),
+        },
+    )?;
+    ctx.log.end_attempt(
+        Event::AttemptEnded {
+            attempt,
+            outcome,
+            summary: ended.summary,
+            usd: spent.cost,
+            secs,
+            fx: FX.to_string(),
+            findings: ended.findings,
+            resolutions: ended.resolutions,
+            tokens: spent.tokens,
+            model_id: spent.model_id.clone(),
+        },
+        Cost {
+            at: now(),
+            project: ctx.log.project().to_string(),
+            issue: job.issue,
+            attempt,
+            stage: job.stage,
+            role: job.role,
+            agent: agent_name.to_string(),
+            model: model_name.to_string(),
+            tier: job.tier,
+            usd: spent.cost,
+            secs,
+            outcome,
+            fx: FX.to_string(),
+            tokens: spent.tokens,
+            model_id: spent.model_id.clone(),
+        },
+    )
+}
+
 // Converses with the first model of `tier` whose agent starts, and returns that model with how the
-// conversation went.
+// conversation went. `converse` is given the agent, the model's name and the whole `agent/model`.
 pub fn first_model<T>(
     ctx: &Ctx,
     tier: Tier,
-    mut converse: impl FnMut(&Agent, &str) -> Result<T>,
+    mut converse: impl FnMut(&Agent, &str, &str) -> Result<T>,
 ) -> Result<(&str, Result<T>)> {
     let settings = &ctx.settings.settings;
     let mut unavailable = Vec::new();
@@ -197,7 +210,7 @@ pub fn first_model<T>(
         let (agent, name) = model
             .split_once('/')
             .ok_or_else(|| anyhow!("model `{model}` must be `agent/model`"))?;
-        match converse(&settings.agents[agent], name) {
+        match converse(&settings.agents[agent], name, model) {
             Err(e) if e.downcast_ref::<Unavailable>().is_some() => {
                 unavailable.push(format!("{model}: {e:#}"));
             }
@@ -211,7 +224,7 @@ pub fn first_model<T>(
     )
 }
 
-fn next_attempt(ctx: &Ctx, issue: u64) -> Result<u32> {
+pub fn next_attempt(ctx: &Ctx, issue: u64) -> Result<u32> {
     let last = ctx
         .log
         .events(issue)?
