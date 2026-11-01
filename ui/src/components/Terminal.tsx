@@ -141,7 +141,11 @@ export function Terminal({ route, onOutput, active = true }: Props) {
           </span>
         )}
       </div>
-      <div ref={host} className="min-h-0 flex-1 overflow-hidden px-2 pt-2" />
+      <div className="relative min-h-0 flex-1 px-2 pt-2">
+        <div className="relative size-full">
+          <div ref={host} className="absolute inset-0 overflow-hidden" />
+        </div>
+      </div>
     </div>
   )
 }

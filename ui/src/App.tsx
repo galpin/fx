@@ -158,7 +158,7 @@ export function App() {
   )
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       <Header
         repo={repo}
         view={view}
