@@ -16,4 +16,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Describe starting from scratch in `docs/concepts.md` and `docs/design/README.md`, and add an Added line ending `(#169)` to `CHANGELOG.md`. Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`, and `openspec validate start-explore-from-an-idea --strict`.
+- [x] 4.1 Describe starting from scratch in `docs/concepts.md` and `docs/design/README.md`, and add an Added line ending `(#169)` to `CHANGELOG.md`. Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`, and `openspec validate start-explore-from-an-idea --strict`.
