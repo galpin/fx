@@ -217,6 +217,12 @@ pub(crate) fn canonical(rewritten: &str, current: &str, replaced: Option<&str>) 
                 _ => section.to_string(),
             }
         }
+        // A body fx wrote with nothing of the reporter's in it, such as a parent made from an idea.
+        None if replaced.is_none()
+            && (current.trim().is_empty() || current.trim_start().starts_with(MARKER)) =>
+        {
+            return format!("{}\n", rewritten.trim());
+        }
         None => {
             let title = replaced
                 .map(|t| format!("{TITLE}{t}\n\n"))

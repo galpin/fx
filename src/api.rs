@@ -1,5 +1,6 @@
 use crate::change::Next;
 use crate::drive::Decision;
+use crate::explore::Key;
 use crate::gh::{Issue, Phase};
 use crate::git::git;
 use crate::log::{Event, Record};
@@ -122,45 +123,23 @@ pub fn handle(
                 .comment(n, &triage::answers_comment(&questions, &answers))?;
             json!({})
         }
-        (Method::Post, ["issues", n, "explore"]) => {
-            let n = number(n)?;
-            explore::start(driver, n)?.state()
+        (Method::Post, ["issues", n, "explore"]) => explore::start(driver, number(n)?)?.state(),
+        (_, ["issues", n, "explore", rest @ ..]) => {
+            return exploration(driver, method, Key::Issue(number(n)?), rest, body);
         }
-        (Method::Get, ["issues", n, "explore"]) => {
-            let n = number(n)?;
-            let Some(session) = explore::open(driver, n) else {
-                return Ok(None);
-            };
-            session.state()
-        }
-        (Method::Post, ["issues", n, "explore", "messages"]) => {
-            let Some(session) = explore::open(driver, number(n)?) else {
-                return Ok(None);
-            };
+        (Method::Post, ["explore"]) => {
             let body = parse(body);
-            let Some(text) = body["text"]
+            let idea = body["idea"]
                 .as_str()
                 .map(str::trim)
-                .filter(|t| !t.is_empty())
-            else {
-                bail!("`text` is needed");
-            };
-            session.send(text)?;
-            json!({})
+                .filter(|t| !t.is_empty());
+            explore::begin(driver, idea)?.state()
         }
-        (Method::Post, ["issues", n, "explore", "file"]) => {
-            let n = number(n)?;
-            let Some(session) = explore::open(driver, n) else {
+        (_, ["explore", key, rest @ ..]) => {
+            let Some(draft) = key.strip_prefix('d').and_then(|d| d.parse().ok()) else {
                 return Ok(None);
             };
-            session.file(driver, n)?;
-            json!({})
-        }
-        (Method::Delete, ["issues", n, "explore"]) => {
-            if !explore::close(driver, number(n)?) {
-                return Ok(None);
-            }
-            json!({})
+            return exploration(driver, method, Key::Draft(draft), rest, body);
         }
         (Method::Get, ["runs"]) => runs(driver)?,
         (Method::Get, ["runs", n, "spec"]) => spec(ctx, number(n)?)?,
@@ -256,6 +235,43 @@ pub fn handle(
         (Method::Post, ["limit", n]) => {
             driver.set_limit(number(n)? as usize);
             json!({ "limit": driver.limit() })
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(value))
+}
+
+// The routes under a session's `/api/issues/{n}/explore` or `/api/explore/{key}`.
+fn exploration(
+    driver: &Arc<Driver>,
+    method: &Method,
+    key: Key,
+    rest: &[&str],
+    body: &str,
+) -> Result<Option<Value>> {
+    if let (Method::Delete, []) = (method, rest) {
+        return Ok(explore::close(driver, key).then(|| json!({})));
+    }
+    let Some(session) = explore::open(driver, key) else {
+        return Ok(None);
+    };
+    let value = match (method, rest) {
+        (Method::Get, []) => session.state(),
+        (Method::Post, ["messages"]) => {
+            let body = parse(body);
+            let Some(text) = body["text"]
+                .as_str()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+            else {
+                bail!("`text` is needed");
+            };
+            session.send(text)?;
+            json!({})
+        }
+        (Method::Post, ["file"]) => {
+            session.file(driver)?;
+            json!({})
         }
         _ => return Ok(None),
     };

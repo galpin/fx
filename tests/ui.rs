@@ -1155,9 +1155,25 @@ fn refuses_to_explore_an_issue_with_a_live_change() {
 }
 
 fn settled(http: &ureq::Agent, base: &str, token: &str, count: usize) -> serde_json::Value {
+    settled_on(http, base, token, 30, count)
+}
+
+fn settled_on(
+    http: &ureq::Agent,
+    base: &str,
+    token: &str,
+    number: u64,
+    count: usize,
+) -> serde_json::Value {
     let started = std::time::Instant::now();
     loop {
-        let (_, state) = call(http, base, token, "GET", "/api/issues/30/explore");
+        let (_, state) = call(
+            http,
+            base,
+            token,
+            "GET",
+            &format!("/api/issues/{number}/explore"),
+        );
         if state["busy"] == false && state["messages"].as_array().unwrap().len() == count {
             return state;
         }
@@ -1387,4 +1403,283 @@ fn a_sub_issue_queued_after_its_edit_is_reported_and_left_unchanged() {
     ] {
         assert!(transcript.contains(line), "{transcript}");
     }
+}
+
+fn draft_settled(
+    http: &ureq::Agent,
+    base: &str,
+    token: &str,
+    key: &str,
+    count: usize,
+) -> serde_json::Value {
+    let started = std::time::Instant::now();
+    loop {
+        let (_, state) = call(http, base, token, "GET", &format!("/api/explore/{key}"));
+        if state["busy"] == false && state["messages"].as_array().unwrap().len() == count {
+            return state;
+        }
+        assert!(started.elapsed().as_secs() < 30, "{state}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+fn explore_cost(sandbox: &Sandbox) -> serde_json::Value {
+    let started = std::time::Instant::now();
+    loop {
+        let costs = std::fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap_or_default();
+        let explore = costs
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+            .find(|cost| cost["stage"] == "explore");
+        if let Some(cost) = explore {
+            return cost;
+        }
+        assert!(started.elapsed().as_secs() < 10, "no cost recorded");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+fn gh_calls(sandbox: &Sandbox) -> Vec<String> {
+    std::fs::read_to_string(sandbox.store.with_extension("calls"))
+        .unwrap_or_default()
+        .lines()
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn explores_an_idea_with_no_issue_and_discarding_it_writes_nothing_to_github() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([
+        {
+            "when": "The person's idea:\n\nLet people explore from scratch",
+            "reply": actions("Two parts.", json!([
+                { "tool": "set_title", "title": "Explore from scratch" },
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "a" },
+                { "tool": "add_issue", "list": "next", "title": "Two", "summary": "b" },
+            ]))
+        },
+        {
+            "when": "The person has not said what they want to build yet",
+            "reply": actions("What shall we build?", json!([]))
+        },
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    let (code, state) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/explore",
+        &json!({ "idea": "Let people explore from scratch" }).to_string(),
+    );
+    assert_eq!(code, 200, "{state}");
+    assert_eq!(
+        (&state["key"], &state["number"]),
+        (&json!("d1"), &json!(null))
+    );
+    assert_eq!(
+        state["messages"][0],
+        json!({ "from": "you", "text": "Let people explore from scratch" })
+    );
+    let state = draft_settled(&http, &base, &token, "d1", 2);
+    assert_eq!(state["title"], "Explore from scratch");
+    assert_eq!(state["next"].as_array().unwrap().len(), 2);
+
+    let (_, other) = call(&http, &base, &token, "POST", "/api/explore");
+    assert_eq!(other["key"], "d2");
+    let other = draft_settled(&http, &base, &token, "d2", 1);
+    assert_eq!(other["title"], "");
+    assert_eq!(other["next"], json!([]));
+
+    assert_eq!(
+        status(&http, &base, &token, "DELETE", "/api/explore/d1"),
+        200
+    );
+    assert_eq!(status(&http, &base, &token, "GET", "/api/explore/d1"), 404);
+    let cost = explore_cost(&sandbox);
+    assert_eq!(
+        (
+            &cost["issue"],
+            &cost["attempt"],
+            &cost["stage"],
+            &cost["usd"]
+        ),
+        (&json!(0), &json!(1), &json!("explore"), &json!(0.25))
+    );
+    let calls = gh_calls(&sandbox);
+    assert!(
+        calls
+            .iter()
+            .all(|c| c.starts_with("issue list") || c.starts_with("issue view")),
+        "{calls:?}"
+    );
+    assert!(sandbox.home.join("test__app/transcripts/d1").is_dir());
+}
+
+#[test]
+fn the_first_filing_creates_the_parent_and_then_files_its_drafts_under_it() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([
+        {
+            "when": "There is no issue yet",
+            "reply": actions("Plan.", json!([
+                { "tool": "set_title", "title": "Plan big features" },
+                { "tool": "set_outline", "outcome": "Big features are planned.", "decided": ["Start from an idea"] },
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "First part" },
+                { "tool": "add_issue", "list": "next", "title": "Two", "summary": "Second part" },
+                { "tool": "add_issue", "list": "later", "title": "Three" },
+            ]))
+        },
+        triaged_ready(),
+        triaged_ready(),
+        {
+            "when": "#1 is created as the parent",
+            "reply": actions("Filed.", json!([{ "tool": "set_title", "title": "Renamed" }]))
+        },
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/explore",
+        &json!({ "idea": "Plan big features" }).to_string(),
+    );
+    draft_settled(&http, &base, &token, "d1", 2);
+    assert_eq!(
+        status(&http, &base, &token, "GET", "/api/issues/1/explore"),
+        404
+    );
+
+    let (code, error) = call(&http, &base, &token, "POST", "/api/explore/d1/file");
+    assert_eq!(code, 200, "{error}");
+    let state = draft_settled(&http, &base, &token, "d1", 3);
+    let text = state["messages"][2]["text"].as_str().unwrap();
+    assert!(
+        text.contains("#1 is created as the parent") && text.contains("d2 is now #3"),
+        "{text}"
+    );
+    assert_eq!(state["number"], 1);
+
+    let parent = sandbox.issue(1);
+    assert_eq!(parent["title"], "Plan big features");
+    assert_eq!(sandbox.labels(1), ["fx: parent"]);
+    let body = parent["body"].as_str().unwrap();
+    assert!(body.starts_with("<!-- fx:issue v1 explore -->"), "{body}");
+    assert!(
+        body.contains("## Outcome\nBig features are planned.")
+            && body.contains("## Later\n- Three"),
+        "{body}"
+    );
+    assert!(!body.contains("Original issue"), "{body}");
+    assert_eq!(parent["sub_issues"], json!([2, 3]));
+    for sub in [2, 3] {
+        assert!(sandbox.labels(sub).contains(&"fx: ready".into()), "{sub}");
+    }
+    let calls = gh_calls(&sandbox);
+    let at = |needle: &dyn Fn(&String) -> bool| calls.iter().position(needle).unwrap();
+    let created = at(&|c| c.starts_with("issue create") && c.contains("Plan big features"));
+    let labelled = at(&|c| c.contains("--add-label") && c.contains("fx: parent"));
+    let drafted = at(&|c| c.starts_with("issue create") && c.contains("One"));
+    assert!(created < labelled && labelled < drafted, "{calls:?}");
+
+    let (_, same) = call(&http, &base, &token, "GET", "/api/issues/1/explore");
+    assert_eq!((&same["number"], &same["key"]), (&json!(1), &json!("d1")));
+    let (code, error) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/issues/1/explore/messages",
+        &json!({ "text": "Thanks" }).to_string(),
+    );
+    assert_eq!(code, 200, "{error}");
+    let state = settled_on(&http, &base, &token, 1, 5);
+    assert_eq!(
+        state["messages"][4]["refused"],
+        json!(["#1 exists, so its title is on GitHub and only the person changes it"])
+    );
+
+    call(&http, &base, &token, "POST", "/api/issues/1/explore/file");
+    settled_on(&http, &base, &token, 1, 6);
+    let creates = gh_calls(&sandbox)
+        .iter()
+        .filter(|c| c.starts_with("issue create"))
+        .count();
+    assert_eq!(creates, 3);
+
+    assert_eq!(
+        status(&http, &base, &token, "DELETE", "/api/issues/1/explore"),
+        200
+    );
+    let cost = explore_cost(&sandbox);
+    assert_eq!(
+        (&cost["issue"], &cost["attempt"], &cost["stage"]),
+        (&json!(1), &json!(1), &json!("explore"))
+    );
+    let transcript = sandbox.home.join("test__app/transcripts/1/1-explore.log");
+    let transcript = std::fs::read_to_string(&transcript).unwrap();
+    assert!(transcript.contains("Thanks"), "{transcript}");
+}
+
+#[test]
+fn filing_with_no_title_creates_nothing_and_with_no_drafts_creates_only_the_parent() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([
+        {
+            "when": "There is no issue yet",
+            "reply": actions("Outline.", json!([
+                { "tool": "set_outline", "outcome": "Planned.", "decided": [] },
+            ]))
+        },
+        {
+            "when": "the parent has no title yet",
+            "reply": actions("Titled.", json!([{ "tool": "set_title", "title": "Plan" }]))
+        },
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    call(&http, &base, &token, "POST", "/api/explore");
+    draft_settled(&http, &base, &token, "d1", 1);
+
+    call(&http, &base, &token, "POST", "/api/explore/d1/file");
+    let state = draft_settled(&http, &base, &token, "d1", 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert!(text.contains("the parent has no title yet"), "{text}");
+    assert_eq!(state["number"], json!(null));
+    assert!(
+        gh_calls(&sandbox)
+            .iter()
+            .all(|c| !c.starts_with("issue create"))
+    );
+
+    send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/explore/d1/messages",
+        &json!({ "text": "Name it" }).to_string(),
+    );
+    draft_settled(&http, &base, &token, "d1", 4);
+    call(&http, &base, &token, "POST", "/api/explore/d1/file");
+    let state = draft_settled(&http, &base, &token, "d1", 5);
+    assert_eq!(state["number"], 1);
+    assert_eq!(sandbox.issue(1)["title"], "Plan");
+    assert!(
+        sandbox.issue(1)["body"]
+            .as_str()
+            .unwrap()
+            .contains("## Outcome\nPlanned.")
+    );
+    let creates = gh_calls(&sandbox)
+        .iter()
+        .filter(|c| c.starts_with("issue create"))
+        .count();
+    assert_eq!(creates, 1);
 }

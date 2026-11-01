@@ -9,3 +9,4 @@
 {"at":1792838845531,"project":"o/a","issue":58,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"sonnet","tier":"standard","usd":0.15101569999999995,"secs":29,"outcome":"done","fx":"edef68f"}
 {"at":1792853956508,"project":"o/a","issue":66,"attempt":1,"stage":"triage","role":"triager","agent":"claude","model":"sonnet","tier":"standard","usd":0.246975,"secs":44,"outcome":"done","fx":"f26ea11","tokens":{"input":14,"output":3987,"cache_read":178771,"cache_write":42771},"model_id":"claude-sonnet-5-5"}
 {"at":1792854074698,"project":"o/a","issue":66,"estimate":{"low":0.505878355,"high":1.517635065}}
+{"at":1793570000000,"project":"o/a","issue":0,"attempt":1,"stage":"explore","role":"explorer","agent":"claude","model":"sonnet","tier":"standard","usd":0.4211,"secs":312,"outcome":"done","fx":"adc55ea","tokens":{"input":20,"output":5120,"cache_read":210345,"cache_write":40112},"model_id":"claude-sonnet-5-5"}

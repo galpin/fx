@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -72,8 +72,10 @@ pub struct Driver {
     started: Mutex<HashSet<u64>>,
     filling: Mutex<()>,
     pub shells: Shells,
-    // The open Explore sessions, by issue, and the threads that run every session started.
-    pub explores: Mutex<HashMap<u64, Arc<explore::Session>>>,
+    // The open Explore sessions, by issue or draft key, and the threads that run every session
+    // started. The last draft key given out, so none is reused while fx ui runs.
+    pub explores: Mutex<HashMap<explore::Key, Arc<explore::Session>>>,
+    pub drafts: AtomicU32,
     explorers: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -87,6 +89,7 @@ impl Driver {
             filling: Mutex::new(()),
             shells: Shells::default(),
             explores: Mutex::new(HashMap::new()),
+            drafts: AtomicU32::new(0),
             explorers: Mutex::new(Vec::new()),
         }
     }
