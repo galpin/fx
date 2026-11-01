@@ -481,6 +481,9 @@ impl Gh {
                 Err(err) => err,
             };
             let message = err.to_string();
+            if PERMANENT_SIGNS.iter().any(|sign| message.contains(sign)) {
+                return Err(err);
+            }
             if message.contains("GraphQL:") {
                 let state = self.read_pull(n)?;
                 match (state.mergeable.as_str(), state.merge_state_status.as_str()) {
@@ -574,6 +577,12 @@ fn image_extension(head: &[u8]) -> Option<&'static str> {
 }
 
 const MERGE_BACKOFF: [u32; 5] = [1, 2, 4, 8, 15];
+const PERMANENT_SIGNS: [&str; 4] = [
+    "Resource not accessible",
+    "Could not resolve to",
+    "Bad credentials",
+    "must have admin rights",
+];
 const TRANSIENT_SIGNS: [&str; 5] = ["timeout", "timed out", "connection", "HTTP 5", "EOF"];
 
 fn parse<T: for<'de> Deserialize<'de>>(json: &str, args: &[&str]) -> Result<T> {

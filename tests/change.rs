@@ -769,6 +769,21 @@ fn a_refusal_while_github_is_still_checking_merges_whatever_its_wording() {
 }
 
 #[test]
+fn a_permanent_graphql_error_on_a_clean_pull_request_is_not_retried() {
+    for error in [
+        "GraphQL: Resource not accessible by integration (mergePullRequest)",
+        "GraphQL: Could not resolve to a PullRequest with the number of 1. (repository.pullRequest)",
+    ] {
+        let sandbox = proposed_change();
+        let out = refused_merge(&sandbox, "CLEAN", error, "9");
+        let said = text(&out);
+        assert_eq!(out.status.code(), Some(1), "{said}");
+        assert!(said.contains(error), "{said}");
+        assert_eq!(calls(&sandbox, "pr merge"), 1);
+    }
+}
+
+#[test]
 fn a_blocked_pull_request_is_not_retried_and_says_what_it_needs() {
     let sandbox = proposed_change();
     let out = refused_merge(&sandbox, "BLOCKED", BASE_MOVED, "9");
