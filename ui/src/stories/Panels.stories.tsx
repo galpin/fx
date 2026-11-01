@@ -1,3 +1,4 @@
+import { useLayoutEffect, type ReactNode } from 'react'
 import type { StoryDefault } from '@ladle/react'
 import { AddBar, AddedList, type Added } from '@/components/AddBar'
 import { Breakdown } from '@/components/Breakdown'
@@ -10,6 +11,7 @@ import { Agents } from '@/components/Agents'
 import { Issues } from '@/components/Issues'
 import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
+import { Spec } from '@/components/Spec'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
 import { explore, exploreBusy, exploreDraft, exploreFiled, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
@@ -99,6 +101,44 @@ const changesTab = (width: string) => (
 export const ChangesTab = () => changesTab('w-full')
 
 export const ChangesTabNarrow = () => changesTab('w-[360px]')
+
+const longSection = (i: number) => `## Requirement ${i}
+
+The workspace keeps its change documents in view while the person reads one. Each paragraph of requirement ${i} stays on its own line so the body is taller than the view, and the list of documents keeps its place beside it.
+
+- [${i % 3 ? 'x' : ' '}] ${i}.1 check the document list and the body scroll apart
+- [ ] ${i}.2 check the body keeps its heading when the list is picked
+`
+
+const specDocs = [
+  { path: 'proposal.md', text: `# Proposal\n\n${Array.from({ length: 40 }, (_, i) => longSection(i)).join('\n')}` },
+  { path: 'design.md', text: `# Design\n\n${Array.from({ length: 30 }, (_, i) => longSection(i)).join('\n')}` },
+  { path: 'tasks.md', text: '## 1. Spec tab layout\n\n- [x] 1.1 wrap the tab\n- [ ] 1.2 check the gallery\n' },
+  ...Array.from({ length: 14 }, (_, i) => ({ path: `specs/part-${i}/spec.md`, text: `## ADDED Requirements\n\n${longSection(i)}` })),
+]
+
+function SpecFiles({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const fetchNow = window.fetch
+    window.fetch = (input, init) => (String(input).endsWith('/spec') ? Promise.resolve(Response.json({ files: specDocs })) : fetchNow(input, init))
+    return () => {
+      window.fetch = fetchNow
+    }
+  }, [])
+  return children
+}
+
+const specTab = (width: string) => (
+  <SpecFiles>
+    <div className={`flex h-[480px] flex-col overflow-hidden rounded-lg border border-input bg-card ${width}`}>
+      <Spec number={14} version={0} />
+    </div>
+  </SpecFiles>
+)
+
+export const SpecTab = () => specTab('w-full')
+
+export const SpecTabNarrow = () => specTab('w-[360px]')
 
 export const RunningAndQueue = () => <div className="flex w-[320px] flex-col gap-2 rounded-lg border border-input bg-muted px-3 py-4">{panel(true)}</div>
 
