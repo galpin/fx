@@ -18,6 +18,7 @@ type Props = {
   triaging: number[]
   onTriage: (n: number) => void
   onOpenAgents: () => void
+  onExplore: (n: number) => void
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
   onAnswer: (n: number, answers: string[], questions: string[]) => Promise<boolean>
@@ -29,7 +30,7 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
@@ -110,6 +111,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             triaging={triaging.includes(issue.number)}
             onTriage={onTriage}
             onOpenAgents={onOpenAgents}
+            onExplore={onExplore}
           />
         ) : (
           <div className="mx-auto max-w-[760px] px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
@@ -185,13 +187,14 @@ type ReaderProps = {
   triaging: boolean
   onTriage: (n: number) => void
   onOpenAgents: () => void
+  onExplore: Props['onExplore']
   onEdit: Props['onEdit']
   onComment: Props['onComment']
   onAnswer: Props['onAnswer']
   onRemove: Props['onRemove']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
   const [editing, setEditing] = useState<'title' | 'body' | null>(null)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
@@ -321,7 +324,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
               </>
             )}
             {issue.parent && (
-              <Button size="lg" disabled title="Coming soon" className="px-4 text-sm">
+              <Button size="lg" onClick={() => onExplore(issue.number)} className="px-4 text-sm">
                 Explore
               </Button>
             )}

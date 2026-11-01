@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AddBar } from '@/components/AddBar'
 import { Activity } from '@/components/Activity'
+import { Explore } from '@/components/Explore'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Workspace } from '@/components/Workspace'
@@ -40,6 +41,7 @@ export function App() {
   const [picked, setPicked] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [exploring, setExploring] = useState<number | null>(null)
   const backlog = issues.filter(inBacklog)
   const queued = issues.filter(inQueue)
   const selected = picked ?? backlog[0]?.number ?? null
@@ -64,6 +66,12 @@ export function App() {
       if (ok) triage(n)
       return ok
     })
+  const explore = (n: number) => act(`issues/${n}/explore`, 'POST').then((ok) => ok && setExploring(n))
+  const closeExplore = async (n: number) => {
+    const ok = await act(`issues/${n}/explore`, 'DELETE')
+    if (ok) setExploring(null)
+    return ok
+  }
   const resume = (n: number) => act(`runs/${n}/resume`, 'POST').then(reloadRuns)
   const setLimit = (n: number) => act(`limit/${n}`, 'POST').then(reloadRuns)
   const decide = (n: number) => (action: string, fields: Record<string, string> = {}) =>
@@ -229,6 +237,7 @@ export function App() {
                 triaging={triaging}
                 onTriage={triage}
                 onOpenAgents={() => setView('agents')}
+                onExplore={explore}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
                 onAnswer={answer}
@@ -245,6 +254,18 @@ export function App() {
               </aside>
             </div>
           </section>
+          {exploring !== null && (
+            <div hidden={view !== 'issues'} className="absolute inset-3 z-20 overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+              <Explore
+                key={exploring}
+                number={exploring}
+                title={titles.get(exploring) ?? ''}
+                url={issues.find((i) => i.number === exploring)?.url}
+                onSend={(text) => act(`issues/${exploring}/explore/messages`, 'POST', { text })}
+                onClose={() => closeExplore(exploring)}
+              />
+            </div>
+          )}
           {adding && <AddBar issues={issues} mode="add" reload={reload} onClose={() => setAdding(false)} />}
           {shellStarted && (
             <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20">
