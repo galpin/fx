@@ -73,10 +73,11 @@ export function App() {
     begin(idea).then((key) => key && setExploring({ id: key, route: `explore/${key}`, number: null }))
   const parentFound = useCallback(
     (n: number) => {
-      setExploring((e) => (e && e.number === null ? { ...e, route: `issues/${n}/explore`, number: n } : e))
+      if (!exploring || exploring.number !== null) return
+      setExploring({ ...exploring, route: `issues/${n}/explore`, number: n })
       reload()
     },
-    [reload],
+    [exploring, reload],
   )
   const closeExplore = async (route: string) => {
     const ok = await act(route, 'DELETE')
