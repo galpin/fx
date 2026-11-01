@@ -104,6 +104,15 @@ One timebase of 120ms.
 | Needs you | Has a question or Ready for review | |
 | Paused | Stopped by you | |
 | Merged | Approved and merged | |
+| Explore | The chat for talking a parent through and breaking it down (the Explore button, the Explore workspace) | Plan |
+| Explorer | The read-only bot in the Explore chat. Shown as "explorer · model · cost" | Assistant, AI |
+| Parent | An issue that was explored and is labelled `fx: parent`. Shown as a `parent` chip | Epic, Umbrella |
+| Sub-issue | An issue filed from a parent's breakdown. In lists it is "part of #N" | Child, Task |
+| part of #N | Muted text on a sub-issue's row in the backlog, Running and Queue, naming its parent | Child of, Under |
+| explore this | What triage and the proposer say when an issue is too big for one change | Break up |
+| File and triage | The button that files Next drafts as sub-issues and triages them. Reads "File and triage N issues" | Create, Submit |
+| Next | The drafts to file now, in order | Now, Sprint |
+| Later | Lines kept in the parent for after Next | Someday |
 | Agent limit | How many run at once | Concurrency (in UI) |
 
 Copy is short, sentence case, no exclamation marks, never explains the UI to the user.
@@ -116,6 +125,9 @@ Copy is short, sentence case, no exclamation marks, never explains the UI to the
 
 - **Header:** repo name · Issues/Agents segmented switch (needs-you badge on Agents) · spacer · add button (**+**, opens the add bar) · terminal toggle (a foreground dot while the shell has output not yet seen) · theme toggle · activity toggle (icons).
 - **Issues view:** backlog list · reader, a centred 760px column (title and its action, labels, then a thread of description card, comment cards and composer) · Running/Queue panel.
+- **Parent in the backlog:** the list stays flat. A parent's row ends with `merged/total`, counting sub-issues and Later lines; a sub-issue's row says "part of #N" in muted text. Running and Queue rows of a sub-issue say it too. A parent never appears under Needs you.
+- **Parent reader:** the same column as an issue, with a `parent` chip beside the kind chip and Explore as its one action. Under the title: a bar with one segment per sub-issue and Later line (merged filled, running teal, queued outlined, waiting a thin outline, Later dashed), then the status line with "$N.NN so far". Then cards for Outcome and Decided, Sub-issues (number, title, stage, a teal dot while running) and Later.
+- **Explore workspace:** a card over the Issues view, inset like the terminal, with a 56px header: issue link, title, "Exploring", "explorer · model · $cost", File and triage N issues (N the Next drafts; disabled while the explorer replies) and close. Closing with unfiled drafts asks first. Tabs Chat · Outline · Terminal. Chat is the conversation beside the Breakdown panel; Outline holds Outcome and Decided; Terminal is the project shell. In the chat, an explorer message lists its actions (added, removed, moved, edited) and any refused with the reason. The Breakdown panel has Next, numbered, with drafts dashed and the item just changed marked; filed sub-issues with their state, "edited" for a pending edit and struck through for a pending removal; then Later, numbered on from Next.
 - **Agents view:** floor canvas · Running/Queue panel (same component as in Issues, queue collapsed) · view toggle (angled/overhead icons). With nothing running or queued, the floor shows "Queue an issue to start an agent." and a Go to Issues button.
 - **Agent panel:** 360px, header row 56px identical to the workspace header (issue link, open-workspace, close), then title, status, stages, latest message, then the stop's actions. At a question its action is Answer, which opens the workspace on the Question tab.
 - **Workspace:** morphs out of the panel; header with issue link, title, status, change summary, approve when ready, back-to-panel, close; tabs Question (only while the change has a question; first, selected, signal dot; the question, options as selectable rows with the recommended one chosen, a text box and Answer, in a centred 680px column) · Spec (file list, then the document in a centred 680px column) · Changes · Terminal. At a question the header's action is Answer, which selects the Question tab and hides while it shows.

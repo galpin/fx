@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- Explore, for an issue too big for one change: talk it through in `fx ui` with the explorer, which keeps a breakdown into Next drafts and Later lines. File and triage turns the drafts into sub-issues of the parent and triages them. A parent's status is worked out from its sub-issues, and fx never triages, queues, proposes or drives a parent. (#151)
 - File and triage in the Explore chat files the drafts as sub-issues of the parent, writes the outline and Later lines to its body, applies edits and removals to waiting sub-issues and triages each new or edited issue. Sub-issues that are queued, running or merged can't be changed. (#150)
 - `fx ui` can talk a parent through in an Explore chat: Explore opens a workspace where you send messages to the explorer, see each reply's added, removed, moved and edited drafts, and watch the breakdown of Next drafts and Later lines change. Closing the chat asks first when drafts are unfiled. File and triage is shown but not yet usable. (#149)
 - The explorer, a read-only bot that talks a big issue through with you and keeps a breakdown of it into sub-issues. `fx roles` lists it, `fx ui` runs one session with it per parent for the Explore chat to come, and `fx costs` shows each session as an explore attempt on the parent. Starting Explore on an issue makes it a parent, and is refused while the issue has a change. (#148)
@@ -18,6 +19,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Changed
 
+- The docs now say explore this where they said split, and no longer list the `fx: split` label. (#151)
 - Where triage and the proposer said split, they now say explore this: the issue is labelled `fx: parent` and the comment points to Explore in `fx ui`. fx no longer reads or creates `fx: split`. (#146)
 - `fx remove` is now `fx close` (#122)
 - In the web UI, the button that closes an issue reads Close and sits at the end of the issue view. It asks you to confirm in a dialog, and Cancel, Esc or a click outside the dialog leaves the issue open. (#131)
