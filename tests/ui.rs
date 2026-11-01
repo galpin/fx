@@ -1065,7 +1065,7 @@ fn explores_an_issue_over_several_messages_then_closes_and_records_its_cost() {
     );
     assert_eq!(
         state["filed"],
-        json!([{ "id": "#31", "number": 31, "title": "Nest", "state": "waiting", "readOnly": true }])
+        json!([{ "id": "#31", "number": 31, "title": "Nest", "state": "waiting", "readOnly": false, "edited": false, "removed": false }])
     );
 
     assert_eq!(message("Split it").0, 200);
