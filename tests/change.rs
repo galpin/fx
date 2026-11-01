@@ -714,7 +714,7 @@ fn a_transient_refusal_is_retried_and_the_change_merges() {
 }
 
 #[test]
-fn a_transient_refusal_that_persists_ends_after_the_retries_and_a_rerun_merges() {
+fn a_refusal_that_persists_on_a_clean_pull_request_ends_after_the_backoff_and_a_rerun_merges() {
     let sandbox = proposed_change();
     let out = merge(
         &sandbox,
@@ -726,11 +726,128 @@ fn a_transient_refusal_that_persists_ends_after_the_retries_and_a_rerun_merges()
     let said = text(&out);
     assert_eq!(out.status.code(), Some(1), "{said}");
     assert!(said.contains("is not mergeable"), "{said}");
-    assert_eq!(calls(&sandbox, "pr merge"), 4);
+    assert_eq!(calls(&sandbox, "pr merge"), 6);
     assert!(!types(&sandbox).contains(&"merged".to_string()));
     assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
     let out = merge(&sandbox, &[]);
     assert!(out.status.success(), "{}", text(&out));
+}
+
+const BASE_MOVED: &str =
+    "GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)";
+
+fn refused_merge(
+    sandbox: &Sandbox,
+    states: &str,
+    error: &str,
+    flaky: &str,
+) -> std::process::Output {
+    merge(
+        sandbox,
+        &[
+            ("FAKE_GH_FLAKY_MERGE", flaky),
+            ("FAKE_GH_MERGE_ERROR", error),
+            ("FAKE_GH_STATES", states),
+            ("FX_MERGE_RETRY_WAIT_MS", "0"),
+        ],
+    )
+}
+
+#[test]
+fn a_refusal_while_github_is_still_checking_merges_whatever_its_wording() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "UNKNOWN,CLEAN", BASE_MOVED, "1");
+    let said = text(&out);
+    assert!(out.status.success(), "{said}");
+    assert!(!said.contains("Base branch was modified"), "{said}");
+    assert!(
+        said.contains("waiting for GitHub to finish checking #1"),
+        "{said}"
+    );
+    assert_eq!(calls(&sandbox, "pr merge"), 2);
+    assert!(types(&sandbox).contains(&"merged".to_string()));
+}
+
+#[test]
+fn a_permanent_graphql_error_on_a_clean_pull_request_is_not_retried() {
+    for error in [
+        "GraphQL: Resource not accessible by integration (mergePullRequest)",
+        "GraphQL: Could not resolve to a PullRequest with the number of 1. (repository.pullRequest)",
+    ] {
+        let sandbox = proposed_change();
+        let out = refused_merge(&sandbox, "CLEAN", error, "9");
+        let said = text(&out);
+        assert_eq!(out.status.code(), Some(1), "{said}");
+        assert!(said.contains(error), "{said}");
+        assert_eq!(calls(&sandbox, "pr merge"), 1);
+    }
+}
+
+#[test]
+fn a_blocked_pull_request_is_not_retried_and_says_what_it_needs() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "BLOCKED", BASE_MOVED, "9");
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("reviews or required checks"), "{said}");
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+}
+
+#[test]
+fn a_pull_request_behind_its_base_goes_back_through_the_landing_once() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "BEHIND,CLEAN", BASE_MOVED, "1");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 2);
+    assert_eq!(calls(&sandbox, "pr create"), 1);
+    let types = types(&sandbox);
+    assert_eq!(types.iter().filter(|t| *t == "merge_started").count(), 1);
+    assert!(types.contains(&"merged".to_string()));
+}
+
+#[test]
+fn a_pull_request_still_behind_after_the_second_try_stops() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "BEHIND", BASE_MOVED, "9");
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("second try"), "{said}");
+    assert_eq!(calls(&sandbox, "pr merge"), 2);
+    assert!(!types(&sandbox).contains(&"merged".to_string()));
+}
+
+#[test]
+fn a_conflicting_pull_request_goes_back_through_the_landing_once() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "DIRTY", BASE_MOVED, "9");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 2);
+}
+
+#[test]
+fn a_network_error_is_retried() {
+    let sandbox = proposed_change();
+    let out = refused_merge(
+        &sandbox,
+        "",
+        "Post \"https://api.github.com/graphql\": net/http: request canceled (timeout)",
+        "2",
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 3);
+}
+
+#[test]
+fn an_authentication_error_is_not_retried() {
+    let sandbox = proposed_change();
+    let out = refused_merge(
+        &sandbox,
+        "",
+        "To get started with GitHub CLI, please run:  gh auth login",
+        "9",
+    );
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
 }
 
 #[test]

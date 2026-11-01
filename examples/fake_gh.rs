@@ -4,7 +4,9 @@
 // request merges by squashing its branch onto the base of the bare repository FAKE_GH_ORIGIN names;
 // FAKE_GH_REFUSE_MERGE makes GitHub refuse the merge, FAKE_GH_LEAVE_OPEN leaves it open,
 // FAKE_GH_FLAKY_MERGE=<n> makes the first n merge requests fail with a transient refusal, and
-// FAKE_GH_STUCK_MERGE makes every merge request fail with it.
+// FAKE_GH_STUCK_MERGE makes every merge request fail with it; FAKE_GH_MERGE_ERROR replaces that
+// refusal's message. FAKE_GH_STATES is a comma list of mergeStateStatus values, one per read of a
+// pull request with `pr view`, the last repeating.
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -139,10 +141,16 @@ fn list(value: &mut Value, key: &str) -> Vec<String> {
         .collect()
 }
 
-fn pull(pull: &Value) -> Value {
+fn pull(pull: &Value, status: &str) -> Value {
+    let mergeable = match status {
+        "UNKNOWN" => "UNKNOWN",
+        "DIRTY" => "CONFLICTING",
+        _ => "MERGEABLE",
+    };
     json!({
         "number": pull["number"], "state": pull["state"], "url": pull["url"],
-        "isDraft": pull["isDraft"], "mergeCommit": pull["mergeCommit"]
+        "isDraft": pull["isDraft"], "mergeCommit": pull["mergeCommit"],
+        "mergeable": mergeable, "mergeStateStatus": status
     })
 }
 
@@ -399,7 +407,7 @@ fn main() {
                 .into_iter()
                 .filter(|p| p["head"] == head)
                 .rev()
-                .map(|p| pull(&p))
+                .map(|p| pull(&p, "CLEAN"))
                 .collect();
             println!("{}", json!(pulls));
         }
@@ -430,7 +438,19 @@ fn main() {
                 .as_array()
                 .and_then(|p| p.iter().find(|p| p["number"] == n).cloned())
                 .unwrap_or_else(|| fail(&format!("no pull request {n}")));
-            println!("{}", pull(&found));
+            let reads = fs::read_to_string(store.with_extension("calls"))
+                .unwrap()
+                .lines()
+                .filter(|line| line.starts_with("pr view") && !line.ends_with("--web"))
+                .count();
+            let states = env::var("FAKE_GH_STATES").unwrap_or_default();
+            let states: Vec<&str> = states.split(',').filter(|s| !s.is_empty()).collect();
+            let status = states
+                .get(reads.saturating_sub(1))
+                .or(states.last())
+                .copied()
+                .unwrap_or("CLEAN");
+            println!("{}", pull(&found, status));
         }
         (Some("pr"), Some("ready")) => {
             let n = number(2);
@@ -458,7 +478,11 @@ fn main() {
                 .and_then(|n| n.parse::<usize>().ok())
                 .is_some_and(|n| merges <= n);
             if flaky || env::var_os("FAKE_GH_STUCK_MERGE").is_some() {
-                fail("GraphQL: Pull Request is not mergeable (mergePullRequest)");
+                fail(
+                    &env::var("FAKE_GH_MERGE_ERROR").unwrap_or(
+                        "GraphQL: Pull Request is not mergeable (mergePullRequest)".into(),
+                    ),
+                );
             }
             if env::var_os("FAKE_GH_LEAVE_OPEN").is_some() {
                 return;
