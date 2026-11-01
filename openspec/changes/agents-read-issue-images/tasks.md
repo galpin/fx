@@ -10,4 +10,4 @@
 ## 3. Docs and check
 
 - [x] 3.1 Add a line under Fixed in CHANGELOG.md ending `(#172)`. Check that the README.md and docs/concepts.md wording about attachments now holds.
-- [x] 3.2 Check once with a real private-repo screenshot, then run `cargo test` and `cargo clippy -- -D warnings`.
+- [ ] 3.2 Check once with a real private-repo screenshot (not yet done; needs a person with a private repo), then run `cargo test` and `cargo clippy -- -D warnings`.
