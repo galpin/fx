@@ -219,6 +219,9 @@ fn main() {
         }
         (Some("issue"), Some("create")) => {
             let title = flag(&args, "--title").unwrap_or_else(|| fail("no title"));
+            if title.contains("[fail]") {
+                fail("could not create the issue");
+            }
             let body = (flag(&args, "--body-file") == Some("-"))
                 .then(stdin)
                 .unwrap_or_default();

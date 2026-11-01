@@ -1,14 +1,14 @@
 use crate::acp::{self, Reply};
 use crate::bot::{self, Ended, Job};
 use crate::gh::{Issue, Phase};
-use crate::parent::{self, Outline};
+use crate::parent::{self, Later, Outline};
 use crate::report::{Outcome, Role, Stage};
 use crate::ui::Driver;
-use crate::{Ctx, log, out, roles, triage};
-use anyhow::{Result, anyhow, bail};
+use crate::{Ctx, drive, log, out, roles, triage};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -75,9 +75,20 @@ pub struct Breakdown {
     pub decided: Vec<String>,
     pub next: Vec<Item>,
     pub later: Vec<Item>,
+    // Changes to waiting filed sub-issues, held until they are filed.
+    pub edits: BTreeMap<u64, Edit>,
+    pub removals: BTreeSet<u64>,
     drafts: u32,
     lines: u32,
 }
+
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct Edit {
+    pub title: Option<String>,
+    pub body: Option<String>,
+}
+
+type Filed = [(Issue, &'static str)];
 
 // What a reply's actions did: its text before them, each applied action as shown, and why each
 // other was refused.
@@ -109,7 +120,7 @@ impl Breakdown {
 
     // Applies the actions in the reply's json block in order. Err when the block is missing or
     // does not parse, and then nothing is applied.
-    pub fn apply(&mut self, reply: &str) -> Result<Applied, String> {
+    pub fn apply(&mut self, reply: &str, filed: &Filed) -> Result<Applied, String> {
         let (text, block) = bot::json_block(reply)?;
         let Actions { actions } = serde_json::from_str(&block).map_err(|e| e.to_string())?;
         let mut applied = Applied {
@@ -117,7 +128,7 @@ impl Breakdown {
             ..Applied::default()
         };
         for action in &actions {
-            match self.act(action) {
+            match self.act(action, filed) {
                 Ok(shown) => applied.actions.push(shown),
                 Err(reason) => applied.refused.push(reason),
             }
@@ -125,7 +136,7 @@ impl Breakdown {
         Ok(applied)
     }
 
-    fn act(&mut self, action: &Action) -> Result<Value, String> {
+    fn act(&mut self, action: &Action, filed: &Filed) -> Result<Value, String> {
         let mut shown = serde_json::to_value(action).expect("an action serialises");
         match action {
             Action::AddIssue {
@@ -144,10 +155,21 @@ impl Breakdown {
                 shown["id"] = json!(item.id);
                 self.insert(*list, item, *position);
             }
-            Action::RemoveIssue { id } => {
-                self.take(id)?;
-            }
+            Action::RemoveIssue { id } => match waiting(id, filed)? {
+                Some(number) => {
+                    self.edits.remove(&number);
+                    self.removals.insert(number);
+                }
+                None => {
+                    self.take(id)?;
+                }
+            },
             Action::MoveIssue { id, list, position } => {
+                if id.starts_with('#') {
+                    return Err(format!(
+                        "{id} is filed, and filed sub-issues are not in Next or Later"
+                    ));
+                }
                 let (from, mut item) = self.take(id)?;
                 if from != *list {
                     item.id = self.id(*list);
@@ -162,7 +184,15 @@ impl Breakdown {
                 summary,
                 note,
             } => {
-                check(id)?;
+                if let Some(number) = waiting(id, filed)? {
+                    if note.is_some() {
+                        return Err(format!("{id} is filed and has no note"));
+                    }
+                    let edit = self.edits.entry(number).or_default();
+                    edit.title = title.clone().or(edit.title.take());
+                    edit.body = summary.clone().or(edit.body.take());
+                    return Ok(shown);
+                }
                 let item = self
                     .next
                     .iter_mut()
@@ -215,7 +245,6 @@ impl Breakdown {
     }
 
     fn take(&mut self, id: &str) -> Result<(List, Item), String> {
-        check(id)?;
         for list in [List::Next, List::Later] {
             let items = self.list(list);
             if let Some(at) = items.iter().position(|i| i.id == id) {
@@ -226,14 +255,20 @@ impl Breakdown {
     }
 }
 
-// What an item's state allows. Drafts and Later lines allow everything.
-fn check(id: &str) -> Result<(), String> {
-    if id.starts_with('#') {
-        return Err(format!(
-            "{id} is filed, and filed sub-issues cannot be changed yet"
-        ));
+// The number of the filed sub-issue `id` names, if it names one that may change; None for a
+// draft or a Later line, which always may.
+fn waiting(id: &str, filed: &Filed) -> Result<Option<u64>, String> {
+    let Some(number) = id.strip_prefix('#') else {
+        return Ok(None);
+    };
+    let found = filed
+        .iter()
+        .find(|(sub, _)| sub.number.to_string() == number);
+    match found {
+        None => Err(missing(id)),
+        Some((sub, "waiting")) => Ok(Some(sub.number)),
+        Some((_, state)) => Err(format!("{id} is {state}")),
     }
-    Ok(())
 }
 
 fn missing(id: &str) -> String {
@@ -267,6 +302,7 @@ struct State {
     messages: Vec<Value>,
     breakdown: Breakdown,
     filed: Vec<(Issue, &'static str)>,
+    notes: Vec<String>,
 }
 
 // One explorer conversation on a parent, run on a thread of its own. The handlers read its state
@@ -302,20 +338,23 @@ impl Session {
 
     pub fn state(&self) -> Value {
         let state = self.lock();
+        let breakdown = &state.breakdown;
         let filed: Vec<Value> = state
             .filed
             .iter()
             .map(|(sub, sub_state)| {
+                let edit = breakdown.edits.get(&sub.number);
                 json!({
                     "id": format!("#{}", sub.number),
                     "number": sub.number,
-                    "title": sub.title,
+                    "title": edit.and_then(|e| e.title.as_ref()).unwrap_or(&sub.title),
                     "state": sub_state,
-                    "readOnly": true,
+                    "readOnly": *sub_state != "waiting",
+                    "edited": edit.is_some(),
+                    "removed": breakdown.removals.contains(&sub.number),
                 })
             })
             .collect();
-        let breakdown = &state.breakdown;
         json!({
             "busy": state.busy,
             "activity": state.activity,
@@ -341,9 +380,13 @@ impl Session {
         let filed = filed(ctx, number);
         let refused = {
             let mut state = self.lock();
-            let applied = state
-                .breakdown
-                .apply(&reply.text)
+            let State {
+                breakdown,
+                filed: known,
+                ..
+            } = &mut *state;
+            let applied = breakdown
+                .apply(&reply.text, known)
                 .unwrap_or_else(|error| Applied {
                     text: reply.text.clone(),
                     refused: vec![format!("no action was applied: {error}")],
@@ -366,13 +409,134 @@ impl Session {
         let Ok(Input::Message(text)) = input.recv() else {
             return None;
         };
-        if refused.is_empty() {
+        let mut told = std::mem::take(&mut self.lock().notes);
+        if !refused.is_empty() {
+            let reasons: String = refused.iter().map(|r| format!("- {r}\n")).collect();
+            told.push(format!(
+                "factory did not apply all of your last reply's actions:\n{reasons}End each reply with one fenced json block of actions."
+            ));
+        }
+        if told.is_empty() {
             return Some(text);
         }
-        let reasons: String = refused.iter().map(|r| format!("- {r}\n")).collect();
         Some(format!(
-            "factory did not apply all of your last reply's actions:\n{reasons}End each reply with one fenced json block of actions.\n\nThe person's message:\n\n{text}"
+            "{}\n\nThe person's message:\n\n{text}",
+            told.join("\n\n")
         ))
+    }
+
+    // Files the breakdown on a thread of its own and returns at once; the state says "Filing"
+    // until it ends.
+    pub fn file(self: &Arc<Self>, driver: &Arc<Driver>, number: u64) -> Result<()> {
+        {
+            let mut state = self.lock();
+            if state.busy {
+                return Err(Busy.into());
+            }
+            state.busy = true;
+            state.activity = Some("Filing".into());
+        }
+        let (owner, session) = (driver.clone(), self.clone());
+        let thread = std::thread::spawn(move || {
+            let ctx = &owner.ctx;
+            let mut lines = Vec::new();
+            let result = out::with_issue(number, || session.file_steps(ctx, number, &mut lines));
+            if let Err(e) = result {
+                lines.push(format!("Filing stopped: {e:#}"));
+            }
+            let filed = filed(ctx, number);
+            let mut state = session.lock();
+            if let Ok(filed) = filed {
+                state.filed = filed;
+            }
+            let text = lines.join("\n");
+            state
+                .messages
+                .push(json!({ "from": "factory", "text": text }));
+            state
+                .notes
+                .push(format!("factory filed the breakdown:\n{text}"));
+            state.busy = false;
+            state.activity = None;
+        });
+        driver.explored(thread);
+        Ok(())
+    }
+
+    // Each line says what was done; the first error stops the rest.
+    fn file_steps(&self, ctx: &Ctx, number: u64, lines: &mut Vec<String>) -> Result<()> {
+        let (drafts, outline, edits, removals) = {
+            let state = self.lock();
+            let b = &state.breakdown;
+            let outline = Outline {
+                outcome: b.outcome.clone(),
+                decided: b.decided.clone(),
+                later: b
+                    .later
+                    .iter()
+                    .map(|i| Later {
+                        title: i.title.clone(),
+                        note: i.note.clone(),
+                    })
+                    .collect(),
+            };
+            (b.next.clone(), outline, b.edits.clone(), b.removals.clone())
+        };
+        let mut triage_these = Vec::new();
+        for draft in &drafts {
+            let new = ctx
+                .gh
+                .create_issue(&draft.title, draft.summary.as_deref().unwrap_or_default())?;
+            ctx.gh.add_sub_issue(number, new).with_context(|| {
+                format!(
+                    "#{new} was created for {} but not attached to #{number}",
+                    draft.id
+                )
+            })?;
+            self.lock().breakdown.next.retain(|i| i.id != draft.id);
+            lines.push(format!("{} is now #{new}.", draft.id));
+            triage_these.push(new);
+        }
+        let parent = ctx.gh.view(number)?;
+        let body = parent::render(&outline, &parent.body);
+        if body != parent.body {
+            ctx.gh.edit_body(number, &body)?;
+        }
+        lines.push("The outline and the Later lines are written to the parent.".into());
+        for (sub, change) in edits
+            .iter()
+            .map(|(n, e)| (*n, Some(e)))
+            .chain(removals.iter().map(|n| (*n, None)))
+        {
+            let sub_issue = ctx.gh.view(sub)?;
+            let now = parent::state(&sub_issue, &ctx.log.events(sub)?);
+            if now != Some("waiting") {
+                let now = now.unwrap_or("closed");
+                lines.push(format!(
+                    "#{sub} is {now} now, so its change was not applied."
+                ));
+            } else if let Some(edit) = change {
+                if let Some(title) = &edit.title {
+                    ctx.gh.edit_title(sub, title)?;
+                }
+                if let Some(body) = &edit.body {
+                    ctx.gh.edit_body(sub, body)?;
+                }
+                lines.push(format!("#{sub} is edited."));
+                triage_these.push(sub);
+            } else {
+                drive::close(ctx, sub)?;
+                lines.push(format!("#{sub} is closed as not planned."));
+            }
+            let mut state = self.lock();
+            state.breakdown.edits.remove(&sub);
+            state.breakdown.removals.remove(&sub);
+        }
+        for sub in triage_these {
+            out::with_issue(sub, || triage::triage(ctx, sub))?;
+            lines.push(format!("#{sub} is triaged."));
+        }
+        Ok(())
     }
 }
 
@@ -601,10 +765,13 @@ mod tests {
     fn actions_apply_in_order() {
         let mut breakdown = Breakdown::default();
         let applied = breakdown
-            .apply(&reply(json!([
-                add("next", "One"),
-                { "tool": "move_issue", "id": "d1", "list": "later", "position": 0 },
-            ])))
+            .apply(
+                &reply(json!([
+                    add("next", "One"),
+                    { "tool": "move_issue", "id": "d1", "list": "later", "position": 0 },
+                ])),
+                &[],
+            )
             .unwrap();
         assert!(breakdown.next.is_empty());
         assert_eq!(ids(&breakdown.later), ["l1"]);
@@ -618,11 +785,14 @@ mod tests {
     fn a_draft_id_is_never_reused() {
         let mut breakdown = Breakdown::default();
         breakdown
-            .apply(&reply(json!([
-                add("next", "One"),
-                { "tool": "remove_issue", "id": "d1" },
-                add("next", "Two"),
-            ])))
+            .apply(
+                &reply(json!([
+                    add("next", "One"),
+                    { "tool": "remove_issue", "id": "d1" },
+                    add("next", "Two"),
+                ])),
+                &[],
+            )
             .unwrap();
         assert_eq!(ids(&breakdown.next), ["d2"]);
     }
@@ -638,7 +808,7 @@ mod tests {
             }],
         });
         breakdown
-            .apply(&reply(json!([add("later", "New")])))
+            .apply(&reply(json!([add("later", "New")])), &[])
             .unwrap();
         assert_eq!(ids(&breakdown.later), ["l1", "l2"]);
     }
@@ -647,12 +817,15 @@ mod tests {
     fn a_position_places_the_item_and_one_past_the_end_appends() {
         let mut breakdown = Breakdown::default();
         breakdown
-            .apply(&reply(json!([
-                add("next", "A"),
-                add("next", "B"),
-                { "tool": "add_issue", "list": "next", "title": "C", "position": 0 },
-                { "tool": "move_issue", "id": "d1", "list": "next", "position": 9 },
-            ])))
+            .apply(
+                &reply(json!([
+                    add("next", "A"),
+                    add("next", "B"),
+                    { "tool": "add_issue", "list": "next", "title": "C", "position": 0 },
+                    { "tool": "move_issue", "id": "d1", "list": "next", "position": 9 },
+                ])),
+                &[],
+            )
             .unwrap();
         assert_eq!(ids(&breakdown.next), ["d3", "d2", "d1"]);
         assert_eq!(breakdown.next[0].summary.as_deref(), Some(""));
@@ -662,11 +835,14 @@ mod tests {
     fn a_later_line_moved_to_next_becomes_a_draft() {
         let mut breakdown = Breakdown::default();
         breakdown
-            .apply(&reply(json!([
-                add("later", "A"),
-                { "tool": "move_issue", "id": "l1", "list": "next" },
-                { "tool": "edit_issue", "id": "d1", "summary": "now", "note": "first" },
-            ])))
+            .apply(
+                &reply(json!([
+                    add("later", "A"),
+                    { "tool": "move_issue", "id": "l1", "list": "next" },
+                    { "tool": "edit_issue", "id": "d1", "summary": "now", "note": "first" },
+                ])),
+                &[],
+            )
             .unwrap();
         assert!(breakdown.later.is_empty());
         let draft = &breakdown.next[0];
@@ -684,20 +860,17 @@ mod tests {
     fn an_unknown_or_filed_item_is_refused_and_the_rest_apply() {
         let mut breakdown = Breakdown::default();
         let applied = breakdown
-            .apply(&reply(json!([
-                { "tool": "remove_issue", "id": "d9" },
-                { "tool": "edit_issue", "id": "#147", "title": "x" },
-                add("next", "One"),
-                { "tool": "set_outline", "outcome": "Done", "decided": ["a"] },
-            ])))
+            .apply(
+                &reply(json!([
+                    { "tool": "remove_issue", "id": "d9" },
+                    { "tool": "edit_issue", "id": "#147", "title": "x" },
+                    add("next", "One"),
+                    { "tool": "set_outline", "outcome": "Done", "decided": ["a"] },
+                ])),
+                &[],
+            )
             .unwrap();
-        assert_eq!(
-            applied.refused,
-            [
-                "there is no d9",
-                "#147 is filed, and filed sub-issues cannot be changed yet"
-            ]
-        );
+        assert_eq!(applied.refused, ["there is no d9", "there is no #147"]);
         assert_eq!(ids(&breakdown.next), ["d1"]);
         assert_eq!(
             (breakdown.outcome.as_str(), breakdown.decided.len()),
@@ -705,16 +878,129 @@ mod tests {
         );
     }
 
+    fn sub(number: u64, state: &'static str) -> (Issue, &'static str) {
+        let issue = serde_json::from_value(json!({
+            "number": number, "title": "t", "url": "u", "labels": [],
+        }))
+        .unwrap();
+        (issue, state)
+    }
+
+    fn act(breakdown: &mut Breakdown, actions: Value, filed: &Filed) -> Applied {
+        breakdown.apply(&reply(actions), filed).unwrap()
+    }
+
+    #[test]
+    fn a_later_line_may_be_added_edited_reordered_promoted_and_removed() {
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                add("later", "A"),
+                add("later", "B"),
+                { "tool": "edit_issue", "id": "l1", "title": "A2", "note": "n" },
+                { "tool": "move_issue", "id": "l2", "list": "later", "position": 0 },
+                { "tool": "move_issue", "id": "l1", "list": "next" },
+                { "tool": "remove_issue", "id": "l2" },
+            ]),
+            &[],
+        );
+        assert!(applied.refused.is_empty(), "{:?}", applied.refused);
+        assert!(breakdown.later.is_empty());
+        assert_eq!(breakdown.next[0].title, "A2");
+    }
+
+    #[test]
+    fn a_draft_may_be_edited_and_removed() {
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                add("next", "A"),
+                add("next", "B"),
+                { "tool": "edit_issue", "id": "d1", "summary": "new" },
+                { "tool": "remove_issue", "id": "d2" },
+            ]),
+            &[],
+        );
+        assert!(applied.refused.is_empty());
+        assert_eq!(ids(&breakdown.next), ["d1"]);
+        assert_eq!(breakdown.next[0].summary.as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn a_waiting_filed_sub_issue_may_be_edited_and_removed_as_pending() {
+        let filed = [sub(147, "waiting"), sub(148, "waiting")];
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                { "tool": "edit_issue", "id": "#147", "title": "New" },
+                { "tool": "edit_issue", "id": "#147", "summary": "Body" },
+                { "tool": "edit_issue", "id": "#148", "title": "Gone" },
+                { "tool": "remove_issue", "id": "#148" },
+            ]),
+            &filed,
+        );
+        assert!(applied.refused.is_empty(), "{:?}", applied.refused);
+        assert_eq!(
+            breakdown.edits[&147],
+            Edit {
+                title: Some("New".into()),
+                body: Some("Body".into())
+            }
+        );
+        assert!(!breakdown.edits.contains_key(&148));
+        assert_eq!(breakdown.removals.iter().collect::<Vec<_>>(), [&148]);
+    }
+
+    #[test]
+    fn a_queued_running_or_merged_sub_issue_is_refused_with_its_state() {
+        let filed = [sub(1, "queued"), sub(2, "running"), sub(3, "merged")];
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                { "tool": "edit_issue", "id": "#1", "title": "x" },
+                { "tool": "remove_issue", "id": "#2" },
+                { "tool": "edit_issue", "id": "#3", "title": "x" },
+                { "tool": "move_issue", "id": "#1", "list": "later" },
+            ]),
+            &filed,
+        );
+        assert_eq!(
+            applied.refused[..3],
+            ["#1 is queued", "#2 is running", "#3 is merged"]
+        );
+        assert_eq!(applied.refused.len(), 4);
+        assert!(breakdown.edits.is_empty() && breakdown.removals.is_empty());
+    }
+
+    #[test]
+    fn a_sub_issue_closed_without_merging_is_unknown() {
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([{ "tool": "edit_issue", "id": "#147", "title": "x" }]),
+            &[],
+        );
+        assert_eq!(applied.refused, ["there is no #147"]);
+    }
+
     #[test]
     fn a_missing_or_malformed_block_applies_nothing() {
         let mut breakdown = Breakdown::default();
         assert_eq!(
-            breakdown.apply("No block.").unwrap_err(),
+            breakdown.apply("No block.", &[]).unwrap_err(),
             "no fenced json block"
         );
         let unknown = reply(json!([add("next", "One"), { "tool": "file_issue" }]));
-        assert!(breakdown.apply(&unknown).is_err());
-        assert!(breakdown.apply("```json\n{\"actions\": [\n```").is_err());
+        assert!(breakdown.apply(&unknown, &[]).is_err());
+        assert!(
+            breakdown
+                .apply("```json\n{\"actions\": [\n```", &[])
+                .is_err()
+        );
         assert!(breakdown.next.is_empty());
     }
 }

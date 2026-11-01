@@ -2,7 +2,7 @@
 
 ### Requirement: The Explore workspace
 
-The Explore workspace SHALL poll `GET /api/issues/{n}/explore` every second while `busy` and every five seconds otherwise. Its header SHALL show the issue link and title, "Exploring", "explorer · {model} · ${usd}", **File and triage N issues** (N the Next drafts), and Close. The button SHALL call `POST /api/issues/{n}/explore/file`, and SHALL be disabled while `busy` and when there is nothing to file: no drafts, no pending change and no edited Later line. Its tabs SHALL be Chat, Outline and Terminal; Terminal SHALL be the project shell and start the first time it shows. The Breakdown panel SHALL mark a pending edited sub-issue "edited" and strike through a pending removed one. A filed sub-issue that is not waiting SHALL show its state and no way to change it.
+The Explore workspace SHALL poll `GET /api/issues/{n}/explore` every second while `busy` and every five seconds otherwise. Its header SHALL show the issue link and title, "Exploring", "explorer · {model} · ${usd}", **File and triage N issues** (N the Next drafts), and Close. The button SHALL call `POST /api/issues/{n}/explore/file`, and SHALL be disabled while `busy`. Its tabs SHALL be Chat, Outline and Terminal; Terminal SHALL be the project shell and start the first time it shows. The Breakdown panel SHALL mark a pending edited sub-issue "edited" and strike through a pending removed one. A filed sub-issue that is not waiting SHALL show its state and no way to change it.
 
 #### Scenario: Filing
 - **WHEN** a person presses File and triage 3 issues

@@ -6,11 +6,11 @@ export type Action = {
   position?: number | null
 }
 
-export type Message = { from: 'you' | 'explorer'; text: string; actions?: Action[]; refused?: string[] }
+export type Message = { from: 'you' | 'explorer' | 'factory'; text: string; actions?: Action[]; refused?: string[] }
 
 export type Draft = { id: string; title: string; summary?: string; note: string | null }
 
-export type Filed = { id: string; number: number; title: string; state: string }
+export type Filed = { id: string; number: number; title: string; state: string; readOnly: boolean; edited: boolean; removed: boolean }
 
 export type Explore = {
   busy: boolean

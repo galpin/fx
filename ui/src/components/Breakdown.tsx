@@ -2,12 +2,12 @@ import { lastChanged, type Draft, type Explore } from '@/lib/explore'
 
 const drafts = (n: number) => `${n} ${n === 1 ? 'draft' : 'drafts'}`
 
-type Row = { key: string; title: string; note: string | null; trail?: string; changed?: boolean; dashed?: boolean }
+type Row = { key: string; title: string; note: string | null; trail?: string; changed?: boolean; dashed?: boolean; removed?: boolean }
 
 export function Breakdown({ explore }: { explore: Explore }) {
   const changed = lastChanged(explore.messages)
   const row = (d: Draft, dashed = false): Row => ({ key: d.id, title: d.title, note: d.note, changed: d.id === changed, dashed })
-  const filed: Row[] = explore.filed.map((f) => ({ key: f.id, title: f.title, note: null, trail: `${f.id} · ${f.state}` }))
+  const filed: Row[] = explore.filed.map((f) => ({ key: f.id, title: f.title, note: null, trail: `${f.id} · ${f.state}${f.edited ? ' · edited' : ''}`, removed: f.removed }))
   const next = [...filed, ...explore.next.map((d) => row(d))]
   const later = explore.later.map((d) => row(d, true))
   return (
@@ -36,7 +36,7 @@ function Group({ title, rows, from }: { title: string; rows: Row[]; from: number
           >
             <span className="w-4 shrink-0 text-xs text-muted-foreground tabular-nums">{from + at}</span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span>{r.title}</span>
+              <span className={r.removed ? 'line-through' : ''}>{r.title}</span>
               {(r.note || r.trail) && <span className="text-xs text-muted-foreground">{r.note ?? r.trail}</span>}
             </span>
           </li>

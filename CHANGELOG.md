@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- File and triage in the Explore chat files the drafts as sub-issues of the parent, writes the outline and Later lines to its body, applies edits and removals to waiting sub-issues and triages each new or edited issue. Sub-issues that are queued, running or merged can't be changed. (#150)
 - `fx ui` can talk a parent through in an Explore chat: Explore opens a workspace where you send messages to the explorer, see each reply's added, removed, moved and edited drafts, and watch the breakdown of Next drafts and Later lines change. Closing the chat asks first when drafts are unfiled. File and triage is shown but not yet usable. (#149)
 - The explorer, a read-only bot that talks a big issue through with you and keeps a breakdown of it into sub-issues. `fx roles` lists it, `fx ui` runs one session with it per parent for the Explore chat to come, and `fx costs` shows each session as an explore attempt on the parent. Starting Explore on an issue makes it a parent, and is refused while the issue has a change. (#148)
 - `fx ui` shows an explored parent in Issues: the backlog stays flat, a sub-issue says which parent it is part of and a parent shows its progress, and its reader shows progress, cost, outline, sub-issues and later lines. Running and Queue rows of a sub-issue say which parent they belong to. (#147)
