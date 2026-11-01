@@ -1628,6 +1628,49 @@ fn the_first_filing_creates_the_parent_and_then_files_its_drafts_under_it() {
 }
 
 #[test]
+fn a_parent_left_unlabelled_is_labelled_on_the_next_filing_before_any_draft_is_filed() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([
+        {
+            "when": "There is no issue yet",
+            "reply": actions("Plan.", json!([
+                { "tool": "set_title", "title": "Plan" },
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "a" },
+            ]))
+        },
+        triaged_ready(),
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    call(&http, &base, &token, "POST", "/api/explore");
+    draft_settled(&http, &base, &token, "d1", 1);
+    sandbox.known_label("fx: parent", false);
+
+    call(&http, &base, &token, "POST", "/api/explore/d1/file");
+    let state = draft_settled(&http, &base, &token, "d1", 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert!(
+        text.contains("#1 is not labelled `fx: parent` yet"),
+        "{text}"
+    );
+    assert_eq!(state["number"], 1);
+    assert_eq!(state["next"].as_array().unwrap().len(), 1);
+    assert_eq!(sandbox.labels(1), Vec::<String>::new());
+
+    sandbox.known_label("fx: parent", true);
+    call(&http, &base, &token, "POST", "/api/issues/1/explore/file");
+    let state = settled_on(&http, &base, &token, 1, 3);
+    let text = state["messages"][2]["text"].as_str().unwrap();
+    assert!(text.contains("d1 is now #2"), "{text}");
+    assert_eq!(sandbox.labels(1), ["fx: parent"]);
+    let creates = gh_calls(&sandbox)
+        .iter()
+        .filter(|c| c.starts_with("issue create"))
+        .count();
+    assert_eq!(creates, 2);
+}
+
+#[test]
 fn filing_with_no_title_creates_nothing_and_with_no_drafts_creates_only_the_parent() {
     let sandbox = Sandbox::new(json!([]));
     sandbox.script(json!([

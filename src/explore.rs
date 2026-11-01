@@ -363,6 +363,7 @@ struct State {
     notes: Vec<String>,
     draft: Option<u32>,
     transcript: Option<PathBuf>,
+    unlabelled: bool,
 }
 
 // One explorer conversation on a parent, run on a thread of its own. The handlers read its state
@@ -538,37 +539,58 @@ impl Session {
     }
 
     // The parent's number, creating the parent first for an exploration that has none. The number
-    // is kept as soon as the issue exists, so a failed step after it never makes a second parent.
+    // is kept as soon as the issue exists, so a failed step after it never makes a second parent,
+    // and the label is tried again on each filing until it is on.
     fn parent(self: &Arc<Self>, driver: &Driver, lines: &mut Vec<String>) -> Result<u64> {
         let ctx = &driver.ctx;
-        let (title, outline, transcript) = {
+        let (parent, title, outline, transcript) = {
             let state = self.lock();
-            if let Some(number) = state.breakdown.parent {
-                return Ok(number);
-            }
             let b = &state.breakdown;
-            (b.title.clone(), b.outline(), state.transcript.clone())
+            match b.parent {
+                Some(number) if !state.unlabelled => return Ok(number),
+                parent => (
+                    parent,
+                    b.title.clone(),
+                    b.outline(),
+                    state.transcript.clone(),
+                ),
+            }
         };
-        if title.is_empty() {
-            bail!("the parent has no title yet; ask the explorer to propose one with set_title");
-        }
-        let number = ctx.gh.create_issue(&title, &parent::render(&outline, ""))?;
-        self.lock().breakdown.parent = Some(number);
-        explores(driver).insert(Key::Issue(number), self.clone());
-        lines.push(format!("#{number} is created as the parent."));
+        let number = match parent {
+            Some(number) => number,
+            None => {
+                if title.is_empty() {
+                    bail!(
+                        "the parent has no title yet; ask the explorer to propose one with set_title"
+                    );
+                }
+                let number = ctx.gh.create_issue(&title, &parent::render(&outline, ""))?;
+                {
+                    let mut state = self.lock();
+                    state.breakdown.parent = Some(number);
+                    state.unlabelled = true;
+                }
+                explores(driver).insert(Key::Issue(number), self.clone());
+                lines.push(format!("#{number} is created as the parent."));
+                if let Some(from) = transcript {
+                    let attempt = bot::next_attempt(ctx, number)?;
+                    let to = ctx
+                        .project
+                        .transcript(number, &format!("{attempt}-explore"))?;
+                    std::fs::rename(&from, &to)?;
+                    self.lock().transcript = Some(to);
+                }
+                number
+            }
+        };
         ctx.gh
             .label(number, Some(Phase::Parent), false, &[], &[])
             .with_context(|| {
-                format!("#{number} was created but not labelled; add `fx: parent` to it on GitHub")
+                format!(
+                    "#{number} is not labelled `fx: parent` yet; File and triage again to label it"
+                )
             })?;
-        if let Some(from) = transcript {
-            let attempt = bot::next_attempt(ctx, number)?;
-            let to = ctx
-                .project
-                .transcript(number, &format!("{attempt}-explore"))?;
-            std::fs::rename(&from, &to)?;
-            self.lock().transcript = Some(to);
-        }
+        self.lock().unlabelled = false;
         Ok(number)
     }
 
