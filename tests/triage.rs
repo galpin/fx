@@ -747,6 +747,7 @@ fn a_screenshot_reaches_the_triager_as_a_file_and_the_issue_keeps_its_link() {
         .unwrap()
         .unwrap()
         .path();
+    assert_eq!(file.extension().unwrap(), "png");
     assert!(
         transcript.contains(&format!("![shot]({})", file.display())),
         "{transcript}"

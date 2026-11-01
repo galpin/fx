@@ -214,12 +214,18 @@ pub fn issue_text_with_images(ctx: &Ctx, issue: &Issue) -> String {
     link_images(&issue_text(issue), |url| {
         let mut hasher = DefaultHasher::new();
         url.hash(&mut hasher);
-        let path = dir.join(format!("{:016x}", hasher.finish()));
-        if !path.exists() {
-            fs::create_dir_all(&dir)?;
-            gh::download_image(url, &path)?;
+        let name = format!("{:016x}", hasher.finish());
+        let saved = gh::IMAGE_EXTENSIONS
+            .iter()
+            .map(|extension| dir.join(&name).with_extension(extension))
+            .find(|path| path.exists());
+        match saved {
+            Some(path) => Ok(path),
+            None => {
+                fs::create_dir_all(&dir)?;
+                gh::download_image(url, &dir, &name)
+            }
         }
-        Ok(path)
     })
 }
 
