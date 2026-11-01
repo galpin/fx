@@ -183,6 +183,7 @@ fn main() {
         args.first().map(String::as_str),
         args.get(1).map(String::as_str),
     ) {
+        (Some("auth"), Some("token")) => println!("fake-token"),
         (Some("auth"), Some("status")) => {
             if env::var_os("FAKE_GH_SIGNED_OUT").is_some() {
                 fail("You are not logged into any GitHub hosts.");

@@ -531,7 +531,10 @@ impl Steps<'_> {
     }
 
     fn prompt(&self, role: Role, more: &[(&str, String)]) -> Result<String> {
-        let (number, issue) = (self.number.to_string(), triage::issue_text(self.issue));
+        let (number, issue) = (
+            self.number.to_string(),
+            triage::issue_text_with_images(self.ctx, self.issue),
+        );
         let skills = bot::skill_list(self.ctx, role)?;
         let design = match &self.change.proposal {
             Some(p) => format!(

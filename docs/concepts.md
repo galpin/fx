@@ -549,7 +549,7 @@ Where the remaining skills go:
 Triage decides what gets proposed, so it is worth a skill of factory's own: `triage-issue`, inspired by benny's `triage-issue-reports`. It stays cheap: it reads and it may search, but it never runs code or reproduces a bug. Reproducing is the proposer's job.
 
 What it takes from benny:
-- **It reads the whole report** before deciding: the body, every comment and every attachment. That includes screenshots and logs. If an attachment can't be read, it says so and never guesses what it shows.
+- **It reads the whole report** before deciding: the body, every comment and every image attached to them, saved as a file it can open. If an image can't be read, it says so and never guesses what it shows.
 - **It uses the evidence already there** before asking for more.
 - **It traces the cause, within a limit.** With `how`, it follows the path from the reported action to the result. It doesn't need the root cause. It needs enough to tell a bug from intended behaviour, and to tell the proposer where to look. It labels facts and guesses separately.
 - **It classifies:** bug, performance, feature, question or chore. When it can't tell a bug from a feature, it asks one focused question.

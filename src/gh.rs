@@ -1,7 +1,9 @@
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::env;
-use std::io::Write;
+use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
@@ -466,6 +468,67 @@ impl Gh {
     }
 }
 
+pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "jpg", "gif", "webp"];
+
+// Saves the image at `url` in `dir` as `name` plus the extension of its format, with the
+// person's gh login, and removes it again unless it is a PNG, JPEG, GIF or WebP.
+pub fn download_image(url: &str, dir: &Path, name: &str) -> Result<PathBuf> {
+    let path = dir.join(name);
+    let path = path.as_path();
+    let token = gh(&["auth", "token"], None)?;
+    let config = format!("header = \"Authorization: Bearer {}\"\n", token.trim());
+    let mut child = Command::new("curl")
+        .args([
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--location",
+            "--config",
+            "-",
+            "--output",
+        ])
+        .arg(path)
+        .arg(url)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("running curl; install curl to let agents read images")?;
+    child
+        .stdin
+        .take()
+        .context("curl has no stdin")?
+        .write_all(config.as_bytes())?;
+    let out = child.wait_with_output()?;
+    if !out.status.success() {
+        let _ = fs::remove_file(path);
+        bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    let mut head = [0; 12];
+    let read = File::open(path)?.read(&mut head)?;
+    let Some(extension) = image_extension(&head[..read]) else {
+        fs::remove_file(path)?;
+        bail!("it is not a PNG, JPEG, GIF or WebP image");
+    };
+    let named = path.with_extension(extension);
+    fs::rename(path, &named)?;
+    Ok(named)
+}
+
+fn image_extension(head: &[u8]) -> Option<&'static str> {
+    if head.starts_with(b"\x89PNG") {
+        Some("png")
+    } else if head.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("jpg")
+    } else if head.starts_with(b"GIF8") {
+        Some("gif")
+    } else if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP") {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
 const MERGE_RETRIES: u32 = 3;
 const TRANSIENT_MERGE_REFUSAL: &str = "is not mergeable (mergePullRequest)";
 
@@ -518,4 +581,20 @@ fn gh(args: &[&str], input: Option<&str>) -> Result<String> {
         );
     }
     Ok(String::from_utf8(out.stdout)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::image_extension;
+
+    #[test]
+    fn names_image_formats_by_their_first_bytes() {
+        assert_eq!(image_extension(b"\x89PNG\r\n\x1a\n"), Some("png"));
+        assert_eq!(image_extension(&[0xff, 0xd8, 0xff, 0xe0]), Some("jpg"));
+        assert_eq!(image_extension(b"GIF89a"), Some("gif"));
+        assert_eq!(image_extension(b"RIFF\0\0\0\0WEBPVP8 "), Some("webp"));
+        assert_eq!(image_extension(b"RIFF\0\0\0\0WAVEfmt "), None);
+        assert_eq!(image_extension(b"<!DOCTYPE html>"), None);
+        assert_eq!(image_extension(b""), None);
+    }
 }
