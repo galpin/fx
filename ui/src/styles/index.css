@@ -128,7 +128,7 @@
 
 .md > * + * { margin-top: 12px; }
 .md > :is(h1, h2, h3, h4):not(:first-child) { margin-top: 24px; }
-.md h1, .md h2, .md h3, .md h4 { font-size: 16px; font-weight: 600; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 14px; font-weight: 600; }
 .md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .md ul { list-style: disc; }
 .md ol { list-style: decimal; }
@@ -142,10 +142,6 @@
 .md img { max-width: 100%; }
 .md table { border-collapse: collapse; }
 .md td, .md th { padding: 4px 8px; border: 1px solid var(--border); }
-
-@media (max-width: 1100px) {
-  .activity { position: absolute; right: 0; top: 0; bottom: 0; z-index: 25; box-shadow: var(--shadow-lg); }
-}
 
 .md input[type="checkbox"] { margin: 0 8px 0 0; vertical-align: -1px; accent-color: var(--foreground); }
 .md li:has(> input[type="checkbox"], > p > input[type="checkbox"]) { list-style: none; margin-left: -20px; }

@@ -41,7 +41,7 @@ type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onEx
 
 export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, children }: HeaderProps) {
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-3">
+    <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-2">
       <a
         href={issue?.url}
         target="_blank"
@@ -73,9 +73,9 @@ export function AgentPanel({ run, issue, onExpand, onClose, onDecide, onResume }
   return (
     <aside aria-label="Agent detail" className="flex min-h-0 w-[360px] max-w-full flex-col overflow-y-auto overflow-x-hidden">
       <PanelHeader run={run} issue={issue} expanded={false} onExpand={onExpand} onClose={onClose} />
-      <div className="flex flex-col gap-4 px-4 pb-5 pt-4">
+      <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
         <div className="flex flex-col gap-2">
-          <h2 className="m-0 text-xl font-semibold leading-[1.25] tracking-[-0.015em]">{issue?.title ?? run.branch}</h2>
+          <h2 className="m-0 text-base font-semibold leading-[1.3]">{issue?.title ?? run.branch}</h2>
           <Status run={run} />
         </div>
         <div className="grid grid-cols-5 gap-2">

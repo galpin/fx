@@ -710,6 +710,20 @@ fn edits_an_issue_and_comments_on_it() {
 }
 
 #[test]
+fn shows_the_projects_repo_branch_and_path() {
+    let sandbox = Sandbox::new(json!([]));
+    let (_fx, base, token) = ui(&sandbox);
+    let (status, project) = call(&agent(), &base, &token, "GET", "/api/project");
+    assert_eq!(status, 200, "{project}");
+    assert_eq!(project["repo"], "test/app");
+    assert_eq!(project["branch"], "main");
+    assert!(
+        project["path"].as_str().unwrap().ends_with("/repo"),
+        "{project}"
+    );
+}
+
+#[test]
 fn creates_an_issue() {
     let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Twice" }]));
     sandbox.script(json!([]));

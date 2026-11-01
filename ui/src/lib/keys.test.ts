@@ -75,10 +75,15 @@ test('a plain key does not fire from a text field, N included', () => {
   expect(binding({ n: open }, press('n', false, false))).toBe(open)
 })
 
-test('Cmd+K is reserved: swallowed, and nothing fires', () => {
+test('Cmd+K fires its binding, from a text field too, and other Cmd chords are left alone', () => {
   const calls: string[] = []
-  const e = new FakeKeyboardEvent({ key: 'k', metaKey: true })
-  handleKey({ k: () => calls.push('k') }, e as unknown as KeyboardEvent)
-  expect(calls).toEqual([])
+  const handlers = { 'Meta+k': () => calls.push('bar'), k: () => calls.push('k') }
+  const typing = { closest: () => ({}) }
+  const e = new FakeKeyboardEvent({ key: 'k', metaKey: true }, typing)
+  handleKey(handlers, e as unknown as KeyboardEvent)
+  const copy = new FakeKeyboardEvent({ key: 'c', metaKey: true })
+  handleKey(handlers, copy as unknown as KeyboardEvent)
+  expect(calls).toEqual(['bar'])
   expect(e.defaultPrevented).toBe(true)
+  expect(copy.defaultPrevented).toBe(false)
 })

@@ -1,5 +1,6 @@
 import { Check, MessagesSquare, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Label } from '@/components/Label'
 import { ParentReader, progress } from '@/components/Parent'
 import { Markdown } from '@/components/Markdown'
@@ -44,9 +45,9 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
     <div className="flex min-w-0 flex-[999_1_740px] flex-wrap items-stretch">
       {/* 740px is the backlog's 300px basis plus the issue's 440px. Change all three together. */}
       <nav aria-label="Backlog" className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col border-r border-input @min-[740px]:sticky @min-[740px]:top-0 @min-[740px]:h-[100cqh] @min-[740px]:self-start">
-        <div className="flex flex-col gap-3 px-5 pb-3 pt-5">
+        <div className="flex flex-col gap-3 px-4 pb-3 pt-16">
           <div className="flex items-baseline gap-2">
-            <h2 className="m-0 text-base font-semibold">Backlog</h2>
+            <h2 className="m-0 text-[13px] font-semibold">Backlog</h2>
             <span className="text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
           </div>
           <div className="flex gap-2">
@@ -70,7 +71,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
                   onSelect(i.number)
                 }}
                 aria-current={i.number === current}
-                className={`t-micro grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 border-l-[3px] py-4 pl-[17px] pr-5 text-left transition-[background] hover:bg-muted ${
+                className={`t-micro grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 border-l-[3px] py-3 pl-[13px] pr-4 text-left transition-[background] hover:bg-muted ${
                   i.number === current ? 'border-foreground bg-popover' : 'border-transparent'
                 }`}
               >
@@ -95,7 +96,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             </li>
           ))}
         </ol>
-        {backlog.length === 0 && <p className="m-0 px-5 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
+        {backlog.length === 0 && <p className="m-0 px-4 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
       </nav>
 
       <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-x-clip">
@@ -123,7 +124,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             onExplore={onExplore}
           />
         ) : (
-          <div className="mx-auto max-w-[760px] px-10 py-16 text-muted-foreground">Pick an issue to read it.</div>
+          <div className="mx-auto max-w-[760px] px-6 pt-16 text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
     </div>
@@ -149,8 +150,8 @@ function Composer({ onCancel, onCreate }: { onCancel: () => void; onCreate: (fie
     }
   }
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-10 pb-16 pt-5">
-      <h1 className="m-0 text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">New issue</h1>
+    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-16">
+      <h1 className="m-0 text-xl font-semibold leading-[1.15] tracking-[-0.02em]">New issue</h1>
       <label htmlFor="n-title" className="sr-only">
         Issue title
       </label>
@@ -161,7 +162,7 @@ function Composer({ onCancel, onCreate }: { onCancel: () => void; onCreate: (fie
         placeholder="Title"
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={keys}
-        className="box-border w-full rounded-md border border-input bg-popover px-3 py-2 text-2xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none focus-visible:border-ring"
+        className="box-border w-full rounded-md border border-input bg-popover px-3 py-2 text-xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none focus-visible:border-ring"
       />
       <label htmlFor="n-body" className="sr-only">
         Description, Markdown
@@ -266,7 +267,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-10 pb-16 pt-5">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-16">
       <div className="flex flex-col gap-2 border-b border-input pb-6">
         <span className="text-[13px] text-muted-foreground">
           <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
@@ -284,18 +285,18 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => keys(e, true)}
-                  className="-ml-[11px] box-border min-w-0 flex-1 rounded-md border border-ring bg-popover px-2 py-1 text-2xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none"
+                  className="-ml-[11px] box-border min-w-0 flex-1 rounded-md border border-ring bg-popover px-2 py-1 text-xl font-semibold leading-[1.3] tracking-[-0.02em] outline-none"
                 />
-                <Button size="icon-lg" onClick={save} aria-label="Save" title="Save (Enter)">
+                <Button size="icon" onClick={save} aria-label="Save" title="Save (Enter)">
                   <Check strokeWidth={2} />
                 </Button>
-                <Button variant="outline" size="icon-lg" onClick={() => setEditing(null)} aria-label="Cancel" title="Cancel (Esc)" className="border-input bg-transparent">
+                <Button variant="outline" size="icon" onClick={() => setEditing(null)} aria-label="Cancel" title="Cancel (Esc)" className="border-input bg-transparent">
                   <X strokeWidth={2} />
                 </Button>
               </>
             ) : (
               <>
-                <h1 onClick={() => start('title')} className="m-0 flex-1 cursor-text text-2xl font-semibold leading-[1.15] tracking-[-0.02em]">
+                <h1 onClick={() => start('title')} className="m-0 flex-1 cursor-text text-xl font-semibold leading-[1.15] tracking-[-0.02em]">
                   {issue.title}
                 </h1>
                 <Button variant="ghost" size="icon" onClick={() => start('title')} aria-label="Edit title" className="t-micro text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
@@ -313,10 +314,10 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                 </span>
               ) : (
                 <>
-                  <Button size="lg" onClick={() => onQueue(issue.number)} title="Queue (Q)" className="px-4 text-sm">
+                  <Button onClick={() => onQueue(issue.number)} title="Queue (Q)" className="px-3 text-sm">
                     Queue
                   </Button>
-                  <Button variant="outline" size="lg" onClick={() => onTriage(issue.number)} className="border-input bg-transparent px-4 text-[13px]">
+                  <Button variant="outline" onClick={() => onTriage(issue.number)} className="border-input bg-transparent px-3 text-[13px]">
                     Triage
                   </Button>
                 </>
@@ -327,13 +328,13 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                   <span aria-hidden="true" className={`size-2 rounded-full ${run ? dot(run) : 'bg-foreground'}`} />
                   {runText}
                 </span>
-                <Button size="lg" onClick={onOpenAgents} className="px-4 text-sm">
+                <Button onClick={onOpenAgents} className="px-3 text-sm">
                   Open in Agents
                 </Button>
               </>
             )}
             {issue.parent && (
-              <Button size="lg" onClick={() => onExplore(issue.number)} className="px-4 text-sm">
+              <Button onClick={() => onExplore(issue.number)} className="px-3 text-sm">
                 Explore
               </Button>
             )}
@@ -348,7 +349,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                 <span className="mr-1 text-[13px] text-muted-foreground">
                   Queued · {queuePosition === 0 ? 'next to start' : `position ${queuePosition + 1} of ${queueLength}`}
                 </span>
-                <Button variant="outline" size="lg" onClick={() => onUnqueue(issue.number)} className="border-input bg-transparent px-4 text-[13px]">
+                <Button variant="outline" onClick={() => onUnqueue(issue.number)} className="border-input bg-transparent px-3 text-[13px]">
                   Remove from queue
                 </Button>
               </>
@@ -438,42 +439,44 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
         </div>
         {!issue.live && (
           <div className="flex justify-end">
-            <Button ref={closeButton} variant="ghost" size="lg" onClick={() => setRemoving(true)} className="px-4 text-[13px] text-muted-foreground">
+            <Button ref={closeButton} variant="ghost" onClick={() => setRemoving(true)} className="px-3 text-[13px] text-muted-foreground">
               Close
             </Button>
           </div>
         )}
       </section>
-      {removing && !issue.live && (
-        <div
-          onClick={dismiss}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
-        >
-          <section
-            ref={dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="close-title"
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-input bg-card p-6 shadow-[var(--shadow-lg)]"
+      {removing && !issue.live &&
+        createPortal(
+          <div
+            onClick={dismiss}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
           >
-            <div className="flex flex-col gap-1">
-              <h2 id="close-title" className="text-sm font-semibold">
-                Close this issue?
-              </h2>
-              <p className="text-[13px] text-muted-foreground">It closes on GitHub as not planned.</p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button ref={cancelButton} variant="outline" onClick={dismiss} className="border-input bg-transparent text-[13px]">
-                Cancel
-              </Button>
-              <Button onClick={() => onRemove(issue.number).then((ok) => ok || dismiss())} className="text-[13px]">
-                Close
-              </Button>
-            </div>
-          </section>
-        </div>
-      )}
+            <section
+              ref={dialog}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="close-title"
+              onClick={(e) => e.stopPropagation()}
+              className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-input bg-card p-5 shadow-[var(--shadow-lg)]"
+            >
+              <div className="flex flex-col gap-1">
+                <h2 id="close-title" className="text-sm font-semibold">
+                  Close this issue?
+                </h2>
+                <p className="text-[13px] text-muted-foreground">It closes on GitHub as not planned.</p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button ref={cancelButton} variant="outline" onClick={dismiss} className="border-input bg-transparent text-[13px]">
+                  Cancel
+                </Button>
+                <Button onClick={() => onRemove(issue.number).then((ok) => ok || dismiss())} className="text-[13px]">
+                  Close
+                </Button>
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

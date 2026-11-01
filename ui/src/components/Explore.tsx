@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Breakdown } from '@/components/Breakdown'
 import { ExploreChat } from '@/components/ExploreChat'
 import { Terminal } from '@/components/Terminal'
@@ -64,7 +65,7 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   const close = () => (discarding || drafts > 0 ? setConfirming(true) : onClose())
   return (
     <div role="dialog" aria-label="Explore" className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-3">
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-2">
         {number !== null && (
           <a
             href={url}
@@ -135,42 +136,44 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
           </div>
         )}
       </div>
-      {confirming && (
-        <div
-          onClick={() => setConfirming(false)}
-          onKeyDown={(e) => e.key === 'Escape' && setConfirming(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="explore-close-title"
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-input bg-card p-6 shadow-[var(--shadow-lg)]"
+      {confirming &&
+        createPortal(
+          <div
+            onClick={() => setConfirming(false)}
+            onKeyDown={(e) => e.key === 'Escape' && setConfirming(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
           >
-            {discarding ? (
-              <div className="flex flex-col gap-1">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="explore-close-title"
+              onClick={(e) => e.stopPropagation()}
+              className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-input bg-card p-5 shadow-[var(--shadow-lg)]"
+            >
+              {discarding ? (
+                <div className="flex flex-col gap-1">
+                  <h2 id="explore-close-title" className="text-sm font-semibold">
+                    Discard this exploration?
+                  </h2>
+                  <p className="text-[13px] text-muted-foreground">Nothing is on GitHub yet, so the chat and its breakdown are lost.</p>
+                </div>
+              ) : (
                 <h2 id="explore-close-title" className="text-sm font-semibold">
-                  Discard this exploration?
+                  Close the chat? {drafts} {drafts === 1 ? "draft isn't" : "drafts aren't"} filed and will be lost.
                 </h2>
-                <p className="text-[13px] text-muted-foreground">Nothing is on GitHub yet, so the chat and its breakdown are lost.</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button autoFocus variant="outline" onClick={() => setConfirming(false)} className="border-input bg-transparent text-[13px]">
+                  Keep chatting
+                </Button>
+                <Button onClick={() => onClose().then((ok) => ok || setConfirming(false))} className="text-[13px]">
+                  {discarding ? 'Discard' : 'Close'}
+                </Button>
               </div>
-            ) : (
-              <h2 id="explore-close-title" className="text-sm font-semibold">
-                Close the chat? {drafts} {drafts === 1 ? "draft isn't" : "drafts aren't"} filed and will be lost.
-              </h2>
-            )}
-            <div className="flex justify-end gap-2">
-              <Button autoFocus variant="outline" onClick={() => setConfirming(false)} className="border-input bg-transparent text-[13px]">
-                Keep chatting
-              </Button>
-              <Button onClick={() => onClose().then((ok) => ok || setConfirming(false))} className="text-[13px]">
-                {discarding ? 'Discard' : 'Close'}
-              </Button>
-            </div>
-          </section>
-        </div>
-      )}
+            </section>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

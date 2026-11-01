@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { AddBar } from '@/components/AddBar'
+import { CommandBar } from '@/components/CommandBar'
 import { Explore } from '@/components/Explore'
 import { explore, exploreDraft, exploreFiled } from '@/lib/fixtures'
 
@@ -111,10 +111,10 @@ const openDraft = async (state: typeof exploreDraft) => {
   return { onClose, onParent, view }
 }
 
-it("offers to explore the add bar's text, and closes the bar", () => {
+it("offers to explore the command bar's text, and closes the bar", () => {
   const onExplore = vi.fn()
   const onClose = vi.fn()
-  render(<AddBar issues={[]} mode="add" reload={async () => {}} onClose={onClose} onExplore={onExplore} />)
+  render(<CommandBar open onOpen={vi.fn()} issues={[]} reload={async () => {}} onClose={onClose} onExplore={onExplore} />)
   expect(screen.queryByRole('button', { name: /^Explore/ })).toBeNull()
   fireEvent.change(screen.getByRole('textbox', { name: 'Idea' }), { target: { value: ' offline mode ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Explore ‘offline mode’' }))
