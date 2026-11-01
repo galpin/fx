@@ -246,7 +246,7 @@ impl Gh {
         let id = parse::<Rest>(&gh(&args, None)?, &args)?.id.to_string();
         let path = format!("repos/{}/issues/{parent}/sub_issues", self.repo);
         let field = format!("sub_issue_id={id}");
-        gh(&["api", "--method", "POST", &path, "-F", &field], None)?;
+        gh(&["api", &path, "--method", "POST", "-F", &field], None)?;
         Ok(())
     }
 

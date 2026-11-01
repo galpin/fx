@@ -219,6 +219,9 @@ fn main() {
         }
         (Some("issue"), Some("create")) => {
             let title = flag(&args, "--title").unwrap_or_else(|| fail("no title"));
+            if title.contains("[fail]") {
+                fail("could not create the issue");
+            }
             let body = (flag(&args, "--body-file") == Some("-"))
                 .then(stdin)
                 .unwrap_or_default();
@@ -244,6 +247,9 @@ fn main() {
         (Some("issue"), Some("edit")) => {
             let n = number(2);
             let body = (flag(&args, "--body-file") == Some("-")).then(stdin);
+            if body.as_deref().is_some_and(|b| b.contains("[fail-body]")) {
+                fail("could not edit the body");
+            }
             let split = |name: &str| -> Vec<String> {
                 flag(&args, name)
                     .map(|v| v.split(',').map(String::from).collect())

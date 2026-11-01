@@ -148,6 +148,14 @@ pub fn handle(
             session.send(text)?;
             json!({})
         }
+        (Method::Post, ["issues", n, "explore", "file"]) => {
+            let n = number(n)?;
+            let Some(session) = explore::open(driver, n) else {
+                return Ok(None);
+            };
+            session.file(driver, n)?;
+            json!({})
+        }
         (Method::Delete, ["issues", n, "explore"]) => {
             if !explore::close(driver, number(n)?) {
                 return Ok(None);

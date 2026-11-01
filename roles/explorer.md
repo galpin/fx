@@ -39,6 +39,6 @@ The person answers each of your replies. Change the breakdown only through actio
 ]}
 ```
 
-factory names each item: drafts `d1`, `d2`, …, Later lines `l1`, `l2`, …, and filed sub-issues by number, such as `#147`. `position` counts from 0 and leaves the item at the end when it is left out. `edit_issue` changes only the fields you give. factory applies the actions in order and tells you at the start of the next message about any it refused.
+factory names each item: drafts `d1`, `d2`, …, Later lines `l1`, `l2`, …, and filed sub-issues by number, such as `#147`. `position` counts from 0 and leaves the item at the end when it is left out. `edit_issue` changes only the fields you give. A filed sub-issue can be edited (`title`, and `summary` as its body) or removed only while it is waiting; a queued, running or merged one cannot be changed, and filed sub-issues cannot be moved. Edits and removals of filed sub-issues, like the drafts, take effect when the person presses File and triage. factory applies the actions in order and tells you at the start of the next message about any it refused.
 
 Begin by saying what you understand the issue to be and proposing a first breakdown, then ask what you need to know.

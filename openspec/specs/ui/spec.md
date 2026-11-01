@@ -382,14 +382,15 @@ The backlog SHALL stay a flat list. A sub-issue of a listed parent SHALL show "p
 
 ### Requirement: The Explore workspace
 
-The Explore workspace SHALL poll `GET /api/issues/{n}/explore` every second while `busy` and every five seconds otherwise. Its header SHALL show the issue link and title, "Exploring", "explorer · {model} · ${usd}", **File and triage N issues** (N the Next drafts), disabled, and Close. Its tabs SHALL be Chat, Outline and Terminal; Terminal SHALL be the project shell and start the first time it shows.
+The Explore workspace SHALL poll `GET /api/issues/{n}/explore` every second while `busy` and every five seconds otherwise. Its header SHALL show the issue link and title, "Exploring", "explorer · {model} · ${usd}", **File and triage N issues** (N the Next drafts), and Close. The button SHALL call `POST /api/issues/{n}/explore/file`, and SHALL be disabled while `busy`. Its tabs SHALL be Chat, Outline and Terminal; Terminal SHALL be the project shell and start the first time it shows. The Breakdown panel SHALL mark a pending edited sub-issue "edited" and strike through a pending removed one. A filed sub-issue that is not waiting SHALL show its state and no way to change it.
 
-The Chat tab SHALL show the person's messages on the right and the explorer's on the left as Markdown. Under each explorer message it SHALL show its actions: `+ title` for added, `− title` struck through for removed, `↓ title, now second` for moved and `✎ title` for edited, with a removed, moved or edited draft's title taken from the earlier action that named its id, and its refusals in muted text. While `busy` it SHALL show a working dot and the `activity`. The reply box SHALL send on Enter or Send and be disabled while `busy`.
+#### Scenario: Filing
+- **WHEN** a person presses File and triage 3 issues
+- **THEN** `POST /api/issues/{n}/explore/file` is called and the chat shows the working dot until `busy` ends
 
-Beside the chat, a Breakdown panel SHALL read "Breakdown · N drafts" and list filed sub-issues (read-only, with their state) then the numbered Next drafts with their notes, the last-changed draft marked with a selection bar, then the Later lines with dashed marks. The Outline tab SHALL show the outcome and the decided lines.
-
-Close SHALL call `DELETE /api/issues/{n}/explore`. With Next drafts it SHALL first ask "Close the chat? N drafts aren't filed and will be lost.".
-
+#### Scenario: Pending marks
+- **WHEN** the state holds #147 as edited and #148 as removed
+- **THEN** #147 reads "edited" and #148 is struck through
 #### Scenario: Actions apply
 - **WHEN** the explorer replies adding two drafts, then the person asks to drop one and the explorer replies removing it
 - **THEN** the second message shows `− title` struck through with the title it was added under, and the Breakdown lists one draft

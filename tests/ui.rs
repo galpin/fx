@@ -1065,7 +1065,7 @@ fn explores_an_issue_over_several_messages_then_closes_and_records_its_cost() {
     );
     assert_eq!(
         state["filed"],
-        json!([{ "id": "#31", "number": 31, "title": "Nest", "state": "waiting", "readOnly": true }])
+        json!([{ "id": "#31", "number": 31, "title": "Nest", "state": "waiting", "readOnly": false, "edited": false, "removed": false }])
     );
 
     assert_eq!(message("Split it").0, 200);
@@ -1152,4 +1152,239 @@ fn refuses_to_explore_an_issue_with_a_live_change() {
         status(&http, &base, &token, "DELETE", "/api/issues/12/explore"),
         404
     );
+}
+
+fn settled(http: &ureq::Agent, base: &str, token: &str, count: usize) -> serde_json::Value {
+    let started = std::time::Instant::now();
+    loop {
+        let (_, state) = call(http, base, token, "GET", "/api/issues/30/explore");
+        if state["busy"] == false && state["messages"].as_array().unwrap().len() == count {
+            return state;
+        }
+        assert!(started.elapsed().as_secs() < 30, "{state}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+fn triaged_ready() -> serde_json::Value {
+    json!({
+        "when": "You are factory's triager",
+        "reply": report(json!({
+            "state": "ready", "kind": "feature", "summary": "Clear.",
+            "body": "<!-- fx:issue v1 feature -->\n## Summary\nClear."
+        }))
+    })
+}
+
+#[test]
+fn files_the_drafts_applies_pending_changes_and_triages() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 30, "title": "Plan big features", "body": "the big idea",
+          "labels": ["fx: parent"], "sub_issues": [31, 32] },
+        { "number": 31, "title": "Nest", "labels": ["fx: ready"] },
+        { "number": 32, "title": "Drop me", "labels": ["fx: ready"] },
+    ]));
+    sandbox.script(json!([
+        {
+            "when": "You are factory's explorer",
+            "reply": actions("Plan.", json!([
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "First part" },
+                { "tool": "add_issue", "list": "next", "title": "Two", "summary": "Second part" },
+                { "tool": "add_issue", "list": "later", "title": "Three" },
+                { "tool": "edit_issue", "id": "#31", "title": "Nested", "summary": "New body" },
+                { "tool": "remove_issue", "id": "#32" },
+                { "tool": "set_outline", "outcome": "Planned.", "decided": ["Two parts"] },
+            ]))
+        },
+        {
+            "when": "d1 is now #33",
+            "reply": actions("Filed.", json!([]))
+        },
+        triaged_ready(),
+        triaged_ready(),
+        triaged_ready(),
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+
+    let response = http
+        .post(&format!("{base}/api/issues/30/explore/file"))
+        .header("X-Fx-Token", &token)
+        .send("")
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 404);
+    call(&http, &base, &token, "POST", "/api/issues/30/explore");
+    let state = settled(&http, &base, &token, 1);
+    assert_eq!(
+        state["filed"][0],
+        json!({ "id": "#31", "number": 31, "title": "Nested", "state": "waiting",
+                "readOnly": false, "edited": true, "removed": false })
+    );
+    assert_eq!(state["filed"][1]["removed"], true);
+
+    let (code, error) = call(&http, &base, &token, "POST", "/api/issues/30/explore/file");
+    assert_eq!(code, 200, "{error}");
+    let state = settled(&http, &base, &token, 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert_eq!(state["messages"][1]["from"], "factory");
+    assert!(
+        text.contains("d1 is now #33") && text.contains("d2 is now #34"),
+        "{text}"
+    );
+    assert_eq!(state["next"], json!([]));
+    assert_eq!(state["filed"].as_array().unwrap().len(), 3);
+
+    assert_eq!(sandbox.issue(30)["sub_issues"], json!([31, 32, 33, 34]));
+    let body = sandbox.issue(30)["body"].as_str().unwrap().to_string();
+    assert!(
+        body.contains("## Outcome\nPlanned.") && body.contains("- Two parts"),
+        "{body}"
+    );
+    assert!(body.contains("## Later\n- Three"), "{body}");
+    assert_eq!(sandbox.issue(33)["title"], "One");
+    assert!(
+        sandbox.issue(33)["body"]
+            .as_str()
+            .unwrap()
+            .contains("First part")
+    );
+    assert_eq!(sandbox.issue(34)["title"], "Two");
+    assert_eq!(sandbox.issue(31)["title"], "Nested");
+    assert!(
+        sandbox.issue(31)["body"]
+            .as_str()
+            .unwrap()
+            .contains("New body")
+    );
+    assert_eq!(sandbox.issue(32)["state"], "closed");
+    for triaged in [31, 33, 34] {
+        assert!(
+            sandbox.labels(triaged).contains(&"fx: ready".into()),
+            "{triaged}"
+        );
+        assert_eq!(
+            sandbox.issue(triaged)["comments"].as_array().map(Vec::len),
+            Some(1)
+        );
+    }
+    assert!(sandbox.issue(32).get("comments").is_none());
+
+    let (code, error) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/issues/30/explore/messages",
+        &json!({ "text": "Thanks" }).to_string(),
+    );
+    assert_eq!(code, 200, "{error}");
+    settled(&http, &base, &token, 4);
+}
+
+#[test]
+fn a_failing_create_stops_filing_and_leaves_the_rest_as_drafts() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 30, "title": "Plan", "body": "idea", "labels": ["fx: parent"] },
+    ]));
+    sandbox.script(json!([
+        {
+            "when": "You are factory's explorer",
+            "reply": actions("Plan.", json!([
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "a" },
+                { "tool": "add_issue", "list": "next", "title": "[fail] Two", "summary": "b" },
+            ]))
+        },
+        triaged_ready(),
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    call(&http, &base, &token, "POST", "/api/issues/30/explore");
+    settled(&http, &base, &token, 1);
+
+    call(&http, &base, &token, "POST", "/api/issues/30/explore/file");
+    let state = settled(&http, &base, &token, 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert!(
+        text.contains("Filing stopped") && text.contains("could not create"),
+        "{text}"
+    );
+    assert_eq!(sandbox.issue(31)["title"], "One");
+    assert_eq!(sandbox.issue(30)["sub_issues"], json!([31]));
+    assert_eq!(state["next"].as_array().unwrap().len(), 1);
+    assert_eq!(state["next"][0]["id"], "d2");
+    assert!(sandbox.labels(31).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn a_failing_parent_write_still_triages_the_filed_drafts() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 30, "title": "Plan", "body": "idea", "labels": ["fx: parent"] },
+    ]));
+    sandbox.script(json!([
+        {
+            "when": "You are factory's explorer",
+            "reply": actions("Plan.", json!([
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "a" },
+                { "tool": "set_outline", "outcome": "[fail-body]", "decided": [] },
+            ]))
+        },
+        triaged_ready(),
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    call(&http, &base, &token, "POST", "/api/issues/30/explore");
+    settled(&http, &base, &token, 1);
+
+    call(&http, &base, &token, "POST", "/api/issues/30/explore/file");
+    let state = settled(&http, &base, &token, 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert!(
+        text.contains("Filing stopped") && text.contains("#31 is triaged"),
+        "{text}"
+    );
+    assert_eq!(state["next"], json!([]));
+    assert!(sandbox.labels(31).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn a_sub_issue_queued_after_its_edit_is_reported_and_left_unchanged() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 30, "title": "Plan", "body": "idea", "labels": ["fx: parent"],
+          "sub_issues": [31, 32, 33] },
+        { "number": 31, "title": "Nest", "labels": ["fx: ready"] },
+        { "number": 32, "title": "Queued", "labels": ["fx: queued"] },
+        { "number": 33, "title": "Done", "state": "closed", "labels": ["fx: merged"] },
+    ]));
+    sandbox.script(json!([{
+        "when": "You are factory's explorer",
+        "reply": actions("Edit.", json!([{ "tool": "edit_issue", "id": "#31", "title": "Renamed" }]))
+    }]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    call(&http, &base, &token, "POST", "/api/issues/30/explore");
+    let state = settled(&http, &base, &token, 1);
+    assert_eq!(state["filed"][1]["readOnly"], true);
+    assert_eq!(state["filed"][2]["state"], "merged");
+
+    let mut store: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    store["issues"][1]["labels"] = json!(["fx: queued"]);
+    std::fs::write(&sandbox.store, store.to_string()).unwrap();
+
+    call(&http, &base, &token, "POST", "/api/issues/30/explore/file");
+    let state = settled(&http, &base, &token, 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert!(text.contains("#31 is queued now"), "{text}");
+    assert_eq!(sandbox.issue(31)["title"], "Nest");
+    assert_eq!(state["filed"][0]["edited"], false);
+
+    let transcript = sandbox.home.join("test__app/transcripts/30/1-explore.log");
+    let transcript = std::fs::read_to_string(&transcript).unwrap();
+    for line in [
+        "#31: Nest (waiting)",
+        "#32: Queued (queued)",
+        "#33: Done (merged)",
+    ] {
+        assert!(transcript.contains(line), "{transcript}");
+    }
 }

@@ -2,18 +2,22 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Explore } from '@/components/Explore'
-import { explore } from '@/lib/fixtures'
+import { explore, exploreFiled } from '@/lib/fixtures'
 
 vi.mock('@/lib/api', () => ({
-  api: () => (mocked.gone ? Promise.reject(new Error('issues/140/explore: 404')) : Promise.resolve(mocked.state)),
+  api: (path: string, method?: string) => {
+    mocked.calls.push(`${method ?? 'GET'} ${path}`)
+    return mocked.gone ? Promise.reject(new Error('issues/140/explore: 404')) : Promise.resolve(mocked.state)
+  },
 }))
 vi.mock('@/components/Terminal', () => ({ Terminal: () => null }))
 
-const mocked = vi.hoisted(() => ({ state: null as unknown, gone: false }))
+const mocked = vi.hoisted(() => ({ state: null as unknown, gone: false, calls: [] as string[] }))
 
 afterEach(() => {
   cleanup()
   mocked.gone = false
+  mocked.calls = []
 })
 
 Element.prototype.scrollIntoView = () => {}
@@ -27,11 +31,25 @@ const open = async (state: typeof explore) => {
   return { onClose, onSend }
 }
 
-it('counts the unfiled drafts on a disabled File and triage', async () => {
+it('counts the unfiled drafts on File and triage, which posts to /file', async () => {
   await open(explore)
   const file = screen.getByRole('button', { name: 'File and triage 3 issues' }) as HTMLButtonElement
-  expect(file.disabled).toBe(true)
+  expect(file.disabled).toBe(false)
   expect(screen.getByText('3 drafts')).toBeTruthy()
+  fireEvent.click(file)
+  await waitFor(() => expect(mocked.calls).toContain('POST issues/140/explore/file'))
+})
+
+it('disables File and triage while the explorer is busy', async () => {
+  await open({ ...explore, busy: true })
+  expect((screen.getByRole('button', { name: 'File and triage 3 issues' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+it('marks pending edits and strikes through pending removals', async () => {
+  await open(exploreFiled)
+  expect(screen.getByText('#150 · waiting · edited')).toBeTruthy()
+  expect(screen.getByText('Count sub-issues in the header').className).toContain('line-through')
+  expect(screen.getByText(/#150 is edited/).className).toContain('text-muted-foreground')
 })
 
 it('sends the reply on Enter', async () => {

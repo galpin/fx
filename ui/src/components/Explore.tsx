@@ -48,6 +48,12 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
     setSending(false)
     return ok
   }
+  const file = async () => {
+    setSending(true)
+    await api(`issues/${number}/explore/file`, 'POST').catch(() => {})
+    await load()
+    setSending(false)
+  }
   const close = () => (drafts > 0 ? setConfirming(true) : onClose())
   return (
     <div role="dialog" aria-label="Explore" className="flex h-full w-full flex-col overflow-hidden">
@@ -69,7 +75,7 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
           </span>
         )}
         <span className="ml-auto flex items-center gap-2">
-          <Button disabled title="Coming soon" className="text-[13px]">
+          <Button disabled={busy || sending} onClick={file} className="text-[13px]">
             File and triage {drafts} {drafts === 1 ? 'issue' : 'issues'}
           </Button>
           <Button variant="outline" size="icon" onClick={close} aria-label="Close" title="Close" className="border-input bg-transparent">

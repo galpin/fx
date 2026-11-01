@@ -12,7 +12,7 @@ import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
-import { explore, exploreBusy, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
+import { explore, exploreBusy, exploreFiled, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
 
 export default { title: 'Views' } satisfies StoryDefault
 
@@ -368,6 +368,8 @@ export const ExploreChatIdle = () => chat(explore)
 export const ExploreChatBusy = () => chat(exploreBusy)
 
 export const ExploreChatRefused = () => chat(exploreRefused)
+
+export const ExploreChatFiled = () => chat(exploreFiled)
 
 export const BreakdownPanel = () => (
   <div className="flex h-[480px] w-[360px] overflow-hidden rounded-lg border border-input bg-card">

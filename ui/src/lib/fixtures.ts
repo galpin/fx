@@ -126,7 +126,7 @@ export const explore: Explore = {
     { id: 'l1', title: 'Explore a parent again', note: null },
     { id: 'l2', title: 'Name the parent on running rows', note: null },
   ],
-  filed: [{ id: `#${parent.subIssues[0].number}`, number: parent.subIssues[0].number, title: 'Mark an issue as a parent', state: 'merged' }],
+  filed: [{ id: `#${parent.subIssues[0].number}`, number: parent.subIssues[0].number, title: 'Mark an issue as a parent', state: 'merged', readOnly: true, edited: false, removed: false }],
 }
 
 export const exploreBusy: Explore = { ...explore, busy: true, activity: 'Reading drive.rs' }
@@ -136,6 +136,17 @@ export const exploreRefused: Explore = {
   messages: [
     ...exploreMessages,
     { from: 'you', text: 'Rename the first one.' },
-    { from: 'explorer', text: 'I could not do that one.', actions: [], refused: [`#${parent.subIssues[0].number} is filed, and filed sub-issues cannot be changed yet`] },
+    { from: 'explorer', text: 'I could not do that one.', actions: [], refused: [`#${parent.subIssues[0].number} is merged`] },
+  ],
+}
+
+export const exploreFiled: Explore = {
+  ...explore,
+  next: [],
+  messages: [...exploreMessages, { from: 'factory', text: 'd1 is now #151.\n#150 is edited.\n#152 is closed as not planned.\n#151 is triaged.' }],
+  filed: [
+    ...explore.filed,
+    { id: `#${150}`, number: 150, title: 'Reopen Explore on a parent', state: 'waiting', readOnly: false, edited: true, removed: false },
+    { id: `#${152}`, number: 152, title: 'Count sub-issues in the header', state: 'waiting', readOnly: false, edited: false, removed: true },
   ],
 }
