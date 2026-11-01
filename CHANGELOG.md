@@ -29,6 +29,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 ### Fixed
 
 - Agents now see screenshots attached to an issue: factory downloads each image in the body and comments with your `gh` login, and gives the agent the file; one it can't download stays a link marked as unreadable. (#172)
+- `fx merge` no longer stops when GitHub refuses a merge it is still checking, however it words the refusal. fx reads the pull request's state, waits about a minute with backoff, and goes back through the rebase and checks once when the base moved. A pull request that needs reviews or checks stops at once and says so. (#162)
 - The Workspace terminal no longer cuts off its bottom rows when output scrolls: the terminal is sized to the space it gets and the page is as tall as the visible window. (#167)
 - In the Workspace Spec tab the document list and the document body scroll on their own, as the Changes tab's file list and diff do. (#160)
 - Every command that reads the event log or cost ledger failed on a log written before explore replaced split. Old verdicts now read, with `split` read as `explore`, and the log ignores unknown fields on the reports it stores, while bot reports with unknown fields are still rejected. (#163)

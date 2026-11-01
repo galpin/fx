@@ -1,3 +1,4 @@
+use crate::out;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -172,6 +173,14 @@ pub struct Pull {
     pub url: String,
     pub is_draft: bool,
     pub merge_commit: Option<Commit>,
+    pub mergeable: String,
+    pub merge_state_status: String,
+}
+
+pub enum Merge {
+    Done(Pull),
+    Behind,
+    Conflict,
 }
 
 #[derive(Deserialize, Clone)]
@@ -188,7 +197,7 @@ impl Pull {
     }
 }
 
-const PULL_FIELDS: &str = "number,state,url,isDraft,mergeCommit";
+const PULL_FIELDS: &str = "number,state,url,isDraft,mergeCommit,mergeable,mergeStateStatus";
 const FIELDS: &str = "number,title,url,body,author,createdAt,comments,labels";
 const CLOSED_FIELDS: &str = "number,title,url,body,author,createdAt,comments,labels,closedAt";
 const MOST: usize = 200;
@@ -432,10 +441,10 @@ impl Gh {
     }
 
     // Squash-merges the pull request, then reads it back: GitHub may queue or hold the merge.
-    pub fn merge_pull(&self, pull: &Pull, message: &str) -> Result<Pull> {
+    pub fn merge_pull(&self, pull: &Pull, message: &str) -> Result<Merge> {
         let n = pull.number.to_string();
         let (subject, body) = message.split_once('\n').unwrap_or((message, ""));
-        squash_merge(&[
+        let args = [
             "pr",
             "merge",
             &n,
@@ -446,17 +455,52 @@ impl Gh {
             subject.trim(),
             "--body",
             body.trim(),
-        ])?;
-        let args = [
-            "pr",
-            "view",
-            &n,
-            "--repo",
-            &self.repo,
-            "--json",
-            PULL_FIELDS,
         ];
+        if let Some(stopped) = self.squash_merge(&n, &args)? {
+            return Ok(stopped);
+        }
+        Ok(Merge::Done(self.read_pull(&n)?))
+    }
+
+    fn read_pull(&self, n: &str) -> Result<Pull> {
+        let args = ["pr", "view", n, "--repo", &self.repo, "--json", PULL_FIELDS];
         parse(&gh(&args, None)?, &args)
+    }
+
+    // GitHub works out a pull request's mergeability in the background, so it can refuse a merge
+    // that a moment later it accepts. A refusal is judged by the pull request's state, not by its
+    // wording. Returns None once merged, or why a retry cannot fix it.
+    fn squash_merge(&self, n: &str, args: &[&str]) -> Result<Option<Merge>> {
+        let base = env::var("FX_MERGE_RETRY_WAIT_MS")
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .map_or(Duration::from_secs(2), Duration::from_millis);
+        for factor in MERGE_BACKOFF {
+            let err = match gh(args, None) {
+                Ok(_) => return Ok(None),
+                Err(err) => err,
+            };
+            let message = err.to_string();
+            if message.contains("GraphQL:") {
+                let state = self.read_pull(n)?;
+                match (state.mergeable.as_str(), state.merge_state_status.as_str()) {
+                    ("UNKNOWN", _) | (_, "UNKNOWN" | "CLEAN" | "UNSTABLE" | "HAS_HOOKS") => {}
+                    (_, "BEHIND") => return Ok(Some(Merge::Behind)),
+                    (_, "DIRTY") => return Ok(Some(Merge::Conflict)),
+                    (_, "BLOCKED") => bail!(
+                        "#{n} needs reviews or required checks before GitHub will merge it: {message}"
+                    ),
+                    _ => return Err(err),
+                }
+            } else if !TRANSIENT_SIGNS.iter().any(|sign| message.contains(sign)) {
+                return Err(err);
+            }
+            if factor == MERGE_BACKOFF[0] {
+                out::waiting(&format!("waiting for GitHub to finish checking #{n}…"));
+            }
+            thread::sleep(base * factor);
+        }
+        gh(args, None).map(|_| None)
     }
 
     fn issue(&self, verb: &str, number: u64, extra: &[&str], input: Option<&str>) -> Result<()> {
@@ -529,24 +573,8 @@ fn image_extension(head: &[u8]) -> Option<&'static str> {
     }
 }
 
-const MERGE_RETRIES: u32 = 3;
-const TRANSIENT_MERGE_REFUSAL: &str = "is not mergeable (mergePullRequest)";
-
-// GitHub works out a pull request's mergeability in the background, so it can refuse a merge
-// that a moment later it accepts.
-fn squash_merge(args: &[&str]) -> Result<()> {
-    let wait = env::var("FX_MERGE_RETRY_WAIT_MS")
-        .ok()
-        .and_then(|ms| ms.parse().ok())
-        .map_or(Duration::from_secs(2), Duration::from_millis);
-    for _ in 0..MERGE_RETRIES {
-        match gh(args, None) {
-            Err(err) if err.to_string().contains(TRANSIENT_MERGE_REFUSAL) => thread::sleep(wait),
-            result => return result.map(|_| ()),
-        }
-    }
-    gh(args, None).map(|_| ())
-}
+const MERGE_BACKOFF: [u32; 5] = [1, 2, 4, 8, 15];
+const TRANSIENT_SIGNS: [&str; 5] = ["timeout", "timed out", "connection", "HTTP 5", "EOF"];
 
 fn parse<T: for<'de> Deserialize<'de>>(json: &str, args: &[&str]) -> Result<T> {
     serde_json::from_str(json).with_context(|| {

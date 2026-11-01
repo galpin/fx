@@ -3,7 +3,7 @@ use crate::change::Next;
 use crate::drive::{
     CHECK_OUTPUT, Steps, append_transcript, commit, current, remove_worktree, shell, spent, tail,
 };
-use crate::gh::Phase;
+use crate::gh::{Merge, Phase};
 use crate::git::git;
 use crate::log::Event;
 use crate::out;
@@ -49,13 +49,18 @@ impl Steps<'_> {
 
     // Returns true when the change goes back to be fixed: a conflict or a failed check.
     pub(crate) fn land(&self, message: &str) -> Result<bool> {
+        if self.change.next != Next::Merging {
+            self.ctx.log.append(self.number, Event::MergeStarted)?;
+        }
+        self.land_from_fetch(message, true)
+    }
+
+    // A pull request that is behind its base, or conflicts with it, goes back through here once.
+    fn land_from_fetch(&self, message: &str, rerun_allowed: bool) -> Result<bool> {
         let worktree = self.worktree();
         let root = &self.ctx.project.root;
         let (base, branch) = (&self.change.base, &self.change.branch);
         let n = self.number;
-        if self.change.next != Next::Merging {
-            self.ctx.log.append(n, Event::MergeStarted)?;
-        }
         let gh_hint = format!(
             "check that `gh` is signed in (`gh auth login`) and can reach the repository, then run `fx merge {n}`"
         );
@@ -124,7 +129,7 @@ impl Steps<'_> {
             }
             commit(&worktree, &format!("chore(openspec): archive {proposal}"))?;
         }
-        let message = format!("{}\n\nFixes #{n}", message.trim());
+        let full = format!("{}\n\nFixes #{n}", message.trim());
         git(
             &worktree,
             &["push", "-q", "--force-with-lease", "origin", branch],
@@ -138,7 +143,7 @@ impl Steps<'_> {
                 let opened = self
                     .ctx
                     .gh
-                    .open_pull(branch, base, &message, false)
+                    .open_pull(branch, base, &full, false)
                     .with_context(|| gh_hint.clone())?;
                 self.ctx.log.append(
                     n,
@@ -155,12 +160,21 @@ impl Steps<'_> {
                 .ready_pull(&pull, true)
                 .with_context(|| gh_hint.clone())?;
         }
-        let merged = self.ctx.gh.merge_pull(&pull, &message).with_context(|| {
+        let merged = match self.ctx.gh.merge_pull(&pull, &full).with_context(|| {
             format!(
                 "GitHub would not merge {}; satisfy what it asks (reviews, checks), or merge it there, then run `fx merge {n}`",
                 pull.url
             )
-        })?;
+        })? {
+            Merge::Done(merged) => merged,
+            Merge::Behind | Merge::Conflict if rerun_allowed => {
+                return self.land_from_fetch(message, false);
+            }
+            Merge::Behind | Merge::Conflict => bail!(
+                "{} is still out of step with {base} after a second try; run `fx merge {n}`",
+                pull.url
+            ),
+        };
         match merged.merged() {
             Some(commit) => self.finish(commit),
             None => {
