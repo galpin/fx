@@ -11,14 +11,16 @@ const TABS = ['Chat', 'Outline', 'Terminal'] as const
 type Tab = (typeof TABS)[number]
 
 type Props = {
-  number: number
-  title: string
+  // `issues/{n}/explore`, or `explore/{key}` until the exploration has a parent.
+  route: string
+  title?: string
   url?: string
   onSend: (text: string) => Promise<boolean>
   onClose: () => Promise<boolean>
+  onParent?: (number: number) => void
 }
 
-export function Explore({ number, title, url, onSend, onClose }: Props) {
+export function Explore({ route, title, url, onSend, onClose, onParent }: Props) {
   const [state, setState] = useState<State | null>(null)
   const [sending, setSending] = useState(false)
   const [tab, setTab] = useState<Tab>('Chat')
@@ -27,11 +29,15 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
   const [ended, setEnded] = useState(false)
   const load = useCallback(
     () =>
-      api<State>(`issues/${number}/explore`).then(setState, (e: Error) => {
+      api<State>(route).then(setState, (e: Error) => {
         if (e.message.endsWith(': 404')) setEnded(true)
       }),
-    [number],
+    [route],
   )
+  const number = state?.number ?? null
+  useEffect(() => {
+    if (number !== null) onParent?.(number)
+  }, [number, onParent])
   const busy = state?.busy ?? true
   useEffect(() => {
     if (ended) return
@@ -50,24 +56,27 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
   }
   const file = async () => {
     setSending(true)
-    await api(`issues/${number}/explore/file`, 'POST').catch(() => {})
+    await api(`${route}/file`, 'POST').catch(() => {})
     await load()
     setSending(false)
   }
-  const close = () => (drafts > 0 ? setConfirming(true) : onClose())
+  const discarding = number === null && (state?.messages.some((m) => m.from === 'you') ?? false)
+  const close = () => (discarding || drafts > 0 ? setConfirming(true) : onClose())
   return (
     <div role="dialog" aria-label="Explore" className="flex h-full w-full flex-col overflow-hidden">
       <div className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-3">
-        <a
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          title={`Open issue #${number}`}
-          className="font-mono text-xs text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground"
-        >
-          #{number}
-        </a>
-        <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold">{title}</h2>
+        {number !== null && (
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            title={`Open issue #${number}`}
+            className="font-mono text-xs text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground"
+          >
+            #{number}
+          </a>
+        )}
+        <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold">{title || state?.title || 'New exploration'}</h2>
         <span className="text-[13px] text-muted-foreground">Exploring</span>
         {state && (
           <span className="whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">
@@ -139,15 +148,24 @@ export function Explore({ number, title, url, onSend, onClose }: Props) {
             onClick={(e) => e.stopPropagation()}
             className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-input bg-card p-6 shadow-[var(--shadow-lg)]"
           >
-            <h2 id="explore-close-title" className="text-sm font-semibold">
-              Close the chat? {drafts} {drafts === 1 ? "draft isn't" : "drafts aren't"} filed and will be lost.
-            </h2>
+            {discarding ? (
+              <div className="flex flex-col gap-1">
+                <h2 id="explore-close-title" className="text-sm font-semibold">
+                  Discard this exploration?
+                </h2>
+                <p className="text-[13px] text-muted-foreground">Nothing is on GitHub yet, so the chat and its breakdown are lost.</p>
+              </div>
+            ) : (
+              <h2 id="explore-close-title" className="text-sm font-semibold">
+                Close the chat? {drafts} {drafts === 1 ? "draft isn't" : "drafts aren't"} filed and will be lost.
+              </h2>
+            )}
             <div className="flex justify-end gap-2">
               <Button autoFocus variant="outline" onClick={() => setConfirming(false)} className="border-input bg-transparent text-[13px]">
                 Keep chatting
               </Button>
               <Button onClick={() => onClose().then((ok) => ok || setConfirming(false))} className="text-[13px]">
-                Close
+                {discarding ? 'Discard' : 'Close'}
               </Button>
             </div>
           </section>

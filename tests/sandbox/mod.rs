@@ -246,6 +246,18 @@ impl Sandbox {
             .unwrap_or_default()
     }
 
+    // Puts the repository's own label `name` back, or takes it away so adding it fails.
+    pub fn known_label(&self, name: &str, known: bool) {
+        let mut store: Value =
+            serde_json::from_str(&fs::read_to_string(&self.store).unwrap()).unwrap();
+        let labels = store["labels"].as_array_mut().unwrap();
+        labels.retain(|l| l != name);
+        if known {
+            labels.push(json!(name));
+        }
+        fs::write(&self.store, store.to_string()).unwrap();
+    }
+
     pub fn origin(&self) -> PathBuf {
         self.dir.join("test/app.git")
     }

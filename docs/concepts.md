@@ -225,6 +225,10 @@ Each pending change is checked again against the sub-issue's state first. One wh
 
 There is at most one explorer session per issue, open across messages. Closing the chat ends it and discards its unfiled drafts, so factory asks first when there are some. Opening Explore again starts a new session; its first prompt gives the explorer the filed sub-issues with their states and the Later lines. A session is written to the cost ledger as one attempt at stage `explore`, role `explorer`. fx never prompts a person to explore a parent again.
 
+#### Exploring from an idea
+
+Someone who knows from the start that a feature is big can skip the issue and **explore from an idea** in `fx ui`, with Explore in the Issues view or the add bar. The explorer talks it through, keeps the breakdown and proposes the parent's title. Nothing is on GitHub until the first File and triage: that creates the **parent** with the title and the outline, labels it `fx: parent`, and files the drafts under it. From then on it is a parent like any other. An exploration closed before it is filed leaves nothing on GitHub, and its cost goes to the ledger with no issue (issue 0).
+
 #### The status
 
 A parent's **status** is worked out from its sub-issues and Later lines, and never stored. A sub-issue is *merged* when it is closed and merged or labelled `fx: merged`, *running* when it has a live change, *queued* when labelled `fx: queued`, and *waiting* otherwise while open. The status reads:

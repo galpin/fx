@@ -1,6 +1,7 @@
 use crate::git::git;
 use anyhow::{Context, Result, bail};
 use std::env;
+use std::fmt;
 use std::fs::{self, File, TryLockError};
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -33,11 +34,12 @@ impl Project {
         self.dir().join("worktrees").join(issue.to_string())
     }
 
-    pub fn transcripts(&self, issue: u64) -> PathBuf {
+    // `issue` is an issue's number, or the key of an exploration that has none yet.
+    pub fn transcripts(&self, issue: impl fmt::Display) -> PathBuf {
         self.dir().join("transcripts").join(issue.to_string())
     }
 
-    pub fn transcript(&self, issue: u64, name: &str) -> Result<PathBuf> {
+    pub fn transcript(&self, issue: impl fmt::Display, name: &str) -> Result<PathBuf> {
         let dir = self.transcripts(issue);
         fs::create_dir_all(&dir)?;
         Ok(dir.join(format!("{name}.log")))

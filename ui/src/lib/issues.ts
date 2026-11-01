@@ -105,7 +105,18 @@ export function useIssues() {
       createIssue(() => api<{ number: number }>('issues', 'POST', fields), reload, setError),
     [reload],
   )
-  return { repo, issues, loaded, error, reload, act, create }
+  const begin = useCallback(async (idea?: string) => {
+    let key: string | null = null
+    await write(
+      async () => {
+        key = (await api<{ key: string }>('explore', 'POST', { idea })).key
+      },
+      reload,
+      setError,
+    )
+    return key
+  }, [reload])
+  return { repo, issues, loaded, error, reload, act, create, begin }
 }
 
 export function ago(iso: string): string {

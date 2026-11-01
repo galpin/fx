@@ -111,6 +111,9 @@ const exploreMessages: Message[] = [
 ]
 
 export const explore: Explore = {
+  key: null,
+  number: 140,
+  title: 'Plan big features with the explorer',
   busy: false,
   activity: null,
   model: 'claude/sonnet',
@@ -127,6 +130,31 @@ export const explore: Explore = {
     { id: 'l2', title: 'Name the parent on running rows', note: null },
   ],
   filed: [{ id: `#${parent.subIssues[0].number}`, number: parent.subIssues[0].number, title: 'Mark an issue as a parent', state: 'merged', readOnly: true, edited: false, removed: false }],
+}
+
+export const exploreDraft: Explore = {
+  ...explore,
+  key: 'd1',
+  number: null,
+  title: '',
+  usd: 0.12,
+  messages: [
+    { from: 'you', text: 'Work offline' },
+    {
+      from: 'explorer',
+      text: 'Offline means queueing writes to GitHub until it is back. Two pieces, I think.',
+      actions: [
+        { tool: 'add_issue', id: 'd1', title: 'Queue GitHub writes while offline' },
+        { tool: 'add_issue', id: 'd2', title: 'Replay the queue when GitHub is back' },
+      ],
+    },
+  ],
+  next: [
+    { id: 'd1', title: 'Queue GitHub writes while offline', summary: '', note: null },
+    { id: 'd2', title: 'Replay the queue when GitHub is back', summary: '', note: 'After 1' },
+  ],
+  later: [],
+  filed: [],
 }
 
 export const exploreBusy: Explore = { ...explore, busy: true, activity: 'Reading drive.rs' }

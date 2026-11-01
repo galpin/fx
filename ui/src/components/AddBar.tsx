@@ -13,9 +13,10 @@ type Props = {
   mode: 'add' | null
   reload: () => Promise<unknown>
   onClose: () => void
+  onExplore: (idea: string) => void
 }
 
-export function AddBar({ issues, mode, reload, onClose }: Props) {
+export function AddBar({ issues, mode, reload, onClose, onExplore }: Props) {
   const [text, setText] = useState('')
   const [added, setAdded] = useState<Added[]>([])
   const next = useRef(0)
@@ -84,6 +85,18 @@ export function AddBar({ issues, mode, reload, onClose }: Props) {
             <X strokeWidth={2} />
           </Button>
         </div>
+        {text.trim() && (
+          <button
+            type="button"
+            onClick={() => {
+              onExplore(text.trim())
+              onClose()
+            }}
+            className="t-micro border-t border-input px-4 py-3 text-left text-sm transition-[background] hover:bg-muted"
+          >
+            Explore ‘{text.trim()}’
+          </button>
+        )}
         <AddedList added={added} issues={issues} />
       </section>
     </div>

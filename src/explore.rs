@@ -10,9 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -51,6 +53,9 @@ pub enum Action {
         #[serde(default)]
         decided: Vec<String>,
     },
+    SetTitle {
+        title: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -71,6 +76,9 @@ pub struct Item {
 
 #[derive(Default, Debug)]
 pub struct Breakdown {
+    // The parent's title, proposed by the explorer until the parent exists.
+    pub title: String,
+    pub parent: Option<u64>,
     pub outcome: String,
     pub decided: Vec<String>,
     pub next: Vec<Item>,
@@ -216,8 +224,38 @@ impl Breakdown {
                 self.outcome = outcome.clone();
                 self.decided = decided.clone();
             }
+            Action::SetTitle { title } => {
+                if let Some(number) = self.parent {
+                    return Err(format!(
+                        "#{number} exists, so its title is on GitHub and only the person changes it"
+                    ));
+                }
+                let title = title.trim();
+                if title.is_empty() {
+                    return Err("the title is blank".into());
+                }
+                if title.chars().count() > 256 {
+                    return Err("the title is over 256 characters, GitHub's limit".into());
+                }
+                self.title = title.to_string();
+            }
         }
         Ok(shown)
+    }
+
+    fn outline(&self) -> Outline {
+        Outline {
+            outcome: self.outcome.clone(),
+            decided: self.decided.clone(),
+            later: self
+                .later
+                .iter()
+                .map(|i| Later {
+                    title: i.title.clone(),
+                    note: i.note.clone(),
+                })
+                .collect(),
+        }
     }
 
     // Drafts and Later lines number apart, and a number is never given out twice.
@@ -278,6 +316,23 @@ fn missing(id: &str) -> String {
     format!("there is no {id}")
 }
 
+// What a session is kept under: its parent's number, or a draft key until the parent exists. A
+// session that gets a parent is kept under both until it ends.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Key {
+    Issue(u64),
+    Draft(u32),
+}
+
+impl fmt::Display for Key {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Key::Issue(n) => write!(f, "#{n}"),
+            Key::Draft(n) => write!(f, "d{n}"),
+        }
+    }
+}
+
 enum Input {
     Message(String),
     Close,
@@ -306,6 +361,9 @@ struct State {
     breakdown: Breakdown,
     filed: Vec<(Issue, &'static str)>,
     notes: Vec<String>,
+    draft: Option<u32>,
+    transcript: Option<PathBuf>,
+    unlabelled: bool,
 }
 
 // One explorer conversation on a parent, run on a thread of its own. The handlers read its state
@@ -359,6 +417,9 @@ impl Session {
             })
             .collect();
         json!({
+            "key": state.draft.map(|d| Key::Draft(d).to_string()),
+            "number": breakdown.parent,
+            "title": breakdown.title,
             "busy": state.busy,
             "activity": state.activity,
             "model": state.model,
@@ -373,14 +434,9 @@ impl Session {
 
     // Applies the reply's actions, then waits for the person: their message, led by anything the
     // explorer should know about its last actions, or None once the session is closed.
-    fn answered(
-        &self,
-        ctx: &Ctx,
-        number: u64,
-        reply: &Reply,
-        input: &Receiver<Input>,
-    ) -> Option<String> {
-        let filed = filed(ctx, number);
+    fn answered(&self, ctx: &Ctx, reply: &Reply, input: &Receiver<Input>) -> Option<String> {
+        let parent = self.lock().breakdown.parent;
+        let filed = parent.map(|number| filed(ctx, number));
         let refused = {
             let mut state = self.lock();
             let State {
@@ -401,7 +457,7 @@ impl Session {
                 "actions": applied.actions,
                 "refused": applied.refused,
             }));
-            if let Ok(filed) = filed {
+            if let Some(Ok(filed)) = filed {
                 state.filed = filed;
             }
             state.usd = reply.cost;
@@ -430,7 +486,7 @@ impl Session {
 
     // Files the breakdown on a thread of its own and returns at once; the state says "Filing"
     // until it ends.
-    pub fn file(self: &Arc<Self>, driver: &Arc<Driver>, number: u64) -> Result<()> {
+    pub fn file(self: &Arc<Self>, driver: &Arc<Driver>) -> Result<()> {
         {
             let mut state = self.lock();
             if state.busy {
@@ -443,13 +499,13 @@ impl Session {
         let thread = std::thread::spawn(move || {
             let ctx = &owner.ctx;
             let mut lines = Vec::new();
-            let result = out::with_issue(number, || session.file_steps(ctx, number, &mut lines));
-            if let Err(e) = result {
+            if let Err(e) = session.file_steps(&owner, &mut lines) {
                 lines.push(format!("Filing stopped: {e:#}"));
             }
-            let filed = filed(ctx, number);
+            let parent = session.lock().breakdown.parent;
+            let filed = parent.map(|number| filed(ctx, number));
             let mut state = session.lock();
-            if let Ok(filed) = filed {
+            if let Some(Ok(filed)) = filed {
                 state.filed = filed;
             }
             let text = lines.join("\n");
@@ -468,14 +524,74 @@ impl Session {
 
     // Each line says what was done; the first error stops the rest, but every
     // issue created or edited before it is still triaged.
-    fn file_steps(&self, ctx: &Ctx, number: u64, lines: &mut Vec<String>) -> Result<()> {
-        let mut triage_these = Vec::new();
-        let filing = self.file_changes(ctx, number, lines, &mut triage_these);
-        for sub in triage_these {
-            out::with_issue(sub, || triage::triage(ctx, sub))?;
-            lines.push(format!("#{sub} is triaged."));
-        }
-        filing
+    fn file_steps(self: &Arc<Self>, driver: &Driver, lines: &mut Vec<String>) -> Result<()> {
+        let ctx = &driver.ctx;
+        let number = self.parent(driver, lines)?;
+        out::with_issue(number, || {
+            let mut triage_these = Vec::new();
+            let filing = self.file_changes(ctx, number, lines, &mut triage_these);
+            for sub in triage_these {
+                out::with_issue(sub, || triage::triage(ctx, sub))?;
+                lines.push(format!("#{sub} is triaged."));
+            }
+            filing
+        })
+    }
+
+    // The parent's number, creating the parent first for an exploration that has none. The number
+    // is kept as soon as the issue exists, so a failed step after it never makes a second parent,
+    // and the label is tried again on each filing until it is on.
+    fn parent(self: &Arc<Self>, driver: &Driver, lines: &mut Vec<String>) -> Result<u64> {
+        let ctx = &driver.ctx;
+        let (parent, title, outline, transcript) = {
+            let state = self.lock();
+            let b = &state.breakdown;
+            match b.parent {
+                Some(number) if !state.unlabelled => return Ok(number),
+                parent => (
+                    parent,
+                    b.title.clone(),
+                    b.outline(),
+                    state.transcript.clone(),
+                ),
+            }
+        };
+        let number = match parent {
+            Some(number) => number,
+            None => {
+                if title.is_empty() {
+                    bail!(
+                        "the parent has no title yet; ask the explorer to propose one with set_title"
+                    );
+                }
+                let number = ctx.gh.create_issue(&title, &parent::render(&outline, ""))?;
+                {
+                    let mut state = self.lock();
+                    state.breakdown.parent = Some(number);
+                    state.unlabelled = true;
+                }
+                explores(driver).insert(Key::Issue(number), self.clone());
+                lines.push(format!("#{number} is created as the parent."));
+                if let Some(from) = transcript {
+                    let attempt = bot::next_attempt(ctx, number)?;
+                    let to = ctx
+                        .project
+                        .transcript(number, &format!("{attempt}-explore"))?;
+                    std::fs::rename(&from, &to)?;
+                    self.lock().transcript = Some(to);
+                }
+                number
+            }
+        };
+        ctx.gh
+            .label(number, Some(Phase::Parent), false, &[], &[])
+            .with_context(|| {
+                format!(
+                    "#{number} is not labelled `fx: parent` yet; File and triage again to label it"
+                )
+            })?;
+        self.lock().unlabelled = false;
+        Ok(number)
     }
 
     fn file_changes(
@@ -488,19 +604,12 @@ impl Session {
         let (drafts, outline, edits, removals) = {
             let state = self.lock();
             let b = &state.breakdown;
-            let outline = Outline {
-                outcome: b.outcome.clone(),
-                decided: b.decided.clone(),
-                later: b
-                    .later
-                    .iter()
-                    .map(|i| Later {
-                        title: i.title.clone(),
-                        note: i.note.clone(),
-                    })
-                    .collect(),
-            };
-            (b.next.clone(), outline, b.edits.clone(), b.removals.clone())
+            (
+                b.next.clone(),
+                b.outline(),
+                b.edits.clone(),
+                b.removals.clone(),
+            )
         };
         for draft in &drafts {
             let new = ctx
@@ -555,21 +664,21 @@ impl Session {
     }
 }
 
-fn explores(driver: &Driver) -> MutexGuard<'_, HashMap<u64, Arc<Session>>> {
+fn explores(driver: &Driver) -> MutexGuard<'_, HashMap<Key, Arc<Session>>> {
     driver.explores.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-// The session on #`number`, unless there is none or it is closing.
-pub fn open(driver: &Driver, number: u64) -> Option<Arc<Session>> {
+// The session kept under `key`, unless there is none or it is closing.
+pub fn open(driver: &Driver, key: Key) -> Option<Arc<Session>> {
     explores(driver)
-        .get(&number)
+        .get(&key)
         .filter(|s| !s.lock().closing)
         .cloned()
 }
 
-// Ends the session on #`number`, discarding its drafts. False when none is open.
-pub fn close(driver: &Driver, number: u64) -> bool {
-    let Some(session) = open(driver, number) else {
+// Ends the session kept under `key`, discarding its drafts. False when none is open.
+pub fn close(driver: &Driver, key: Key) -> bool {
+    let Some(session) = open(driver, key) else {
         return false;
     };
     session.close();
@@ -578,7 +687,7 @@ pub fn close(driver: &Driver, number: u64) -> bool {
 
 // The session on #`number`, or an error while one is closing.
 fn existing(driver: &Driver, number: u64) -> Result<Option<Arc<Session>>> {
-    let Some(session) = explores(driver).get(&number).cloned() else {
+    let Some(session) = explores(driver).get(&Key::Issue(number)).cloned() else {
         return Ok(None);
     };
     if session.lock().closing {
@@ -617,67 +726,120 @@ pub fn start(driver: &Arc<Driver>, number: u64) -> Result<Arc<Session>> {
             outline
         }
     };
-    let breakdown = Breakdown::new(&outline);
+    let mut breakdown = Breakdown::new(&outline);
+    breakdown.title = issue.title.clone();
+    breakdown.parent = Some(number);
     let filed = filed(ctx, number)?;
-    let first = prompt(ctx, &issue, &breakdown, &filed)?;
+    let subject = format!(
+        "The parent is GitHub issue #{number}:\n\n{}\n\nBegin by saying what you understand the issue to be and proposing a first breakdown, then ask what you need to know.",
+        triage::issue_text(&issue)
+    );
+    let first = prompt(ctx, &subject, &breakdown, &filed)?;
+    let state = State {
+        breakdown,
+        filed,
+        ..State::default()
+    };
+    Ok(spawn(driver, Key::Issue(number), state, first))
+}
+
+// A new session with no issue behind it, opened on the person's idea when they gave one. Nothing
+// is written to GitHub until it is first filed.
+pub fn begin(driver: &Arc<Driver>, idea: Option<&str>) -> Result<Arc<Session>> {
+    let draft = driver.drafts.fetch_add(1, Ordering::SeqCst) + 1;
+    let breakdown = Breakdown::default();
+    let mut subject = "There is no issue yet: factory creates the parent when the person first presses File and triage. Once the idea is clear, propose the parent's title with `set_title`.\n\n".to_string();
+    let mut messages = Vec::new();
+    match idea {
+        Some(idea) => {
+            subject.push_str(&format!("The person's idea:\n\n{idea}\n\nBegin by saying what you understand it to be and proposing a first breakdown, then ask what you need to know."));
+            messages.push(json!({ "from": "you", "text": idea }));
+        }
+        None => subject
+            .push_str("The person has not said what they want to build yet. Begin by asking them."),
+    }
+    let first = prompt(&driver.ctx, &subject, &breakdown, &[])?;
+    let state = State {
+        breakdown,
+        messages,
+        draft: Some(draft),
+        ..State::default()
+    };
+    Ok(spawn(driver, Key::Draft(draft), state, first))
+}
+
+// Keeps the session under `key` and runs it on a thread of its own until it ends.
+fn spawn(driver: &Arc<Driver>, key: Key, state: State, first: String) -> Arc<Session> {
     let (input, received) = mpsc::channel();
     let session = Arc::new(Session {
         state: Mutex::new(State {
             busy: true,
-            breakdown,
-            filed,
-            ..State::default()
+            ..state
         }),
         input,
     });
-    // The GitHub calls above run unlocked; were two requests racing, the first to get here wins.
+    // The GitHub calls before this run unlocked; were two requests racing, the first to get here
+    // wins.
     {
         let mut explores = explores(driver);
-        if let Some(session) = explores.get(&number) {
-            return Ok(session.clone());
+        if let Some(session) = explores.get(&key) {
+            return session.clone();
         }
-        explores.insert(number, session.clone());
+        explores.insert(key, session.clone());
     }
     let (owner, ours) = (driver.clone(), session.clone());
     let thread = std::thread::spawn(move || {
         let ctx = &owner.ctx;
-        let job = Job {
-            issue: number,
-            role: Role::Explorer,
-            stage: Stage::Explore,
-            tier: bot::tier(ctx, Role::Explorer),
-            cwd: &ctx.project.root,
-            prompt: first,
+        let ran = || run(ctx, key, first, &ours, &received);
+        let ran = match key {
+            Key::Issue(number) => out::with_issue(number, ran),
+            Key::Draft(_) => ran(),
         };
-        if let Err(e) = out::with_issue(number, || run(ctx, &job, &ours, &received)) {
-            out::failed(&format!("#{number}: {e:#}"));
+        if let Err(e) = ran {
+            out::failed(&format!("{key}: {e:#}"));
         }
-        explores(&owner).remove(&number);
+        explores(&owner).retain(|_, kept| !Arc::ptr_eq(kept, &ours));
     });
     driver.explored(thread);
-    Ok(session)
+    session
 }
 
 // Converses until the person closes the session or the agent stops, then writes the session to
-// the ledger as one attempt.
-fn run(ctx: &Ctx, job: &Job, session: &Session, input: &Receiver<Input>) -> Result<()> {
-    let attempt = bot::next_attempt(ctx, job.issue)?;
-    let transcript = ctx
-        .project
-        .transcript(job.issue, &format!("{attempt}-explore"))?;
+// the ledger as one attempt: on the parent, or on issue 0 when the exploration was never filed.
+fn run(
+    ctx: &Ctx,
+    key: Key,
+    prompt: String,
+    session: &Session,
+    input: &Receiver<Input>,
+) -> Result<()> {
+    let transcript = match key {
+        Key::Issue(number) => {
+            let attempt = bot::next_attempt(ctx, number)?;
+            ctx.project
+                .transcript(number, &format!("{attempt}-explore"))?
+        }
+        // Draft keys start again with fx ui, so the start time keeps transcripts apart.
+        Key::Draft(_) => {
+            let secs = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+            ctx.project.transcript(key, &format!("{secs}-explore"))?
+        }
+    };
+    session.lock().transcript = Some(transcript.clone());
+    let tier = bot::tier(ctx, Role::Explorer);
     let started = Instant::now();
     let doing = |title: &str| session.lock().activity = Some(title.to_string());
-    let (model, reply) = bot::first_model(ctx, job.tier, |agent, name, model| {
+    let (model, reply) = bot::first_model(ctx, tier, |agent, name, model| {
         session.lock().model = model.to_string();
         acp::converse(
             agent,
             name,
-            job.cwd,
+            &ctx.project.root,
             &transcript,
-            job.prompt.clone(),
-            roles::get(job.role).read_only,
+            prompt.clone(),
+            roles::get(Role::Explorer).read_only,
             Some(&doing),
-            |reply| session.answered(ctx, job.issue, reply, input),
+            |reply| session.answered(ctx, reply, input),
         )
     })?;
     let (ended, spent) = match reply {
@@ -696,7 +858,16 @@ fn run(ctx: &Ctx, job: &Job, session: &Session, input: &Receiver<Input>) -> Resu
             None => (Ended::plain(Outcome::Done, "closed"), reply),
         },
     };
-    bot::end_attempt(ctx, job, attempt, model, started, ended, &spent)
+    let job = Job {
+        issue: session.lock().breakdown.parent.unwrap_or(0),
+        role: Role::Explorer,
+        stage: Stage::Explore,
+        tier,
+        cwd: &ctx.project.root,
+        prompt,
+    };
+    let attempt = bot::next_attempt(ctx, job.issue)?;
+    bot::end_attempt(ctx, &job, attempt, model, started, ended, &spent)
 }
 
 // The issue's sub-issues on GitHub, each with its state; one closed without merging is left out.
@@ -712,7 +883,7 @@ fn filed(ctx: &Ctx, number: u64) -> Result<Vec<(Issue, &'static str)>> {
 
 fn prompt(
     ctx: &Ctx,
-    issue: &Issue,
+    subject: &str,
     breakdown: &Breakdown,
     filed: &[(Issue, &str)],
 ) -> Result<String> {
@@ -724,9 +895,8 @@ fn prompt(
         &roles::get(Role::Explorer).prompt,
         &[
             ("repo", &ctx.project.repo),
-            ("number", &issue.number.to_string()),
             ("skills", &bot::skill_list(ctx, Role::Explorer)?),
-            ("issue", &triage::issue_text(issue)),
+            ("subject", subject),
             ("filed", &none_if_empty(filed)),
             ("next", &items(&breakdown.next)),
             ("later", &items(&breakdown.later)),
@@ -1017,6 +1187,59 @@ mod tests {
             &[],
         );
         assert_eq!(applied.refused, ["there is no #147"]);
+    }
+
+    #[test]
+    fn the_last_title_proposed_is_kept_trimmed() {
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                { "tool": "set_title", "title": "Plan big features" },
+                { "tool": "set_title", "title": " Plan big features with the explorer " },
+            ]),
+            &[],
+        );
+        assert!(applied.refused.is_empty(), "{:?}", applied.refused);
+        assert_eq!(breakdown.title, "Plan big features with the explorer");
+    }
+
+    #[test]
+    fn a_blank_long_or_late_title_is_refused_and_the_rest_apply() {
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                { "tool": "set_title", "title": "Kept" },
+                { "tool": "set_title", "title": "  " },
+                { "tool": "set_title", "title": "x".repeat(257) },
+                add("next", "One"),
+            ]),
+            &[],
+        );
+        assert_eq!(
+            applied.refused,
+            [
+                "the title is blank",
+                "the title is over 256 characters, GitHub's limit"
+            ]
+        );
+        assert_eq!(
+            (breakdown.title.as_str(), breakdown.next.len()),
+            ("Kept", 1)
+        );
+
+        breakdown.parent = Some(170);
+        let applied = act(
+            &mut breakdown,
+            json!([{ "tool": "set_title", "title": "Renamed" }]),
+            &[],
+        );
+        assert_eq!(
+            applied.refused,
+            ["#170 exists, so its title is on GitHub and only the person changes it"]
+        );
+        assert_eq!(breakdown.title, "Kept");
     }
 
     #[test]

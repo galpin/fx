@@ -11,7 +11,7 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing) =>
   render(
     <Issues
       issues={all}
@@ -24,6 +24,7 @@ const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] 
       onTriage={nothing}
       onOpenAgents={nothing}
       onExplore={onExplore}
+      onBegin={onBegin}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -91,6 +92,14 @@ it('lists a parent and its sub-issues flat, marking the sub-issue', () => {
   expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(3)
   expect(within(backlog).getByText(/· 1\/5/)).toBeTruthy()
   expect(within(backlog).getByText(/· part of #140/)).toBeTruthy()
+})
+
+it('starts an exploration from the Explore button beside New issue', () => {
+  const onBegin = vi.fn()
+  show(parentIssues[0], ok, [], parentIssues, nothing, onBegin)
+  const backlog = screen.getByRole('navigation', { name: 'Backlog' })
+  fireEvent.click(within(backlog).getByRole('button', { name: 'Explore' }))
+  expect(onBegin).toHaveBeenCalled()
 })
 
 it('shows a parent with its status and cost and an Explore button', () => {

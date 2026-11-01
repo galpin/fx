@@ -251,6 +251,19 @@ mod tests {
     }
 
     #[test]
+    fn rendering_with_no_body_leaves_out_the_original() {
+        let outline = parse(BODY).unwrap();
+        let rendered = render(&outline, "");
+        assert!(!rendered.contains(ORIGINAL), "{rendered}");
+        assert!(
+            rendered.ends_with("- Name the parent on running rows\n"),
+            "{rendered}"
+        );
+        assert_eq!(parse(&rendered).unwrap(), outline);
+        assert_eq!(render(&outline, &rendered), rendered);
+    }
+
+    #[test]
     fn a_body_without_the_marker_or_an_outcome_is_refused() {
         assert!(parse("<!-- fx:issue v1 bug -->\n## Outcome\nx").is_err());
         assert!(parse("<!-- fx:issue v1 explore -->\n## Decided\n- x").is_err());
