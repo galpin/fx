@@ -227,7 +227,7 @@ fx triage 1 2 3
 fx triage --all
 ```
 
-The triager reads #12, with its comments and attachments, and gives a verdict. Name several issues to triage each one in turn, in the order given; a number given twice is triaged once. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. `--all` triages every open issue that `fx issues` shows as `not triaged`, newest first, and says how many it will do first. It skips issues with a verdict, in the log or on GitHub (stale ones too), a change in progress, a place in the queue or a needs-you mark; it can't be combined with issue numbers, and with nothing to triage it says so and exits `0`.
+The triager reads #12, with its comments and the images in them, and gives a verdict. Name several issues to triage each one in turn, in the order given; a number given twice is triaged once. If one fails, factory prints the error, carries on with the rest, and exits `1` at the end. `--all` triages every open issue that `fx issues` shows as `not triaged`, newest first, and says how many it will do first. It skips issues with a verdict, in the log or on GitHub (stale ones too), a change in progress, a place in the queue or a needs-you mark; it can't be combined with issue numbers, and with nothing to triage it says so and exits `0`.
 
 | Verdict | What factory writes to the issue | Then |
 | --- | --- | --- |

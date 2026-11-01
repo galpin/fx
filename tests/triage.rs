@@ -705,3 +705,72 @@ fn an_explore_verdict_without_a_reason_is_sent_back() {
     assert!(!out.status.success(), "{}", text(&out));
     assert!(!sandbox.labels(12).contains(&"fx: parent".into()));
 }
+
+fn fake_curl(sandbox: &Sandbox, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    let curl = sandbox.dir.join("bin/curl");
+    let script = format!(
+        "#!/bin/sh\nwhile [ $# -gt 1 ]; do [ \"$1\" = --output ] && out=$2; shift; done\nprintf '{body}' > \"$out\"\n"
+    );
+    std::fs::write(&curl, script).unwrap();
+    std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn triage_with_screenshot(body: &str) -> (Sandbox, String) {
+    let link = "https://github.com/user-attachments/assets/abc";
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Layout breaks", "body": format!("see ![shot]({link})") }
+    ]));
+    fake_curl(&sandbox, body);
+    sandbox.script(json!([{
+        "when": "Triage GitHub issue #12",
+        "reply": report(json!({
+            "state": "ready", "kind": "bug", "summary": "The layout breaks.",
+            "body": "<!-- fx:issue v1 bug -->\n## Summary\nThe layout breaks."
+        }))
+    }]));
+    let out = sandbox.fx(&["triage", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let transcript =
+        std::fs::read_to_string(sandbox.home.join("test__app/transcripts/12/1-triage.log"))
+            .unwrap();
+    (sandbox, transcript)
+}
+
+#[test]
+fn a_screenshot_reaches_the_triager_as_a_file_and_the_issue_keeps_its_link() {
+    let (sandbox, transcript) = triage_with_screenshot("\\211PNG");
+    let images = sandbox.home.join("test__app/images/12");
+    let file = std::fs::read_dir(&images)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert!(
+        transcript.contains(&format!("![shot]({})", file.display())),
+        "{transcript}"
+    );
+    let body = sandbox.issue(12)["body"].as_str().unwrap().to_string();
+    assert!(
+        body.contains("see ![shot](https://github.com/user-attachments/assets/abc)"),
+        "{body}"
+    );
+}
+
+#[test]
+fn a_screenshot_that_is_not_an_image_stays_a_link_the_triager_is_told_it_cannot_read() {
+    let (sandbox, transcript) = triage_with_screenshot("<html>");
+    assert!(
+        transcript.contains("assets/abc (image could not be read: it is not a PNG"),
+        "{transcript}"
+    );
+    assert!(
+        !sandbox
+            .home
+            .join("test__app/images/12")
+            .read_dir()
+            .unwrap()
+            .any(|_| true)
+    );
+}

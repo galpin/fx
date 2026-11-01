@@ -1,9 +1,12 @@
 use crate::bot::{self, Ended, Job, Report};
-use crate::gh::{Issue, Phase};
+use crate::gh::{self, Issue, Phase};
 use crate::log::{self, Event};
 use crate::report::{Kind, Outcome, Question, Role, Stage, Triage, Verdict};
 use crate::{Ctx, out, parent, roles};
 use anyhow::{Result, bail};
+use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::PathBuf;
 
 // Ends every comment factory writes, so a verdict's basis can leave them out.
 pub const SIGNED: &str = "<!-- fx -->";
@@ -88,7 +91,7 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
             ("repo", &ctx.project.repo),
             ("number", &number.to_string()),
             ("skills", &bot::skill_list(ctx, Role::Triager)?),
-            ("issue", &issue_text(&issue)),
+            ("issue", &issue_text_with_images(ctx, &issue)),
         ],
     );
     let job = Job {
@@ -192,6 +195,57 @@ pub fn issue_text(issue: &Issue) -> String {
         issue.title,
         issue.body.trim()
     )
+}
+
+const IMAGE_HOSTS: [&str; 2] = [
+    "https://github.com/user-attachments/",
+    "https://user-images.githubusercontent.com/",
+];
+const IMAGE_OPENERS: [(&str, char); 2] = [("](", ')'), ("src=\"", '"')];
+
+// The issue as a bot reads it, with each image it links saved under the project's `images`
+// directory and the link replaced by that file's path.
+pub fn issue_text_with_images(ctx: &Ctx, issue: &Issue) -> String {
+    let dir = ctx
+        .project
+        .dir()
+        .join("images")
+        .join(issue.number.to_string());
+    link_images(&issue_text(issue), |url| {
+        let mut hasher = DefaultHasher::new();
+        url.hash(&mut hasher);
+        let path = dir.join(format!("{:016x}", hasher.finish()));
+        if !path.exists() {
+            fs::create_dir_all(&dir)?;
+            gh::download_image(url, &path)?;
+        }
+        Ok(path)
+    })
+}
+
+// A link `fetch` fails on stays, followed by why the image could not be read.
+fn link_images(text: &str, mut fetch: impl FnMut(&str) -> Result<PathBuf>) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((at, opener, end)) = IMAGE_OPENERS
+        .iter()
+        .flat_map(|&(opener, end)| IMAGE_HOSTS.map(|host| (format!("{opener}{host}"), opener, end)))
+        .filter_map(|(start, opener, end)| Some((rest.find(&start)?, opener, end)))
+        .min_by_key(|(at, ..)| *at)
+    {
+        let start = at + opener.len();
+        let len = rest[start..]
+            .find(|c: char| c == end || c.is_whitespace())
+            .unwrap_or(rest.len() - start);
+        let url = &rest[start..start + len];
+        out.push_str(&rest[..start]);
+        match fetch(url) {
+            Ok(path) => out.push_str(&path.display().to_string()),
+            Err(err) => out.push_str(&format!("{url} (image could not be read: {err})")),
+        }
+        rest = &rest[start + len..];
+    }
+    out + rest
 }
 
 // The title to set, when the verdict asks for one that differs from the issue's.
@@ -301,6 +355,47 @@ fn options(q: &Question) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
+    fn saved(url: &str) -> Result<PathBuf> {
+        Ok(Path::new("/images").join(url.rsplit('/').next().unwrap()))
+    }
+
+    #[test]
+    fn a_markdown_image_becomes_its_local_path() {
+        let text = "see ![shot](https://github.com/user-attachments/assets/abc) here";
+        assert_eq!(link_images(text, saved), "see ![shot](/images/abc) here");
+    }
+
+    #[test]
+    fn an_img_tag_becomes_its_local_path() {
+        let text = r#"<img width="1" src="https://user-images.githubusercontent.com/1/a.png" />"#;
+        assert_eq!(
+            link_images(text, saved),
+            r#"<img width="1" src="/images/a.png" />"#
+        );
+    }
+
+    #[test]
+    fn other_links_are_left_alone() {
+        let text = "![x](https://example.com/a.png) and https://github.com/user-attachments/files/1/log.txt";
+        assert_eq!(link_images(text, |_| panic!("fetched")), text);
+    }
+
+    #[test]
+    fn an_image_that_cannot_be_fetched_keeps_its_link_and_says_why() {
+        let text = "![a](https://github.com/user-attachments/assets/1) ![b](https://github.com/user-attachments/assets/2)";
+        let out = link_images(text, |url| {
+            if url.ends_with('1') {
+                bail!("HTTP 404")
+            }
+            saved(url)
+        });
+        assert_eq!(
+            out,
+            "![a](https://github.com/user-attachments/assets/1 (image could not be read: HTTP 404)) ![b](/images/2)"
+        );
+    }
 
     #[test]
     fn the_answers_comment_pairs_each_question_with_its_answer() {

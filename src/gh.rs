@@ -1,7 +1,9 @@
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::env;
-use std::io::Write;
+use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
@@ -466,6 +468,54 @@ impl Gh {
     }
 }
 
+// Saves the image at `url` to `path` with the person's gh login, and removes it again unless it
+// is a PNG, JPEG, GIF or WebP.
+pub fn download_image(url: &str, path: &Path) -> Result<()> {
+    let token = gh(&["auth", "token"], None)?;
+    let config = format!("header = \"Authorization: Bearer {}\"\n", token.trim());
+    let mut child = Command::new("curl")
+        .args([
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--location",
+            "--config",
+            "-",
+            "--output",
+        ])
+        .arg(path)
+        .arg(url)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("running curl; install curl to let agents read images")?;
+    child
+        .stdin
+        .take()
+        .context("curl has no stdin")?
+        .write_all(config.as_bytes())?;
+    let out = child.wait_with_output()?;
+    if !out.status.success() {
+        let _ = fs::remove_file(path);
+        bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    let mut head = [0; 12];
+    let read = File::open(path)?.read(&mut head)?;
+    if !is_image(&head[..read]) {
+        fs::remove_file(path)?;
+        bail!("it is not a PNG, JPEG, GIF or WebP image");
+    }
+    Ok(())
+}
+
+fn is_image(head: &[u8]) -> bool {
+    head.starts_with(b"\x89PNG")
+        || head.starts_with(&[0xff, 0xd8, 0xff])
+        || head.starts_with(b"GIF8")
+        || (head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP"))
+}
+
 const MERGE_RETRIES: u32 = 3;
 const TRANSIENT_MERGE_REFUSAL: &str = "is not mergeable (mergePullRequest)";
 
@@ -518,4 +568,20 @@ fn gh(args: &[&str], input: Option<&str>) -> Result<String> {
         );
     }
     Ok(String::from_utf8(out.stdout)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_image;
+
+    #[test]
+    fn recognises_image_formats_by_their_first_bytes() {
+        assert!(is_image(b"\x89PNG\r\n\x1a\n"));
+        assert!(is_image(&[0xff, 0xd8, 0xff, 0xe0]));
+        assert!(is_image(b"GIF89a"));
+        assert!(is_image(b"RIFF\0\0\0\0WEBPVP8 "));
+        assert!(!is_image(b"RIFF\0\0\0\0WAVEfmt "));
+        assert!(!is_image(b"<!DOCTYPE html>"));
+        assert!(!is_image(b""));
+    }
 }

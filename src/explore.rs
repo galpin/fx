@@ -732,7 +732,7 @@ pub fn start(driver: &Arc<Driver>, number: u64) -> Result<Arc<Session>> {
     let filed = filed(ctx, number)?;
     let subject = format!(
         "The parent is GitHub issue #{number}:\n\n{}\n\nBegin by saying what you understand the issue to be and proposing a first breakdown, then ask what you need to know.",
-        triage::issue_text(&issue)
+        triage::issue_text_with_images(ctx, &issue)
     );
     let first = prompt(ctx, &subject, &breakdown, &filed)?;
     let state = State {
