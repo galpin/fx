@@ -22,7 +22,7 @@ export type View = 'issues' | 'agents'
 export function App() {
   const [view, setView] = useState<View>('issues')
   const [dark, toggleTheme] = useTheme()
-  const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act, create } = useIssues()
+  const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act, create, begin } = useIssues()
   const { limit, running, runs, loaded: runsLoaded, error: runsError, reload: reloadRuns } = useRuns()
   const error = issuesError || runsError
   const refetch = useCallback(() => {
@@ -41,7 +41,8 @@ export function App() {
   const [picked, setPicked] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [exploring, setExploring] = useState<number | null>(null)
+  // `id` stays the session's first key, so the workspace is not remounted when its parent appears.
+  const [exploring, setExploring] = useState<{ id: string; route: string; number: number | null } | null>(null)
   const backlog = issues.filter(inBacklog)
   const queued = issues.filter(inQueue)
   const selected = picked ?? backlog[0]?.number ?? null
@@ -66,9 +67,19 @@ export function App() {
       if (ok) triage(n)
       return ok
     })
-  const explore = (n: number) => act(`issues/${n}/explore`, 'POST').then((ok) => ok && setExploring(n))
-  const closeExplore = async (n: number) => {
-    const ok = await act(`issues/${n}/explore`, 'DELETE')
+  const explore = (n: number) =>
+    act(`issues/${n}/explore`, 'POST').then((ok) => ok && setExploring({ id: `${n}`, route: `issues/${n}/explore`, number: n }))
+  const beginExplore = (idea?: string) =>
+    begin(idea).then((key) => key && setExploring({ id: key, route: `explore/${key}`, number: null }))
+  const parentFound = useCallback(
+    (n: number) => {
+      setExploring((e) => (e && e.number === null ? { ...e, route: `issues/${n}/explore`, number: n } : e))
+      reload()
+    },
+    [reload],
+  )
+  const closeExplore = async (route: string) => {
+    const ok = await act(route, 'DELETE')
     if (ok) setExploring(null)
     return ok
   }
@@ -238,6 +249,7 @@ export function App() {
                 onTriage={triage}
                 onOpenAgents={() => setView('agents')}
                 onExplore={explore}
+                onBegin={() => beginExplore()}
                 onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
                 onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
                 onAnswer={answer}
@@ -257,16 +269,17 @@ export function App() {
           {exploring !== null && (
             <div hidden={view !== 'issues'} className="absolute inset-3 z-20 overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
               <Explore
-                key={exploring}
-                number={exploring}
-                title={titles.get(exploring) ?? ''}
-                url={issues.find((i) => i.number === exploring)?.url}
-                onSend={(text) => act(`issues/${exploring}/explore/messages`, 'POST', { text })}
-                onClose={() => closeExplore(exploring)}
+                key={exploring.id}
+                route={exploring.route}
+                title={exploring.number === null ? undefined : titles.get(exploring.number)}
+                url={issues.find((i) => i.number === exploring.number)?.url}
+                onSend={(text) => act(`${exploring.route}/messages`, 'POST', { text })}
+                onClose={() => closeExplore(exploring.route)}
+                onParent={parentFound}
               />
             </div>
           )}
-          {adding && <AddBar issues={issues} mode="add" reload={reload} onClose={() => setAdding(false)} />}
+          {adding && <AddBar issues={issues} mode="add" reload={reload} onClose={() => setAdding(false)} onExplore={beginExplore} />}
           {shellStarted && (
             <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20">
               <section

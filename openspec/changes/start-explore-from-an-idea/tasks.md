@@ -12,7 +12,7 @@
 
 ## 3. The page
 
-- [ ] 3.1 Explore button beside New issue, the add bar's "Explore '…'" row, `Explore` taking a route, the header title or "New exploration", switching routes when `number` appears and reloading the list, and the "Discard this exploration?" dialog. Tests in `ui/src/components/Explore.test.tsx` for start, header title and the dialog; add a fixture to `ui/src/lib/fixtures.ts` and the gallery. Run `just ui-test` and `just design-check`.
+- [x] 3.1 Explore button beside New issue, the add bar's "Explore '…'" row, `Explore` taking a route, the header title or "New exploration", switching routes when `number` appears and reloading the list, and the "Discard this exploration?" dialog. Tests in `ui/src/components/Explore.test.tsx` for start, header title and the dialog; add a fixture to `ui/src/lib/fixtures.ts` and the gallery. Run `just ui-test` and `just design-check`.
 
 ## 4. Docs
 

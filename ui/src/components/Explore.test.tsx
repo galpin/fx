@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { AddBar } from '@/components/AddBar'
 import { Explore } from '@/components/Explore'
-import { explore, exploreFiled } from '@/lib/fixtures'
+import { explore, exploreDraft, exploreFiled } from '@/lib/fixtures'
 
 vi.mock('@/lib/api', () => ({
   api: (path: string, method?: string) => {
@@ -26,7 +27,7 @@ const open = async (state: typeof explore) => {
   mocked.state = state
   const onClose = vi.fn(async () => true)
   const onSend = vi.fn(async () => true)
-  render(<Explore number={140} title="Plan big features" onSend={onSend} onClose={onClose} />)
+  render(<Explore route="issues/140/explore" title="Plan big features" onSend={onSend} onClose={onClose} />)
   await screen.findByText('explorer · claude/sonnet · $0.52')
   return { onClose, onSend }
 }
@@ -96,7 +97,63 @@ it('keeps the reply when sending fails', async () => {
 
 it('says the chat has ended when the session is gone', async () => {
   mocked.gone = true
-  render(<Explore number={140} title="Plan big features" onSend={vi.fn(async () => true)} onClose={vi.fn(async () => true)} />)
+  render(<Explore route="issues/140/explore" title="Plan big features" onSend={vi.fn(async () => true)} onClose={vi.fn(async () => true)} />)
   await screen.findByText(/This chat has ended/)
   expect(screen.queryByRole('textbox', { name: 'Reply' })).toBeNull()
+})
+
+const openDraft = async (state: typeof exploreDraft) => {
+  mocked.state = state
+  const onClose = vi.fn(async () => true)
+  const onParent = vi.fn()
+  const view = render(<Explore route="explore/d1" onSend={vi.fn(async () => true)} onClose={onClose} onParent={onParent} />)
+  await screen.findByText('explorer · claude/sonnet · $0.12')
+  return { onClose, onParent, view }
+}
+
+it("offers to explore the add bar's text, and closes the bar", () => {
+  const onExplore = vi.fn()
+  const onClose = vi.fn()
+  render(<AddBar issues={[]} mode="add" reload={async () => {}} onClose={onClose} onExplore={onExplore} />)
+  expect(screen.queryByRole('button', { name: /^Explore/ })).toBeNull()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Idea' }), { target: { value: ' offline mode ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Explore ‘offline mode’' }))
+  expect(onExplore).toHaveBeenCalledWith('offline mode')
+  expect(onClose).toHaveBeenCalled()
+})
+
+it('polls the draft route and heads an untitled exploration "New exploration"', async () => {
+  await openDraft(exploreDraft)
+  expect(mocked.calls).toContain('GET explore/d1')
+  expect(screen.getByRole('heading', { name: 'New exploration' })).toBeTruthy()
+  expect(screen.queryByTitle(/Open issue/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'File and triage 2 issues' }))
+  await waitFor(() => expect(mocked.calls).toContain('POST explore/d1/file'))
+})
+
+it('heads the exploration with the proposed title', async () => {
+  await openDraft({ ...exploreDraft, title: 'Work offline' })
+  expect(screen.getByRole('heading', { name: 'Work offline' })).toBeTruthy()
+})
+
+it('names the parent once it exists', async () => {
+  const { onParent } = await openDraft({ ...exploreDraft, title: 'Work offline', number: 170 })
+  expect(screen.getByTitle('Open issue #170').textContent).toBe('#170')
+  expect(onParent).toHaveBeenCalledWith(170)
+})
+
+it('asks before discarding an unfiled exploration, and discards once confirmed', async () => {
+  const { onClose } = await openDraft(exploreDraft)
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(onClose).not.toHaveBeenCalled()
+  const dialog = screen.getByRole('dialog', { name: 'Discard this exploration?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+it('closes an exploration nobody has written in at once', async () => {
+  const { onClose } = await openDraft({ ...exploreDraft, messages: [{ from: 'explorer', text: 'What shall we build?' }], next: [] })
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(onClose).toHaveBeenCalled()
+  expect(screen.queryByText(/Discard this exploration/)).toBeNull()
 })

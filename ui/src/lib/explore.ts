@@ -1,5 +1,5 @@
 export type Action = {
-  tool: 'add_issue' | 'remove_issue' | 'move_issue' | 'edit_issue' | 'set_outline'
+  tool: 'add_issue' | 'remove_issue' | 'move_issue' | 'edit_issue' | 'set_outline' | 'set_title'
   id?: string
   as?: string
   title?: string
@@ -13,6 +13,9 @@ export type Draft = { id: string; title: string; summary?: string; note: string 
 export type Filed = { id: string; number: number; title: string; state: string; readOnly: boolean; edited: boolean; removed: boolean }
 
 export type Explore = {
+  key: string | null
+  number: number | null
+  title: string
   busy: boolean
   activity: string | null
   model: string

@@ -12,7 +12,7 @@ import { Markdown } from '@/components/Markdown'
 import { Running } from '@/components/Running'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
-import { explore, exploreBusy, exploreFiled, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
+import { explore, exploreBusy, exploreDraft, exploreFiled, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
 
 export default { title: 'Views' } satisfies StoryDefault
 
@@ -137,7 +137,7 @@ export const IssueReader = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -160,7 +160,7 @@ export const IssueBacklogParent = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -183,7 +183,7 @@ export const IssueReaderParent = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -206,7 +206,7 @@ export const IssueReaderNeedsInfo = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -229,7 +229,7 @@ export const IssueReaderTriaging = () => (
       onUnqueue={nothing}
       triaging={[31]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -252,7 +252,7 @@ export const IssueComposer = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -277,7 +277,7 @@ export const IssueComposerCreateFails = () => (
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
-      onOpenAgents={nothing} onExplore={nothing}
+      onOpenAgents={nothing} onExplore={nothing} onBegin={nothing}
       onEdit={ok}
       onComment={ok}
       onAnswer={ok}
@@ -346,7 +346,7 @@ const filed = [
 
 export const AddBarEmpty = () => (
   <div className="relative h-[200px] w-[760px]">
-    <AddBar issues={[]} mode="add" reload={async () => {}} onClose={nothing} />
+    <AddBar issues={[]} mode="add" reload={async () => {}} onClose={nothing} onExplore={nothing} />
   </div>
 )
 
@@ -370,6 +370,8 @@ export const ExploreChatBusy = () => chat(exploreBusy)
 export const ExploreChatRefused = () => chat(exploreRefused)
 
 export const ExploreChatFiled = () => chat(exploreFiled)
+
+export const ExploreChatDraft = () => chat(exploreDraft)
 
 export const BreakdownPanel = () => (
   <div className="flex h-[480px] w-[360px] overflow-hidden rounded-lg border border-input bg-card">

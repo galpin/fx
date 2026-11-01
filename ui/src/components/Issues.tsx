@@ -19,6 +19,7 @@ type Props = {
   onTriage: (n: number) => void
   onOpenAgents: () => void
   onExplore: (n: number) => void
+  onBegin: () => void
   onEdit: (n: number, fields: { title?: string; body?: string }) => Promise<boolean>
   onComment: (n: number, body: string) => Promise<boolean>
   onAnswer: (n: number, answers: string[], questions: string[]) => Promise<boolean>
@@ -30,7 +31,7 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onBegin, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
@@ -46,6 +47,9 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
         <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-5">
           <h2 className="m-0 text-base font-semibold">Backlog</h2>
           <span className="flex-1 text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
+          <Button variant="outline" onClick={onBegin} className="border-input bg-transparent text-[13px]">
+            Explore
+          </Button>
           <Button variant="outline" onClick={() => onCompose(true)} className="border-input bg-transparent text-[13px]">
             <Plus strokeWidth={2} />
             New issue
