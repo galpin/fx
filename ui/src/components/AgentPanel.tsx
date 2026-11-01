@@ -202,6 +202,17 @@ export function Ask({ run, onDecide }: { run: Run; onDecide: Decide }) {
   )
 }
 
+function DropConfirm({ onDecide }: { onDecide: Decide }) {
+  return (
+    <div className="flex items-center justify-between gap-2 text-[13px]">
+      <span>Throw this change away?</span>
+      <Button onClick={() => onDecide('drop')} className="text-[13px]">
+        Drop
+      </Button>
+    </div>
+  )
+}
+
 function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
   const [mode, setMode] = useState<'revise' | 'resume' | 'message' | 'drop' | 'merge' | null>(null)
   const open = (next: typeof mode) => setMode(mode === next ? null : next)
@@ -217,6 +228,17 @@ function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
       Revise
     </Button>
   )
+  const dropButton = (variant: 'outline' | 'ghost') => (
+    <Button
+      variant={variant}
+      onClick={() => open('drop')}
+      aria-pressed={mode === 'drop'}
+      className={variant === 'outline' ? 'border-input bg-transparent text-[13px]' : 'text-[13px] text-muted-foreground'}
+    >
+      Drop
+    </Button>
+  )
+  const dropConfirm = mode === 'drop' && <DropConfirm onDecide={onDecide} />
   if (run.step === 'failed') {
     return (
       <div className="flex flex-col gap-3">
@@ -224,37 +246,36 @@ function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
           <Button onClick={() => open('resume')} aria-pressed={mode === 'resume'} className="text-[13px]">
             Resume
           </Button>
-          <Button variant="outline" onClick={() => open('drop')} aria-pressed={mode === 'drop'} className="border-input bg-transparent text-[13px]">
-            Drop
-          </Button>
+          {dropButton('outline')}
         </div>
         {mode === 'resume' && field('Resume with notes', 'resume', 'notes', 'What should it do differently?')}
-        {mode === 'drop' && (
-          <div className="flex items-center justify-between gap-2 text-[13px]">
-            <span>Throw this change away?</span>
-            <Button onClick={() => onDecide('drop')} className="text-[13px]">
-              Drop
-            </Button>
-          </div>
-        )}
+        {dropConfirm}
       </div>
     )
   }
   if (!run.stop) {
     return (
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onResume} className="text-[13px]">
-          Resume
-        </Button>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onResume} className="text-[13px]">
+            Resume
+          </Button>
+          {dropButton('ghost')}
+        </div>
+        {dropConfirm}
       </div>
     )
   }
   if (run.stop === 'ask') {
     return (
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onExpand} className="text-[13px]">
-          Answer
-        </Button>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onExpand} className="text-[13px]">
+            Answer
+          </Button>
+          {dropButton('ghost')}
+        </div>
+        {dropConfirm}
       </div>
     )
   }
@@ -273,22 +294,11 @@ function Choices({ run, onExpand, onDecide, onResume }: ActionProps) {
           </Button>
         )}
         {revise}
-        {run.stop === 'approve' && (
-          <Button variant="ghost" onClick={() => open('drop')} aria-pressed={mode === 'drop'} className="text-[13px] text-muted-foreground">
-            Drop
-          </Button>
-        )}
+        {dropButton('ghost')}
       </div>
       {mode === 'revise' && field('Send notes', 'revise', 'notes', 'What should change?')}
       {mode === 'message' && field('Save message', 'message', 'message', 'type(scope): subject', String(run.detail ?? ''))}
-      {mode === 'drop' && (
-        <div className="flex items-center justify-between gap-2 text-[13px]">
-          <span>Throw this change away?</span>
-          <Button onClick={() => onDecide('drop')} className="text-[13px]">
-            Drop
-          </Button>
-        </div>
-      )}
+      {dropConfirm}
       {mode === 'merge' && (
         <div className="flex flex-col gap-2 text-[13px]">
           <div className="flex items-center justify-between gap-2">

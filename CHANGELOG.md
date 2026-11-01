@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- The agent panel offers Drop at every stop where a change can be dropped: at Merge, a checkpoint, a waiting question and a change with no stop, as well as at Failed and Approve. It asks "Throw this change away?" first. (#152)
 - `fx ui` can start Explore from an idea with no issue, from Explore beside New issue or the add bar's "Explore ‘…’" row. The explorer proposes the parent's title, and the first File and triage creates the parent, labelled `fx: parent`, then files the drafts under it. Closing before that creates nothing on GitHub, and the session's cost is recorded with no issue. (#169)
 - Explore, for an issue too big for one change: talk it through in `fx ui` with the explorer, which keeps a breakdown into Next drafts and Later lines. File and triage turns the drafts into sub-issues of the parent and triages them. A parent's status is worked out from its sub-issues, and fx never triages, queues, proposes or drives a parent. (#151)
 - File and triage in the Explore chat files the drafts as sub-issues of the parent, writes the outline and Later lines to its body, applies edits and removals to waiting sub-issues and triages each new or edited issue. Sub-issues that are queued, running or merged can't be changed. (#150)
