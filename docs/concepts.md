@@ -77,7 +77,7 @@ An issue's **kind** and **stage** live on GitHub as labels, not inside factory. 
 | Stage | Label | Set when |
 | --- | --- | --- |
 | needs info | `fx: needs info` | triage asked the reporter questions |
-| split | `fx: split` | triage or the proposer proposed sub-issues |
+| parent | `fx: parent` | the issue is too big for one change, so a person explores it |
 | ready | `fx: ready` | triage found it clear |
 | queued | `fx: queued` | a person queued it |
 | proposing | `fx: proposing` | its change is being proposed |
@@ -102,12 +102,12 @@ How labels and factory's log relate:
 - **Labels move only between stages, never on every step.** The issue's timeline stays readable.
 - **`fx init` creates the labels** after asking, since creating labels writes to GitHub. It reuses any of GitHub's defaults the repository already has.
 
-What factory writes to an issue: its labels and assignee, its title when triage replaces it, its body in the issue format, the triage verdict, a split message, and a comment a person asked for. Nothing else.
+What factory writes to an issue: its labels and assignee, its title when triage replaces it, its body in the issue format, the triage verdict, the sub-issues and body that File and triage writes, and a comment a person asked for. Nothing else.
 
 ### Triage
 
 Triage is the **triager's** verdict on whether an issue is clear enough to work on:
-- **State:** `ready`, `needs info`, `split` or `not planned`. `split` means the issue holds several separate asks; see Split.
+- **State:** `ready`, `needs info`, `explore` or `not planned`. `explore` means the issue holds several separate asks; see Explore.
 - **Kind:** bug, feature and so on.
 - **Summary.**
 - **Questions** for the reporter.
@@ -162,20 +162,75 @@ Proposing turns a queued issue into a change a person can approve or turn down. 
 - **Estimate:** a cost range that factory works out from the proposal's size, the tier and the project's past costs. No bot guesses it.
 - **Predicted footprint:** the requirements the deltas touch and the files the proposal names.
 
-Instead of a proposal, the proposer can propose a **split**, when one ask is too big for one change.
+Instead of a proposal, the proposer can say to **explore this**, when one ask is too big for one change.
 
-### Split
+### Explore
 
-An issue that should become several issues is **split**. There are two reasons, and each is caught where it can be judged:
+An issue that is too big for one change is **explored**: a person talks it through in a chat in `fx ui` with the **explorer**, a read-only bot that reads the code and keeps a breakdown of the issue into sub-issues as the talk goes. There are two reasons to explore, and each is caught where it can be judged:
 
-| Split because | Who sees it | When |
+| Explore because | Who sees it | When |
 | --- | --- | --- |
 | The issue holds several separate asks | the triager | at triage, before the queue |
 | One ask is too big for one change | the proposer | at proposing, before approval |
 
-In both cases factory **leaves a message** on the issue. The message proposes the sub-issues, each with a title and what it covers. The proposer's split also gives the order to build them in. factory files nothing itself. A person splits the issue, ideally into GitHub sub-issues of the original, and each new issue is triaged like any other. The split issue stays off the queue until then.
+In both cases factory labels the issue `fx: parent` and **leaves a message** that says why and points to Explore in `fx ui`. A person can also start Explore on any issue from its reader. Starting it is refused while the issue has a change; drop the change first. Otherwise factory replaces the issue's stage label with `fx: parent` and rewrites its body into the explore format, keeping an older body under Original issue.
 
 The triager can also leave a hint in its notes, such as "this looks larger than one change, because…". The hint only tells the proposer where to look; the proposer decides.
+
+A **parent** is an issue labelled `fx: parent`. Its **sub-issues** are GitHub sub-issues of it, and each goes through factory as a normal issue: triaged, queued, proposed, built and merged on its own. **fx never triages, queues, proposes or drives a parent.** `fx go` on a parent names its open sub-issues to run instead, and the proposer refuses any issue that has open sub-issues, whatever its labels. A parent never carries `fx: needs you`.
+
+The body of a parent starts with `<!-- fx:issue v1 explore -->` and holds **Outcome** (what is true once every sub-issue has merged), **Decided** (the decisions made in the talk), **Later** and the Original issue section. Sub-issues are not listed in it; GitHub holds them.
+
+#### The breakdown
+
+The breakdown has two lists:
+- **Next** holds **drafts**, ordered so each can be verified on its own once those before it have merged. Drafts live only in the chat, as `d1`, `d2`, … Each has a title, a summary and a note on what it depends on or can run beside. They become sub-issues when the person presses **File and triage**.
+- **Later** holds lines kept in the parent's body, `l1`, `l2`, …, for after Next. Each has a title and a note. A Later line can move up to Next when its turn comes.
+
+#### The explorer's actions
+
+The explorer changes the breakdown only through actions, in a fenced json block at the end of each reply. The block may be empty. factory applies them in order and changes the breakdown in no other way.
+
+| Action | Does |
+| --- | --- |
+| `add_issue` | adds an item to Next or Later, at a position or at the end |
+| `remove_issue` | removes an item |
+| `move_issue` | moves an item within a list or between Next and Later |
+| `edit_issue` | changes an item's title, summary or note |
+| `set_outline` | sets the Outcome and the Decided list |
+
+What an action may do depends on the item's state:
+
+| Item | Add | Edit | Remove | Move |
+| --- | --- | --- | --- | --- |
+| Next draft | yes | yes | yes | within Next, or to Later |
+| Later line | yes | yes | yes | within Later, or to Next |
+| Waiting sub-issue (open, no live change, not queued) | n/a | title and body, held as pending | held as pending | no |
+| Queued, running or merged sub-issue | n/a | refused | refused | refused |
+| Closed, not merged | n/a | refused: there is no #N | refused: there is no #N | refused |
+
+An action that names an unknown item, or that the item's state forbids, is refused with a reason and the rest still apply. A reply with a missing or malformed block applies nothing. Refusals are shown in the chat and sent to the explorer at the start of the next prompt.
+
+#### File and triage
+
+**File and triage** is the step that turns the drafts into issues. The explorer never writes to GitHub itself, and triage runs inside this step. In order, it:
+1. creates each Next draft as an issue with its title and summary and makes it a sub-issue of the parent, in Next order;
+2. writes the outline and Later lines to the parent's body;
+3. applies the pending edits and removals of waiting sub-issues, a removal closing the sub-issue as not planned;
+4. triages each new and each edited issue.
+
+Each pending change is checked again against the sub-issue's state first. One whose sub-issue has since been queued is reported and left unapplied. The first failing step stops filing and is reported in the chat, and issues already created stay filed. The chat stays open, and the explorer's next prompt says what was filed with the new numbers, what was applied, and what was not and why.
+
+#### Sessions and cost
+
+There is at most one explorer session per issue, open across messages. Closing the chat ends it and discards its unfiled drafts, so factory asks first when there are some. Opening Explore again starts a new session; its first prompt gives the explorer the filed sub-issues with their states and the Later lines. A session is written to the cost ledger as one attempt at stage `explore`, role `explorer`. fx never prompts a person to explore a parent again.
+
+#### The status
+
+A parent's **status** is worked out from its sub-issues and Later lines, and never stored. A sub-issue is *merged* when it is closed and merged or labelled `fx: merged`, *running* when it has a live change, *queued* when labelled `fx: queued`, and *waiting* otherwise while open. The status reads:
+- `Exploring` while the chat is open and nothing is filed;
+- counts such as `3 issues · 1 merged · 1 running · 1 queued · 2 later`, with zero counts left out;
+- `All merged · close it` when every sub-issue has merged and no Later line is left. fx closes nothing; a person closes the parent.
 
 ### Approve
 
@@ -463,6 +518,7 @@ The change roles, in the order they run:
 | --- | --- | --- |
 | **triager** | judges whether an issue is clear | `triage-issue` (factory's own, see below), `how`, `principle-minimize-reader-load`, `unslop` |
 | **proposer** | writes the proposal and its tasks; reproduces a bug first | `openspec-explore`, `openspec-propose`, `blast-radius`, `sharpen`, `principle-sequence-verifiable-units`, the project's verify skill |
+| **explorer** | talks a too-big issue through in `fx ui` and keeps its breakdown; read-only | `openspec-explore`, `blast-radius`, `principle-sequence-verifiable-units`, `triage-issue` |
 | **builder** | the build, fix steps, and a merge's conflicts | `openspec-apply-change`, `tdd`, `no-comments`, `principle-fix-root-causes`, `principle-subtract-before-you-add`, `fix-merge-conflicts` |
 | **verifier** | drives the real app to prove the change works | the project's verify skill, `control-ui`, `control-cli`, `openspec-verify-change` |
 | **reviewer** | reviews what it didn't write | `interrogate`, `ponytail-review`, `thermo-nuclear-code-quality-review`, `deslop`, `blast-radius`, `openspec-verify-change` |
@@ -493,7 +549,7 @@ What it takes from benny:
 - **It uses the evidence already there** before asking for more.
 - **It traces the cause, within a limit.** With `how`, it follows the path from the reported action to the result. It doesn't need the root cause. It needs enough to tell a bug from intended behaviour, and to tell the proposer where to look. It labels facts and guesses separately.
 - **It classifies:** bug, performance, feature, question or chore. When it can't tell a bug from a feature, it asks one focused question.
-- **It spots several asks in one issue.** It gives the verdict `split` and leaves a message proposing one sub-issue for each ask. It doesn't judge whether one ask is too big; that needs design, so it is left to the proposer, with at most a hint in the notes.
+- **It spots several asks in one issue.** It gives the verdict `explore` with the reason, and a person breaks the issue down in Explore. It doesn't judge whether one ask is too big; that needs design, so it is left to the proposer, with at most a hint in the notes.
 - **It checks for duplicates:**
   - open issues that report the same thing;
   - merged commits and open PRs that already fix it;
