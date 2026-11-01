@@ -185,6 +185,9 @@ impl Breakdown {
                 note,
             } => {
                 if let Some(number) = waiting(id, filed)? {
+                    if self.removals.contains(&number) {
+                        return Err(format!("{id} is being removed"));
+                    }
                     if note.is_some() {
                         return Err(format!("{id} is filed and has no note"));
                     }
@@ -463,8 +466,25 @@ impl Session {
         Ok(())
     }
 
-    // Each line says what was done; the first error stops the rest.
+    // Each line says what was done; the first error stops the rest, but every
+    // issue created or edited before it is still triaged.
     fn file_steps(&self, ctx: &Ctx, number: u64, lines: &mut Vec<String>) -> Result<()> {
+        let mut triage_these = Vec::new();
+        let filing = self.file_changes(ctx, number, lines, &mut triage_these);
+        for sub in triage_these {
+            out::with_issue(sub, || triage::triage(ctx, sub))?;
+            lines.push(format!("#{sub} is triaged."));
+        }
+        filing
+    }
+
+    fn file_changes(
+        &self,
+        ctx: &Ctx,
+        number: u64,
+        lines: &mut Vec<String>,
+        triage_these: &mut Vec<u64>,
+    ) -> Result<()> {
         let (drafts, outline, edits, removals) = {
             let state = self.lock();
             let b = &state.breakdown;
@@ -482,7 +502,6 @@ impl Session {
             };
             (b.next.clone(), outline, b.edits.clone(), b.removals.clone())
         };
-        let mut triage_these = Vec::new();
         for draft in &drafts {
             let new = ctx
                 .gh
@@ -531,10 +550,6 @@ impl Session {
             let mut state = self.lock();
             state.breakdown.edits.remove(&sub);
             state.breakdown.removals.remove(&sub);
-        }
-        for sub in triage_these {
-            out::with_issue(sub, || triage::triage(ctx, sub))?;
-            lines.push(format!("#{sub} is triaged."));
         }
         Ok(())
     }
@@ -952,6 +967,23 @@ mod tests {
         );
         assert!(!breakdown.edits.contains_key(&148));
         assert_eq!(breakdown.removals.iter().collect::<Vec<_>>(), [&148]);
+    }
+
+    #[test]
+    fn a_sub_issue_removed_stays_unedited() {
+        let filed = [sub(147, "waiting")];
+        let mut breakdown = Breakdown::default();
+        let applied = act(
+            &mut breakdown,
+            json!([
+                { "tool": "remove_issue", "id": "#147" },
+                { "tool": "edit_issue", "id": "#147", "title": "x" },
+            ]),
+            &filed,
+        );
+        assert_eq!(applied.refused, ["#147 is being removed"]);
+        assert!(breakdown.edits.is_empty());
+        assert_eq!(breakdown.removals.iter().collect::<Vec<_>>(), [&147]);
     }
 
     #[test]

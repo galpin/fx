@@ -1312,7 +1312,38 @@ fn a_failing_create_stops_filing_and_leaves_the_rest_as_drafts() {
     assert_eq!(sandbox.issue(30)["sub_issues"], json!([31]));
     assert_eq!(state["next"].as_array().unwrap().len(), 1);
     assert_eq!(state["next"][0]["id"], "d2");
-    assert!(sandbox.labels(31).is_empty());
+    assert!(sandbox.labels(31).contains(&"fx: ready".into()));
+}
+
+#[test]
+fn a_failing_parent_write_still_triages_the_filed_drafts() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 30, "title": "Plan", "body": "idea", "labels": ["fx: parent"] },
+    ]));
+    sandbox.script(json!([
+        {
+            "when": "You are factory's explorer",
+            "reply": actions("Plan.", json!([
+                { "tool": "add_issue", "list": "next", "title": "One", "summary": "a" },
+                { "tool": "set_outline", "outcome": "[fail-body]", "decided": [] },
+            ]))
+        },
+        triaged_ready(),
+    ]));
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    call(&http, &base, &token, "POST", "/api/issues/30/explore");
+    settled(&http, &base, &token, 1);
+
+    call(&http, &base, &token, "POST", "/api/issues/30/explore/file");
+    let state = settled(&http, &base, &token, 2);
+    let text = state["messages"][1]["text"].as_str().unwrap();
+    assert!(
+        text.contains("Filing stopped") && text.contains("#31 is triaged"),
+        "{text}"
+    );
+    assert_eq!(state["next"], json!([]));
+    assert!(sandbox.labels(31).contains(&"fx: ready".into()));
 }
 
 #[test]
