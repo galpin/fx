@@ -29,6 +29,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- On a GitHub Enterprise repository, reading and adding sub-issues no longer fails with a 404, so `fx go` on a parent starts. (#180)
 - Agents now see screenshots attached to an issue: factory downloads each image in the body and comments with your `gh` login, and gives the agent the file; one it can't download stays a link marked as unreadable. (#172)
 - `fx merge` no longer stops when GitHub refuses a merge it is still checking, however it words the refusal. fx reads the pull request's state, waits about a minute with backoff, and goes back through the rebase and checks once when the base moved. A pull request that needs reviews or checks stops at once and says so. (#162)
 - The Workspace terminal no longer cuts off its bottom rows when output scrolls: the terminal is sized to the space it gets and the page is as tall as the visible window. (#167)

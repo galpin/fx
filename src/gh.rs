@@ -242,23 +242,32 @@ impl Gh {
 
     // GitHub's sub-issues of `number`, in its order, open and closed.
     pub fn sub_issues(&self, number: u64) -> Result<Vec<Issue>> {
-        let path = format!(
-            "repos/{}/issues/{number}/sub_issues?per_page=100",
-            self.repo
-        );
-        let args = ["api", &path];
+        let (host, nwo) = self.api_repo();
+        let path = format!("repos/{nwo}/issues/{number}/sub_issues?per_page=100");
+        let args = api_args(host, &path);
         let issues: Vec<Rest> = parse(&gh(&args, None)?, &args)?;
         Ok(issues.into_iter().map(Issue::from).collect())
     }
 
     pub fn add_sub_issue(&self, parent: u64, child: u64) -> Result<()> {
-        let path = format!("repos/{}/issues/{child}", self.repo);
-        let args = ["api", &path];
+        let (host, nwo) = self.api_repo();
+        let path = format!("repos/{nwo}/issues/{child}");
+        let args = api_args(host, &path);
         let id = parse::<Rest>(&gh(&args, None)?, &args)?.id.to_string();
-        let path = format!("repos/{}/issues/{parent}/sub_issues", self.repo);
+        let path = format!("repos/{nwo}/issues/{parent}/sub_issues");
         let field = format!("sub_issue_id={id}");
-        gh(&["api", &path, "--method", "POST", "-F", &field], None)?;
+        let mut args = api_args(host, &path);
+        args.extend(["--method", "POST", "-F", field.as_str()]);
+        gh(&args, None)?;
         Ok(())
+    }
+
+    // The host, when the repo is not on github.com, and `OWNER/REPO`, for the paths `gh api` takes.
+    fn api_repo(&self) -> (Option<&str>, &str) {
+        match self.repo.split_once('/') {
+            Some((host, nwo)) if host.contains('.') => (Some(host), nwo),
+            _ => (None, &self.repo),
+        }
     }
 
     pub fn create_issue(&self, title: &str, body: &str) -> Result<u64> {
@@ -594,6 +603,16 @@ fn parse<T: for<'de> Deserialize<'de>>(json: &str, args: &[&str]) -> Result<T> {
     })
 }
 
+// `gh api` takes the host from `--hostname`, so the path has no host in it.
+fn api_args<'a>(host: Option<&'a str>, path: &'a str) -> Vec<&'a str> {
+    let mut args = vec!["api"];
+    if let Some(host) = host {
+        args.extend(["--hostname", host]);
+    }
+    args.push(path);
+    args
+}
+
 fn gh(args: &[&str], input: Option<&str>) -> Result<String> {
     let mut child = Command::new("gh")
         .args(args)
@@ -622,7 +641,39 @@ fn gh(args: &[&str], input: Option<&str>) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::image_extension;
+    use super::*;
+    use crate::project::repo_from_url;
+
+    #[test]
+    fn api_calls_take_an_enterprise_host_from_hostname() {
+        let enterprise = Gh {
+            repo: repo_from_url("https://rbtg.ghe.com/rbt/rbot.git").unwrap(),
+        };
+        let (host, nwo) = enterprise.api_repo();
+        assert_eq!((host, nwo), (Some("rbtg.ghe.com"), "rbt/rbot"));
+        assert_eq!(
+            api_args(host, "repos/rbt/rbot/issues/28/sub_issues"),
+            [
+                "api",
+                "--hostname",
+                "rbtg.ghe.com",
+                "repos/rbt/rbot/issues/28/sub_issues"
+            ]
+        );
+    }
+
+    #[test]
+    fn api_calls_on_github_com_take_no_hostname() {
+        let github = Gh {
+            repo: repo_from_url("https://github.com/rbt/rbot.git").unwrap(),
+        };
+        let (host, nwo) = github.api_repo();
+        assert_eq!((host, nwo), (None, "rbt/rbot"));
+        assert_eq!(
+            api_args(host, "repos/rbt/rbot/issues/28/sub_issues"),
+            ["api", "repos/rbt/rbot/issues/28/sub_issues"]
+        );
+    }
 
     #[test]
     fn names_image_formats_by_their_first_bytes() {
