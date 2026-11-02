@@ -151,16 +151,19 @@ function Project({ repo, open, setOpen, tools }: { repo: string; open: boolean; 
   )
 }
 
-export function Scrim({ onClose }: { onClose?: () => void }) {
-  return <div aria-hidden="true" onPointerDown={onClose} className="fixed inset-0 z-40 bg-[var(--scrim)]" />
+export function Scrim({ onClose, className = '' }: { onClose?: () => void; className?: string }) {
+  return <div aria-hidden="true" onPointerDown={onClose} className={`fixed inset-0 z-40 bg-[var(--scrim)] ${className}`} />
 }
+
+export const dialogBox = 'pointer-events-auto h-full max-h-[860px] w-full max-w-[1280px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]'
+
 
 export function Dialog({ hidden, onClose, children }: { hidden?: boolean; onClose?: () => void; children: React.ReactNode }) {
   return (
     <div hidden={hidden}>
-      <Scrim onClose={onClose} />
+      <Scrim onClose={onClose} className="fade-in" />
       <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-16">
-        <div className="pointer-events-auto h-full max-h-[860px] w-full max-w-[1280px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">{children}</div>
+        <div className={`dialog-in ${dialogBox}`}>{children}</div>
       </div>
     </div>
   )

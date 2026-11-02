@@ -63,7 +63,7 @@ The command bar, Explore, the workspace, the Terminal modal and confirmation dia
 
 #### Scenario: The workspace is a centred dialog
 - **WHEN** the person opens the workspace from a change's agent panel on a 1440 × 900 window
-- **THEN** it shows centred, 1280px wide with 64px of dimmed page above and below, and a click on the dim returns to the panel
+- **THEN** it grows out of the panel to show centred, 1280px wide with 64px of dimmed page above and below, and a click on the dim shrinks it back into the panel
 
 #### Scenario: The agent panel does not dim
 - **WHEN** the agent panel is open

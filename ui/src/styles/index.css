@@ -102,6 +102,10 @@
 @keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .sweep { animation: none; } }
 
+.fade-in { animation: fade-in var(--dur-ui) var(--ease-ui) both; }
+@keyframes fade-in { from { opacity: 0; } }
+.dialog-in { animation: dialog-in var(--dur-ui) var(--ease-ui) both; }
+@keyframes dialog-in { from { opacity: 0; transform: scale(.98); } }
 .after-leave { animation: after-leave var(--dur-ui) var(--ease-ui) calc(var(--dur-scene) * 3) both; }
 @keyframes after-leave { from { opacity: 0; } }
 

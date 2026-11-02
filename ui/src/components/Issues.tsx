@@ -28,11 +28,12 @@ type Props = {
   onCreate: (fields: { title: string; body: string }) => Promise<boolean>
   composing: boolean
   onCompose: (composing: boolean) => void
+  exploring?: boolean
 }
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onBegin, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onBegin, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose, exploring }: Props) {
   const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
@@ -99,7 +100,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
         {backlog.length === 0 && <p className="m-0 px-4 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
       </nav>
 
-      <article aria-label="Issue" className="min-w-0 flex-[999_1_440px] overflow-x-clip">
+      <article aria-label="Issue" className={`min-w-0 flex-[999_1_440px] overflow-x-clip ${exploring ? 'invisible' : ''}`}>
         {composing ? (
           <Composer
             onCancel={() => onCompose(false)}

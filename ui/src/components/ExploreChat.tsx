@@ -30,7 +30,7 @@ export function ExploreChat({ explore, onSend }: Props) {
           const el = e.currentTarget
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
         }}
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[max(16px,calc((100%-680px)/2))] py-4"
       >
         {explore.messages.map((m, at) =>
           m.from === 'factory' ? (
@@ -62,7 +62,7 @@ export function ExploreChat({ explore, onSend }: Props) {
           </p>
         )}
       </div>
-      <div className="flex gap-2 border-t border-border p-3">
+      <div className="flex gap-2 border-t border-border px-[max(12px,calc((100%-680px)/2))] py-3">
         <label htmlFor="explore-reply" className="sr-only">
           Reply
         </label>

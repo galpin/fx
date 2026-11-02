@@ -1,12 +1,12 @@
 import { X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CommandBar } from '@/components/CommandBar'
 import { Activity } from '@/components/Activity'
 import { Explore } from '@/components/Explore'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Workspace } from '@/components/Workspace'
-import { Dialog, tool, Views } from '@/components/Controls'
+import { Dialog, dialogBox, Scrim, tool, Views } from '@/components/Controls'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
@@ -91,10 +91,38 @@ export function App() {
   const focused = view === 'agents' ? (runs.find((r) => r.number === selected) ?? null) : null
   const focusedIssue = focused ? issues.find((i) => i.number === focused.number) : undefined
   const [expanded, setExpanded] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const growRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const layer = growRef.current
+    const panel = panelRef.current
+    const box = boxRef.current
+    if (!layer || !panel || !box) return
+    const outer = layer.getBoundingClientRect()
+    const clip = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return { clipPath: `inset(${r.top - outer.top}px ${outer.right - r.right}px ${outer.bottom - r.bottom}px ${r.left - outer.left}px round 12px)` }
+    }
+    const style = getComputedStyle(layer)
+    const frames = [clip(panel), clip(box)]
+    const run = layer.animate(expanded ? frames : frames.reverse(), {
+      duration: parseFloat(style.getPropertyValue('--dur-spatial')),
+      easing: style.getPropertyValue('--ease-spatial'),
+    })
+    if (!expanded) run.finished.then(() => setClosing(false), () => {})
+    return () => run.cancel()
+  }, [expanded])
   useEffect(() => {
-    if (!focused) setExpanded(false)
+    if (focused) return
+    setExpanded(false)
+    setClosing(false)
   }, [focused])
-  const toggleWorkspace = () => setExpanded(!expanded)
+  const toggleWorkspace = () => {
+    setClosing(expanded)
+    setExpanded(!expanded)
+  }
   const [shellOpen, setShellOpen] = useState(false)
   const [shellStarted, setShellStarted] = useState(false)
   const [shellUnseen, setShellUnseen] = useState(false)
@@ -194,19 +222,6 @@ export function App() {
             onOpenIssues={() => setView('issues')}
             panel={panel(false)}
           />
-          {focused && !expanded && (
-            <div className="absolute right-4 top-4 z-[15] flex max-h-[calc(100%-32px)] max-w-[calc(100%-32px)] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
-              <AgentPanel
-                key={focused.number}
-                run={focused}
-                issue={focusedIssue}
-                onExpand={toggleWorkspace}
-                onClose={closeFocus}
-                onDecide={decide(focused.number)}
-                onResume={() => resume(focused.number)}
-              />
-            </div>
-          )}
         </section>
         <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background [container-type:size] ${view === 'issues' ? '' : 'is-away'}`}>
           <div className="flex min-h-full flex-wrap items-stretch">
@@ -229,6 +244,7 @@ export function App() {
               onCreate={createAndSelect}
               composing={composing}
               onCompose={setComposing}
+              exploring={exploring !== null}
             />
             <aside
               aria-label="Running and queue"
@@ -252,10 +268,34 @@ export function App() {
           />
         </Dialog>
       )}
-      {focused && expanded && (
-        <Dialog onClose={toggleWorkspace}>
-          <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
-        </Dialog>
+      {focused && (
+        <>
+          <Scrim onClose={expanded ? toggleWorkspace : undefined} className={`t-spatial transition-opacity ${expanded ? '' : 'pointer-events-none opacity-0'}`} />
+          <div ref={growRef} className={`pointer-events-none absolute inset-0 ${expanded || closing ? 'z-50' : 'z-[15]'}`}>
+            {(expanded || closing) && (
+              <div className="absolute inset-0 flex items-center justify-center p-16">
+                <div ref={boxRef} inert={!expanded} className={dialogBox}>
+                  <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
+                </div>
+              </div>
+            )}
+            <div
+              ref={panelRef}
+              inert={expanded}
+              className={`t-spatial pointer-events-auto absolute right-4 top-4 flex max-h-[calc(100%-32px)] max-w-[calc(100%-32px)] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${expanded ? 'opacity-0' : 'opacity-100'}`}
+            >
+              <AgentPanel
+                key={focused.number}
+                run={focused}
+                issue={focusedIssue}
+                onExpand={toggleWorkspace}
+                onClose={closeFocus}
+                onDecide={decide(focused.number)}
+                onResume={() => resume(focused.number)}
+              />
+            </div>
+          </div>
+        </>
       )}
       {shellStarted && (
         <Dialog hidden={!shellOpen} onClose={toggleShell}>
