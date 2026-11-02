@@ -11,7 +11,7 @@ type Question = { question: string; options: string[]; recommended: string | nul
 
 const laneNames = ['Propose', 'Build', 'Check', 'Review', 'Merge']
 
-export function latestMessage(run: Run): string {
+function latestMessage(run: Run): string {
   if (run.stop === 'approve') return run.summary
   if (run.stop === 'ask') return (run.detail as Question).question
   if (run.stop === 'merge') return String(run.detail ?? '').split('\n')[0]

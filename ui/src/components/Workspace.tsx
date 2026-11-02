@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ask, PanelHeader, Status, latestMessage, mainAction, type Decide } from '@/components/AgentPanel'
+import { Ask, PanelHeader, Status, mainAction, type Decide } from '@/components/AgentPanel'
 import { Changes, summarise, useDiff } from '@/components/Changes'
 import { Spec } from '@/components/Spec'
 import { Terminal } from '@/components/Terminal'
@@ -90,8 +90,7 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
         )}
       </div>
       {action && (
-        <div className="flex items-center gap-4 border-t border-border px-4 py-3">
-          <p className="m-0 min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{latestMessage(run)}</p>
+        <div className="flex items-center justify-end gap-4 border-t border-border px-4 py-3">
           {run.pull && (
             <a href={run.pull} target="_blank" rel="noreferrer" className="shrink-0 text-[13px] text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground">
               PR-{run.pull.split('/').pop()}
