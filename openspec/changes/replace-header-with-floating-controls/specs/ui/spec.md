@@ -2,7 +2,7 @@
 
 ### Requirement: Floating controls replace the header
 
-The page SHALL have no header row. The mark and the Issues/Agents switch, with the needs-you badge on Agents, SHALL float 16px from the top left of both views. The page's tools (Terminal, Activity and the theme) SHALL live in the project menu on the mark, not in a group of their own. The command bar SHALL have no control on the page. Each group SHALL be 32px tall with 26px buttons, a `--card` fill, an `--input` border, radius 8 and the small shadow; the selected option inside a group SHALL be `--muted` with an `--input` inset outline. The content of each view SHALL start 64px from the top, so that nothing sits under the groups.
+The page SHALL have no header row. The mark and the Issues/Agents switch, with the needs-you badge on Agents, SHALL float 16px from the top left of both views, followed by a + button that opens the command bar. The page's tools (Terminal, Activity and the theme) SHALL live in the project menu on the mark, not in a group of their own. Each group SHALL be 32px tall with 26px buttons, a `--card` fill, an `--input` border, radius 8 and the small shadow; the selected option inside a group SHALL be `--muted` with an `--input` inset outline. The content of each view SHALL start 64px from the top, so that nothing sits under the groups.
 
 #### Scenario: Both views
 - **WHEN** the person switches between Issues and Agents
@@ -27,7 +27,7 @@ Clicking the mark SHALL open the project menu under it: the repo name, the check
 
 ### Requirement: The command bar
 
-`⌘K` and the `N` key, which SHALL NOT fire while typing, SHALL open the command bar, a 560px card 16px from the top centre, over a dimmed page. Closed, the bar SHALL leave nothing on the page. The bar SHALL have one field. With text in it, its first row SHALL read "Add ‘{text}’" with ↵, and Enter on non-blank text SHALL split it into a title and body as `fx add` does, post to `/api/issues`, then post to `/api/issues/:n/triage`, clear the field and keep the bar open. A row "Explore ‘{text}’" SHALL follow it while the field has text. Esc or a click outside SHALL close the bar. Under the rows the bar SHALL list the issues added since it opened, each with its number and title and "Triaging…" until the verdict lands, then the triager's title and its kind or stage. A failed add or triage SHALL show its error on that row. The list SHALL live only in the page.
+`⌘K` and the `N` key, which SHALL NOT fire while typing, SHALL open the command bar, a 560px card 16px from the top centre, over a dimmed page. The + button after the switch SHALL open it too. The bar SHALL have one field. With text in it, its first row SHALL read "Add ‘{text}’" with ↵, and Enter on non-blank text SHALL split it into a title and body as `fx add` does, post to `/api/issues`, then post to `/api/issues/:n/triage`, clear the field and keep the bar open. A row "Explore ‘{text}’" SHALL follow it while the field has text. Esc or a click outside SHALL close the bar. Under the rows the bar SHALL list the issues added since it opened, each with its number and title and "Triaging…" until the verdict lands, then the triager's title and its kind or stage. A failed add or triage SHALL show its error on that row. The list SHALL live only in the page.
 
 #### Scenario: Open and add
 - **WHEN** the person presses `N` in either view, types an idea and presses Enter

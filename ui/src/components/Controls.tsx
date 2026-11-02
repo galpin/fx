@@ -1,4 +1,4 @@
-import { Activity as ActivityIcon, ExternalLink, Moon, SquareTerminal, Sun } from 'lucide-react'
+import { Activity as ActivityIcon, ExternalLink, Moon, Plus, SquareTerminal, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { View } from '@/App'
 import { api } from '@/lib/api'
@@ -21,9 +21,9 @@ export type Tools = {
   onShell: () => void
 }
 
-type ViewsProps = { repo: string; view: View; onView: (view: View) => void; needsYou: number; projectOpen: boolean; onProject: (open: boolean) => void; tools: Tools }
+type ViewsProps = { repo: string; view: View; onView: (view: View) => void; needsYou: number; projectOpen: boolean; onProject: (open: boolean) => void; onAdd: () => void; tools: Tools }
 
-export function Views({ repo, view, onView, needsYou, projectOpen, onProject, tools }: ViewsProps) {
+export function Views({ repo, view, onView, needsYou, projectOpen, onProject, onAdd, tools }: ViewsProps) {
   return (
     <div className="absolute left-4 top-4 z-30 flex items-center gap-3">
       <Project repo={repo} open={projectOpen} setOpen={onProject} tools={tools} />
@@ -49,6 +49,11 @@ export function Views({ repo, view, onView, needsYou, projectOpen, onProject, to
             )}
           </button>
         ))}
+      </div>
+      <div className={group}>
+        <button type="button" onClick={onAdd} aria-label="Add" title="Add (N)" className={tool}>
+          <Plus strokeWidth={2} aria-hidden="true" />
+        </button>
       </div>
     </div>
   )

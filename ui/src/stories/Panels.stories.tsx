@@ -34,6 +34,7 @@ const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factor
       needsYou={2}
       projectOpen
       onProject={nothing}
+      onAdd={nothing}
       tools={{ dark: false, onTheme: nothing, activityOpen: false, unseen: 3, onActivity: nothing, shellOpen, shellUnseen, onShell: nothing }}
     />
   </div>

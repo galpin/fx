@@ -4,9 +4,9 @@ The top bar takes a full row for the repo name, the view switch and five buttons
 
 ## What Changes
 
-- **BREAKING (UI):** the `Header` component goes. Its controls float over the view: the mark and the Issues/Agents switch at the top left. The tools (Terminal, Activity, theme) move into the project menu on the mark, which carries a dot for new activity or shell output, so nothing else sits along the top and the right-hand column and the reader start 16px from the top.
+- **BREAKING (UI):** the `Header` component goes. Its controls float over the view: the mark, the Issues/Agents switch and a **+** button for the command bar at the top left. The tools (Terminal, Activity, theme) move into the project menu on the mark, which carries a dot for new activity or shell output, so nothing else sits along the top and the right-hand column and the reader start 16px from the top.
 - The repo name leaves the screen. Clicking the mark opens a project popover with the repo, the branch and the checkout's path, and Open on GitHub. A new `GET /api/project` gives the branch and path, read only when the popover opens.
-- The add bar becomes the command bar: a 560px card at the top centre, opened with `⌘K` or `N`, with nothing on the page while it's closed. Its first row adds the text as an idea (Enter); the Explore row and the list of added issues stay as they are. `N` and `⌘K` open it. The **+** button goes.
+- The add bar becomes the command bar: a 560px card at the top centre, opened with `⌘K` or `N`. Its first row adds the text as an idea (Enter); the Explore row and the list of added issues stay as they are. `N` and `⌘K` open it.
 - A layer in the centre darkens the whole page with the `--scrim` token, Crust at 40% in Latte and 70% in Mocha: the command bar, confirmations (already) and the Terminal modal. Layers in the right-hand column don't: the agent panel, the workspace and Activity.
 - Explore, the workspace and the Terminal become one centred dialog over a darkened page, up to 1280 × 860. The workspace still grows out of the agent panel, into the dialog.
 - Activity stops being docked and becomes a floating card in the right-hand column, like the agent panel. Opening one closes the other.

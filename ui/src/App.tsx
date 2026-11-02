@@ -324,6 +324,7 @@ export function App() {
       <Views repo={repo} view={view} onView={setView} needsYou={runs.filter(needsYou).length}
         projectOpen={projectOpen}
         onProject={setProjectOpen}
+        onAdd={() => setAdding(true)}
         tools={{ dark, onTheme: toggleTheme, activityOpen: activity.open, unseen: activity.unseen, onActivity: toggleActivity, shellOpen, shellUnseen, onShell: toggleShell }}
       />
       {adding && <CommandBar onClose={() => setAdding(false)} issues={issues} reload={reload} onExplore={beginExplore} />}

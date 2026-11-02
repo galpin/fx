@@ -5,7 +5,7 @@
 ## 2. Floating controls
 
 - [x] 2.1 Replace `Header` with the mark and switch at the top left floating over a single full-height stage in `App`; move the error line to the top centre. Add the project menu on the mark, holding Terminal, Activity and the theme.
-- [x] 2.2 Turn `AddBar` into `CommandBar`: the 560px card, the "Add ‘…’" row, `N` and `⌘K` (`handleKey` passes `Meta+k`), with nothing on the page while closed. Update the key tests.
+- [x] 2.2 Turn `AddBar` into `CommandBar`: the 560px card, the "Add ‘…’" row, `N` and `⌘K` (`handleKey` passes `Meta+k`), and a + button after the switch. Update the key tests.
 - [x] 2.3 Add the `Scrim` under the command bar and the Terminal modal; place the Terminal modal below the groups.
 - [x] 2.4 Float Activity in the right-hand column; move the agent panel and workspace into the same column; opening one closes the other. Centre Explore, the workspace and the Terminal in one `Dialog`.
 
