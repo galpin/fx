@@ -38,9 +38,9 @@ export function mainAction(run: Run): { label: string; action: string } | null {
   return null
 }
 
-type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onExpand: () => void; onClose: () => void; action?: React.ReactNode; children?: React.ReactNode }
+type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onExpand: () => void; onClose: () => void; children?: React.ReactNode }
 
-export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, children }: HeaderProps) {
+export function PanelHeader({ run, issue, expanded, onExpand, onClose, children }: HeaderProps) {
   return (
     <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border py-1 pl-4 pr-1.5">
       <a
@@ -54,7 +54,6 @@ export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, c
       </a>
       {children}
       <span className="ml-auto flex items-center gap-2">
-        {action}
         <button type="button" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className={tool}>
           {expanded ? <Minimize2 strokeWidth={2} /> : <Maximize2 strokeWidth={2} />}
         </button>

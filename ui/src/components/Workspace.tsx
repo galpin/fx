@@ -42,16 +42,6 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
         expanded
         onExpand={onCollapse}
         onClose={onClose}
-        action={
-          action && (
-            <>
-              <Button onClick={() => click(action.action)} className="text-[13px]">
-                {action.label}
-              </Button>
-              <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
-            </>
-          )
-        }
       >
         <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-sm font-semibold">{issue?.title ?? run.branch}</h2>
         <span className="flex-[0_0_auto] text-muted-foreground">
@@ -99,6 +89,13 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
           </div>
         )}
       </div>
+      {action && (
+        <div className="flex justify-end border-t border-border px-4 py-3">
+          <Button onClick={() => click(action.action)} className="text-[13px]">
+            {action.label}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

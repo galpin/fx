@@ -60,7 +60,7 @@ describe('Workspace', () => {
     expect(onDecide).toHaveBeenCalledWith('answer', { answer: 'Neither' })
   })
 
-  it('goes back to the question from the header', () => {
+  it('goes back to the question from the footer', () => {
     open(asking)
     fireEvent.click(screen.getByRole('tab', { name: 'Spec' }))
     const answers = screen.getAllByRole('button', { name: 'Answer' })
