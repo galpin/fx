@@ -2,19 +2,16 @@
 
 ### Requirement: Floating controls replace the header
 
-The page SHALL have no header row. Three groups SHALL float over both views, 16px from the top: at the left the mark and the Issues/Agents switch, with the needs-you badge on Agents; at the centre the command field; at the right the tools group with the Terminal toggle, the Activity toggle, a divider and the theme toggle. Each group SHALL be 32px tall with 26px buttons, a `--card` fill, an `--input` border, radius 8 and the small shadow; the selected option inside a group SHALL be `--muted` with an `--input` inset outline. The content of each view SHALL start 64px from the top, so that nothing sits under the groups. Below 900px wide the command field SHALL show only its **+** icon.
+The page SHALL have no header row. The mark and the Issues/Agents switch, with the needs-you badge on Agents, SHALL float 16px from the top left of both views. The page's tools (Terminal, Activity and the theme) SHALL live in the project menu on the mark, not in a group of their own. The command bar SHALL have no control on the page. Each group SHALL be 32px tall with 26px buttons, a `--card` fill, an `--input` border, radius 8 and the small shadow; the selected option inside a group SHALL be `--muted` with an `--input` inset outline. The content of each view SHALL start 64px from the top, so that nothing sits under the groups.
 
 #### Scenario: Both views
 - **WHEN** the person switches between Issues and Agents
-- **THEN** the three groups stay in place, and the Backlog heading, the Running heading, the reader's title and the floor's Running card start 64px from the top
+- **THEN** the mark and switch stay in place; the Backlog heading and the floor's Running card start 64px from the top, under them, and the reader's title and the Running heading start 16px from the top
 
-#### Scenario: A narrow window
-- **WHEN** the window is 800px wide
-- **THEN** the command field shows only **+**, and the groups do not overlap
 
 ### Requirement: The project popover links to the repository
 
-Clicking the mark SHALL open a popover under it with the repo name, the checkout's branch and path as `{branch} · {path}` (the home directory shown as `~`), and Open on GitHub. `GET /api/project` SHALL return `{ repo, branch, path }`, and the page SHALL call it only when the popover opens. For a repo named `owner/name` the link SHALL go to `https://github.com/owner/name`; for `host/owner/name` to `https://host/owner/name`. The link SHALL open in a new tab without giving the new page access to the opener and SHALL be reachable by keyboard with a visible focus style. When the repo name is empty or does not have two or three segments, the popover SHALL show no link. Esc or a click outside SHALL close it. The mark's motion SHALL play when the pointer moves onto the mark.
+Clicking the mark SHALL open the project menu under it: the repo name, the checkout's branch and path as `{branch} · {path}` (the home directory shown as `~`), then Terminal (with its shortcut and a dot while the shell has output not yet seen), Activity (with its shortcut and a count of new events), the theme toggle, then Open on GitHub. Choosing Terminal or Activity SHALL close the menu. While there are new events or unseen shell output, the mark SHALL carry a dot, and a new event SHALL play the mark's motion. `GET /api/project` SHALL return `{ repo, branch, path }`, and the page SHALL call it only when the popover opens. For a repo named `owner/name` the link SHALL go to `https://github.com/owner/name`; for `host/owner/name` to `https://host/owner/name`. The link SHALL open in a new tab without giving the new page access to the opener and SHALL be reachable by keyboard with a visible focus style. When the repo name is empty or does not have two or three segments, the popover SHALL show no link. Esc or a click outside SHALL close it. The mark's motion SHALL play when the pointer moves onto the mark.
 
 #### Scenario: A github.com repo
 - **WHEN** the repo is `galpin/factory` on branch `main` at `~/r/factory` and the person clicks the mark
@@ -30,7 +27,7 @@ Clicking the mark SHALL open a popover under it with the repo name, the checkout
 
 ### Requirement: The command bar
 
-The command field SHALL be a 400px button at the top centre reading "Add an idea" with `⌘K`. The field, `⌘K` and the `N` key, which SHALL NOT fire while typing, SHALL open the command bar in its place, 560px wide, over a dimmed page. The bar SHALL have one field. With text in it, its first row SHALL read "Add ‘{text}’" with ↵, and Enter on non-blank text SHALL split it into a title and body as `fx add` does, post to `/api/issues`, then post to `/api/issues/:n/triage`, clear the field and keep the bar open. A row "Explore ‘{text}’" SHALL follow it while the field has text. Esc or a click outside SHALL close the bar. Under the rows the bar SHALL list the issues added since it opened, each with its number and title and "Triaging…" until the verdict lands, then the triager's title and its kind or stage. A failed add or triage SHALL show its error on that row. The list SHALL live only in the page.
+`⌘K` and the `N` key, which SHALL NOT fire while typing, SHALL open the command bar, a 560px card 16px from the top centre, over a dimmed page. Closed, the bar SHALL leave nothing on the page. The bar SHALL have one field. With text in it, its first row SHALL read "Add ‘{text}’" with ↵, and Enter on non-blank text SHALL split it into a title and body as `fx add` does, post to `/api/issues`, then post to `/api/issues/:n/triage`, clear the field and keep the bar open. A row "Explore ‘{text}’" SHALL follow it while the field has text. Esc or a click outside SHALL close the bar. Under the rows the bar SHALL list the issues added since it opened, each with its number and title and "Triaging…" until the verdict lands, then the triager's title and its kind or stage. A failed add or triage SHALL show its error on that row. The list SHALL live only in the page.
 
 #### Scenario: Open and add
 - **WHEN** the person presses `N` in either view, types an idea and presses Enter
@@ -58,11 +55,15 @@ The command field SHALL be a 400px button at the top centre reading "Add an idea
 
 ### Requirement: Centre layers dim the page
 
-The command bar, the Terminal modal and confirmation dialogs SHALL show over a `bg-background/60` fill that covers the whole page, the floating groups included. The agent panel, the workspace and Activity SHALL not dim the page.
+The command bar, Explore, the workspace, the Terminal modal and confirmation dialogs SHALL show over a `--scrim` fill (Crust at 40% in Latte, 70% in Mocha) that covers the whole page, the floating groups included. Explore, the workspace and the Terminal SHALL be the same centred dialog, at most 1280px wide and 860px tall with at least 64px of page around them. A click on the dim SHALL close the Terminal and collapse the workspace to its panel, and SHALL do nothing to Explore. The agent panel and Activity SHALL not dim the page.
 
 #### Scenario: The command bar dims
 - **WHEN** the command bar opens on the Agents view
 - **THEN** the floor and the groups are dimmed and the bar is not
+
+#### Scenario: The workspace is a centred dialog
+- **WHEN** the person opens the workspace from a change's agent panel on a 1440 × 900 window
+- **THEN** it shows centred, 1280px wide with 64px of dimmed page above and below, and a click on the dim returns to the panel
 
 #### Scenario: The agent panel does not dim
 - **WHEN** the agent panel is open
@@ -70,7 +71,7 @@ The command bar, the Terminal modal and confirmation dialogs SHALL show over a `
 
 ### Requirement: Activity in the right-hand column
 
-Activity SHALL be a 340px card under the tools group in the right-hand column, from 56px below the top to 16px above the bottom, over the view without resizing it. It SHALL slide in from the right and out the same way. Opening Activity SHALL close the agent panel, and opening the agent panel SHALL close Activity.
+Activity SHALL be a 340px card in the right-hand column, 16px from the top and bottom, over the view without resizing it. It SHALL slide in from the right and out the same way. Opening Activity SHALL close the agent panel, and opening the agent panel SHALL close Activity.
 
 #### Scenario: One at a time
 - **WHEN** Activity is open on the Agents view and the person clicks a change on the floor
@@ -80,7 +81,7 @@ Activity SHALL be a 340px card under the tools group in the right-hand column, f
 
 ### Requirement: The Terminal modal
 
-The tools group SHALL have a Terminal toggle, and `Ctrl` + `` ` `` SHALL toggle it, including while the terminal has focus without sending the chord to the shell. Open, it SHALL show the project shell in the `Terminal` component as a modal card over a dimmed page, below the floating groups with 16px gutters, over the Issues view, the Agents view and an open workspace, without moving or resizing them. Closing it, from the toggle, the shortcut or its close button, SHALL leave the shell running, and reopening SHALL show its output. When the shell ends, the pane SHALL say so and offer a New shell. While the drawer is closed after having been opened, output from the shell SHALL show a dot on the toggle, and opening the drawer SHALL clear it. `Esc` SHALL close the drawer, including while the terminal has focus, without sending it to the shell. The shortcut SHALL be listed in the design keymap.
+The project menu SHALL have a Terminal item, and `Ctrl` + `` ` `` SHALL toggle it, including while the terminal has focus without sending the chord to the shell. Open, it SHALL show the project shell in the `Terminal` component as a modal card centred over a darkened page, the same size as Explore and the workspace, over the Issues view, the Agents view and an open workspace, without moving or resizing them. Closing it, from the toggle, the shortcut or its close button, SHALL leave the shell running, and reopening SHALL show its output. When the shell ends, the pane SHALL say so and offer a New shell. While the drawer is closed after having been opened, output from the shell SHALL show a dot on the toggle, and opening the drawer SHALL clear it. `Esc` SHALL close the drawer, including while the terminal has focus, without sending it to the shell. The shortcut SHALL be listed in the design keymap.
 
 #### Scenario: Work in the drawer on another view
 - **WHEN** the person switches to Agents, opens the drawer, runs `just check` and closes it

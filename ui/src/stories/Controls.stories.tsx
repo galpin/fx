@@ -18,7 +18,7 @@ export const Buttons = () => (
       <Button className="px-3 text-sm" disabled>Saving…</Button>
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Tools" className={group}>
+      <div role="group" aria-label="Group" className={group}>
         <button type="button" aria-label="Activity" className="flex size-[26px] items-center justify-center rounded-sm bg-muted shadow-[inset_0_0_0_1px_var(--input)] [&_svg]:size-3.5"><Activity strokeWidth={2} /></button>
         <button type="button" aria-label="Dark theme" className="flex size-[26px] items-center justify-center rounded-sm [&_svg]:size-3.5"><Moon strokeWidth={2} /></button>
       </div>

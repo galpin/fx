@@ -1,4 +1,5 @@
 import { Maximize2, Minimize2, X } from 'lucide-react'
+import { tool } from '@/components/Controls'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
@@ -41,7 +42,7 @@ type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onEx
 
 export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, children }: HeaderProps) {
   return (
-    <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-2">
+    <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border py-1 pl-4 pr-1.5">
       <a
         href={issue?.url}
         target="_blank"
@@ -54,12 +55,12 @@ export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, c
       {children}
       <span className="ml-auto flex items-center gap-2">
         {action}
-        <Button variant="outline" size="icon" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className="border-input bg-transparent">
+        <button type="button" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className={tool}>
           {expanded ? <Minimize2 strokeWidth={2} /> : <Maximize2 strokeWidth={2} />}
-        </Button>
-        <Button variant="outline" size="icon" onClick={onClose} aria-label="Close" title="Close (Esc)" className="border-input bg-transparent">
+        </button>
+        <button type="button" onClick={onClose} aria-label="Close" title="Close (Esc)" className={tool}>
           <X strokeWidth={2} />
-        </Button>
+        </button>
       </span>
     </div>
   )

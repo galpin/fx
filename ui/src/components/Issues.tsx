@@ -124,7 +124,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             onExplore={onExplore}
           />
         ) : (
-          <div className="mx-auto max-w-[760px] px-6 pt-16 text-muted-foreground">Pick an issue to read it.</div>
+          <div className="mx-auto max-w-[760px] px-6 pt-4 text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
     </div>
@@ -150,7 +150,7 @@ function Composer({ onCancel, onCreate }: { onCancel: () => void; onCreate: (fie
     }
   }
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-16">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-4">
       <h1 className="m-0 text-xl font-semibold leading-[1.15] tracking-[-0.02em]">New issue</h1>
       <label htmlFor="n-title" className="sr-only">
         Issue title
@@ -267,7 +267,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-16">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-4">
       <div className="flex flex-col gap-2 border-b border-input pb-6">
         <span className="text-[13px] text-muted-foreground">
           <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
@@ -449,7 +449,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
         createPortal(
           <div
             onClick={dismiss}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)]"
           >
             <section
               ref={dialog}

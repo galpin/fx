@@ -11,34 +11,13 @@ export type Added = { id: number; title: string; number: number | null; state: '
 const kbd = 'flex h-5 items-center rounded-sm bg-muted px-1.5 font-mono text-xs font-medium'
 
 type Props = {
-  open: boolean
-  onOpen: () => void
   onClose: () => void
   issues: Issue[]
   reload: () => Promise<unknown>
   onExplore: (idea: string) => void
 }
 
-export function CommandBar({ open, onOpen, ...bar }: Props) {
-  if (open) return <Bar {...bar} />
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-haspopup="dialog"
-      aria-keyshortcuts="Meta+K N"
-      aria-label="Add an idea"
-      title="Add an idea (⌘K)"
-      className="t-micro absolute left-1/2 top-4 z-30 box-border flex h-8 w-[400px] -translate-x-1/2 items-center gap-2 rounded-md border border-input bg-card pl-3 pr-1.5 text-left text-muted-foreground shadow-[var(--shadow-sm)] transition-[color] hover:text-foreground max-[900px]:w-8 max-[900px]:justify-center max-[900px]:p-0"
-    >
-      <Plus size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-      <span className="flex-1 max-[900px]:hidden">Add an idea</span>
-      <kbd className={`${kbd} max-[900px]:hidden`}>⌘K</kbd>
-    </button>
-  )
-}
-
-function Bar({ issues, reload, onClose, onExplore }: Omit<Props, 'open' | 'onOpen'>) {
+export function CommandBar({ issues, reload, onClose, onExplore }: Props) {
   const [text, setText] = useState('')
   const [added, setAdded] = useState<Added[]>([])
   const next = useRef(0)

@@ -1,13 +1,12 @@
 import { X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CommandBar } from '@/components/CommandBar'
 import { Activity } from '@/components/Activity'
 import { Explore } from '@/components/Explore'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Workspace } from '@/components/Workspace'
-import { Button } from '@/components/ui/button'
-import { Scrim, Tools, Views } from '@/components/Controls'
+import { Dialog, tool, Views } from '@/components/Controls'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
@@ -92,19 +91,6 @@ export function App() {
   const focused = view === 'agents' ? (runs.find((r) => r.number === selected) ?? null) : null
   const focusedIssue = focused ? issues.find((i) => i.number === focused.number) : undefined
   const [expanded, setExpanded] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const [clip, setClip] = useState('')
-  const panelOpen = focused !== null
-  // Observed, not measured in render: the panel grows from state inside it, which does not render App.
-  useLayoutEffect(() => {
-    const el = panelRef.current
-    if (expanded || !el) return
-    const measure = () => setClip(`inset(0 0 calc(100% - ${el.offsetHeight}px) calc(100% - ${el.offsetWidth}px) round 12px)`)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [expanded, panelOpen])
   useEffect(() => {
     if (!focused) setExpanded(false)
   }, [focused])
@@ -126,6 +112,7 @@ export function App() {
     setPicked(null)
   }
   const toggleActivity = () => {
+    if (shellOpen || (exploring && view === 'issues')) return
     if (!activity.open && focused) closeFocus()
     activity.toggle()
   }
@@ -207,33 +194,17 @@ export function App() {
             onOpenIssues={() => setView('issues')}
             panel={panel(false)}
           />
-          {focused && (
-            <div
-              className="t-spatial pointer-events-none absolute inset-x-4 bottom-4 top-14 z-[15] rounded-lg transition-[clip-path]"
-              style={{ clipPath: expanded ? 'inset(0 round 12px)' : clip || undefined }}
-            >
-              <div
-                ref={panelRef}
-                inert={expanded}
-                className={`t-spatial pointer-events-auto absolute right-0 top-0 flex max-h-full max-w-full overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${
-                  expanded ? 'opacity-0' : 'opacity-100'
-                }`}
-              >
-                <AgentPanel
-                  key={focused.number}
-                  run={focused}
-                  issue={focusedIssue}
-                  onExpand={toggleWorkspace}
-                  onClose={closeFocus}
-                  onDecide={decide(focused.number)}
-                  onResume={() => resume(focused.number)}
-                />
-              </div>
-              {expanded && (
-                <div className="pointer-events-auto absolute inset-0 overflow-hidden rounded-lg border border-input bg-card">
-                  <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
-                </div>
-              )}
+          {focused && !expanded && (
+            <div className="absolute right-4 top-4 z-[15] flex max-h-[calc(100%-32px)] max-w-[calc(100%-32px)] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+              <AgentPanel
+                key={focused.number}
+                run={focused}
+                issue={focusedIssue}
+                onExpand={toggleWorkspace}
+                onClose={closeFocus}
+                onDecide={decide(focused.number)}
+                onResume={() => resume(focused.number)}
+              />
             </div>
           )}
         </section>
@@ -261,67 +232,63 @@ export function App() {
             />
             <aside
               aria-label="Running and queue"
-              className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 pb-4 pt-14"
+              className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 pb-4 pt-4"
             >
               {panel(true)}
             </aside>
           </div>
         </section>
-        {exploring !== null && (
-          <div hidden={view !== 'issues'} className="absolute inset-x-4 bottom-4 top-14 z-20 overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
-            <Explore
-              key={exploring.id}
-              route={exploring.route}
-              title={exploring.number === null ? undefined : titles.get(exploring.number)}
-              url={issues.find((i) => i.number === exploring.number)?.url}
-              onSend={(text) => act(`${exploring.route}/messages`, 'POST', { text })}
-              onClose={() => closeExplore(exploring.route)}
-              onParent={parentFound}
-            />
-          </div>
-        )}
       </div>
+      {exploring !== null && (
+        <Dialog hidden={view !== 'issues'}>
+          <Explore
+            key={exploring.id}
+            route={exploring.route}
+            title={exploring.number === null ? undefined : titles.get(exploring.number)}
+            url={issues.find((i) => i.number === exploring.number)?.url}
+            onSend={(text) => act(`${exploring.route}/messages`, 'POST', { text })}
+            onClose={() => closeExplore(exploring.route)}
+            onParent={parentFound}
+          />
+        </Dialog>
+      )}
+      {focused && expanded && (
+        <Dialog onClose={toggleWorkspace}>
+          <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
+        </Dialog>
+      )}
       {shellStarted && (
-        <div hidden={!shellOpen}>
-          <Scrim onClose={toggleShell} />
-          <div className="pointer-events-none absolute inset-x-4 bottom-4 top-14 z-50">
-            <section
-              role="dialog"
-              aria-label="Terminal"
-              onKeyDownCapture={(e) => {
-                if (e.key !== 'Escape') return
-                e.preventDefault()
-                e.stopPropagation()
-                toggleShell()
-              }}
-              className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
-            >
-              <div className="flex min-h-12 items-center justify-between border-b border-border py-2 pl-4 pr-2">
-                <h2 className="m-0 text-base font-semibold">Terminal</h2>
-                <Button variant="outline" size="icon" onClick={toggleShell} aria-label="Close" title="Close (Ctrl+`)" className="border-input bg-transparent">
-                  <X strokeWidth={2} />
-                </Button>
-              </div>
-              <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
-            </section>
-          </div>
-        </div>
+        <Dialog hidden={!shellOpen} onClose={toggleShell}>
+          <section
+            role="dialog"
+            aria-label="Terminal"
+            onKeyDownCapture={(e) => {
+              if (e.key !== 'Escape') return
+              e.preventDefault()
+              e.stopPropagation()
+              toggleShell()
+            }}
+            className="flex h-full flex-col"
+          >
+            <div className="flex min-h-10 items-center justify-between border-b border-border py-1 pl-4 pr-1.5">
+              <h2 className="m-0 text-sm font-semibold">Terminal</h2>
+              <button type="button" onClick={toggleShell} aria-label="Close" title="Close (Ctrl+`)" className={tool}>
+                <X strokeWidth={2} />
+              </button>
+            </div>
+            <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
+          </section>
+        </Dialog>
       )}
       <Activity events={activity.events} titles={titles} open={activity.open} onClose={toggleActivity} />
-      <Views repo={repo} view={view} onView={setView} needsYou={runs.filter(needsYou).length} projectOpen={projectOpen} onProject={setProjectOpen} />
-      <CommandBar open={adding} onOpen={() => setAdding(true)} onClose={() => setAdding(false)} issues={issues} reload={reload} onExplore={beginExplore} />
-      <Tools
-        dark={dark}
-        onTheme={toggleTheme}
-        activityOpen={activity.open}
-        unseen={activity.unseen}
-        onActivity={toggleActivity}
-        shellOpen={shellOpen}
-        shellUnseen={shellUnseen}
-        onShell={toggleShell}
+      <Views repo={repo} view={view} onView={setView} needsYou={runs.filter(needsYou).length}
+        projectOpen={projectOpen}
+        onProject={setProjectOpen}
+        tools={{ dark, onTheme: toggleTheme, activityOpen: activity.open, unseen: activity.unseen, onActivity: toggleActivity, shellOpen, shellUnseen, onShell: toggleShell }}
       />
+      {adding && <CommandBar onClose={() => setAdding(false)} issues={issues} reload={reload} onExplore={beginExplore} />}
       {error && (
-        <p role="alert" className="absolute left-1/2 top-14 z-30 m-0 max-w-[calc(100%-32px)] -translate-x-1/2 rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[var(--shadow-sm)]">
+        <p role="alert" className="absolute left-1/2 top-4 z-[60] m-0 max-w-[calc(100%-32px)] -translate-x-1/2 rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[var(--shadow-sm)]">
           {error}
         </p>
       )}

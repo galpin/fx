@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { tool } from '@/components/Controls'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Breakdown } from '@/components/Breakdown'
@@ -65,7 +66,7 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   const close = () => (discarding || drafts > 0 ? setConfirming(true) : onClose())
   return (
     <div role="dialog" aria-label="Explore" className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-2">
+      <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border py-1 pl-4 pr-1.5">
         {number !== null && (
           <a
             href={url}
@@ -77,7 +78,7 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
             #{number}
           </a>
         )}
-        <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold">{title || state?.title || 'New exploration'}</h2>
+        <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-sm font-semibold">{title || state?.title || 'New exploration'}</h2>
         <span className="text-[13px] text-muted-foreground">Exploring</span>
         {state && (
           <span className="whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">
@@ -88,12 +89,12 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
           <Button disabled={busy || sending} onClick={file} className="text-[13px]">
             File and triage {drafts} {drafts === 1 ? 'issue' : 'issues'}
           </Button>
-          <Button variant="outline" size="icon" onClick={close} aria-label="Close" title="Close" className="border-input bg-transparent">
+          <button type="button" onClick={close} aria-label="Close" title="Close" className={tool}>
             <X strokeWidth={2} />
-          </Button>
+          </button>
         </span>
       </div>
-      <div className="flex min-h-11 items-stretch border-b border-border pl-2 pr-4">
+      <div className="flex min-h-9 items-stretch border-b border-border pl-2 pr-4">
         <div role="tablist" aria-label="Explore views" className="flex items-stretch gap-1">
           {TABS.map((t) => (
             <button
@@ -105,7 +106,7 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
                 setTab(t)
                 if (t === 'Terminal') setShellSeen(true)
               }}
-              className={`-mb-px flex min-h-11 items-center border-b-2 px-2.5 text-[13px] ${
+              className={`-mb-px flex min-h-9 items-center border-b-2 px-2.5 text-[13px] ${
                 tab === t ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground'
               }`}
             >
@@ -141,7 +142,7 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
           <div
             onClick={() => setConfirming(false)}
             onKeyDown={(e) => e.key === 'Escape' && setConfirming(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/60"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)]"
           >
             <section
               role="dialog"

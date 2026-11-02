@@ -21,7 +21,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Changed
 
-- `fx ui` has no top bar. Its controls float over the page in three small groups, the add bar is now the command bar at the top centre (`⌘K` or `N`), and the repo name, branch and path are in a popover on the mark. Activity floats on the right, where the agent panel opens, instead of narrowing the page. The command bar and the terminal dim the page behind them, and the whole page is a step denser. (#143)
+- `fx ui` has no top bar. The mark and the Issues/Agents switch float at the top left; Terminal, Activity, the theme, and the repo's name, branch and path are in a menu on the mark; and the add bar is now the command bar, opened with `⌘K` or `N`. Activity floats on the right, where the agent panel opens, instead of narrowing the page. Explore, the workspace and the terminal open as centred dialogs; they and the command bar darken the page behind them, and the whole page is a step denser. (#143)
 - The docs now say explore this where they said split, and no longer list the `fx: split` label. (#151)
 - Where triage and the proposer said split, they now say explore this: the issue is labelled `fx: parent` and the comment points to Explore in `fx ui`. fx no longer reads or creates `fx: split`. (#146)
 - `fx remove` is now `fx close` (#122)

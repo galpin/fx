@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { tool } from '@/components/Controls'
 import { describe, type Event } from '@/lib/events'
 
 type Props = {
@@ -16,15 +16,15 @@ export function Activity({ events, titles, open, onClose }: Props) {
     <aside
       aria-label="Activity"
       inert={!open}
-      className={`t-spatial absolute bottom-4 right-4 top-14 z-[25] box-border flex w-[340px] max-w-[calc(100%-32px)] min-h-0 flex-col rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-[transform,opacity,visibility] ${
+      className={`t-spatial absolute bottom-4 right-4 top-4 z-[25] box-border flex w-[340px] max-w-[calc(100%-32px)] min-h-0 flex-col rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-[transform,opacity,visibility] ${
         open ? '' : 'invisible translate-x-[calc(100%+16px)] opacity-0'
       }`}
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border pl-4 pr-2">
-        <h2 className="m-0 text-base font-semibold">Activity</h2>
-        <Button variant="outline" size="icon" aria-label="Close activity" title="Close (A)" onClick={onClose} className="border-input bg-transparent">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border pl-4 pr-1.5">
+        <h2 className="m-0 text-sm font-semibold">Activity</h2>
+        <button type="button" aria-label="Close activity" title="Close (A)" onClick={onClose} className={tool}>
           <X strokeWidth={2} />
-        </Button>
+        </button>
       </div>
       <ol aria-live="polite" className="m-0 flex-1 list-none overflow-y-auto px-2 pb-6 pt-1.5">
         {events.map((e, at) => {

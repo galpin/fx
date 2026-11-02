@@ -6,7 +6,7 @@ import { ExploreChat } from '@/components/ExploreChat'
 import { Activity } from '@/components/Activity'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Changes } from '@/components/Changes'
-import { Tools, Views } from '@/components/Controls'
+import { Views } from '@/components/Controls'
 import { Agents } from '@/components/Agents'
 import { Issues } from '@/components/Issues'
 import { Markdown } from '@/components/Markdown'
@@ -25,11 +25,17 @@ const panel = (queueOpen: boolean, live = runs, queued = queue) => (
   <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
 )
 
-const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory', width = 1100) => (
-  <div className="relative h-[200px] bg-background" style={{ width }}>
-    <Views repo={repo} view="issues" onView={nothing} needsYou={2} projectOpen={false} onProject={nothing} />
-    <CommandBar open={false} onOpen={nothing} onClose={nothing} issues={[]} reload={async () => {}} onExplore={nothing} />
-    <Tools dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} shellOpen={shellOpen} shellUnseen={shellUnseen} onShell={nothing} />
+const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (
+  <div className="relative h-[340px] w-[1100px] bg-floor">
+    <Views
+      repo={repo}
+      view="agents"
+      onView={nothing}
+      needsYou={2}
+      projectOpen
+      onProject={nothing}
+      tools={{ dark: false, onTheme: nothing, activityOpen: false, unseen: 3, onActivity: nothing, shellOpen, shellUnseen, onShell: nothing }}
+    />
   </div>
 )
 
@@ -40,8 +46,6 @@ export const ControlsTerminalOutput = () => controls(true)
 export const ControlsTerminalOpen = () => controls(false, true)
 
 export const ControlsOtherHost = () => controls(false, false, 'git.example.com/acme/widgets')
-
-export const ControlsNarrow = () => controls(false, false, 'galpin/factory', 800)
 
 const diff = `diff --git a/src/cost.rs b/src/cost.rs
 index 1111111..2222222 100644
@@ -392,7 +396,7 @@ const filed = [
 
 export const CommandBarOpen = () => (
   <div className="relative h-[200px] w-[760px]">
-    <CommandBar open onOpen={nothing} issues={[]} reload={async () => {}} onClose={nothing} onExplore={nothing} />
+    <CommandBar issues={[]} reload={async () => {}} onClose={nothing} onExplore={nothing} />
   </div>
 )
 
