@@ -23,6 +23,14 @@ pub fn handle(
     let parts: Vec<&str> = path.trim_start_matches("/api/").split('/').collect();
     let value = match (method, parts.as_slice()) {
         (Method::Get, ["issues"]) => list(ctx)?,
+        (Method::Get, ["project"]) => {
+            let root = &ctx.project.root;
+            json!({
+                "repo": ctx.project.repo,
+                "branch": git(root, &["branch", "--show-current"])?,
+                "path": shown(root),
+            })
+        }
         (Method::Post, ["issues"]) => {
             let body = parse(body);
             let Some(title) = body["title"]

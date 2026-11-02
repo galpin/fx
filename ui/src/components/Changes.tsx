@@ -35,7 +35,7 @@ const letter = (f: parseDiff.File) => (f.new ? 'A' : f.deleted ? 'D' : f.from !=
 export function Changes({ files, recent }: { files: parseDiff.File[]; recent: string | null }) {
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => setPicked(null), [recent])
-  const shown = picked ?? recent ?? pathOf(files[0])
+  const shown = picked ?? recent ?? (files[0] ? pathOf(files[0]) : '')
   const file = files.find((f) => pathOf(f) === shown)
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">

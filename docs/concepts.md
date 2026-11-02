@@ -227,7 +227,7 @@ There is at most one explorer session per issue, open across messages. Closing t
 
 #### Exploring from an idea
 
-Someone who knows from the start that a feature is big can skip the issue and **explore from an idea** in `fx ui`, with Explore in the Issues view or the add bar. The explorer talks it through, keeps the breakdown and proposes the parent's title. Nothing is on GitHub until the first File and triage: that creates the **parent** with the title and the outline, labels it `fx: parent`, and files the drafts under it. From then on it is a parent like any other. An exploration closed before it is filed leaves nothing on GitHub, and its cost goes to the ledger with no issue (issue 0).
+Someone who knows from the start that a feature is big can skip the issue and **explore from an idea** in `fx ui`, with Explore in the Issues view or the command bar. The explorer talks it through, keeps the breakdown and proposes the parent's title. Nothing is on GitHub until the first File and triage: that creates the **parent** with the title and the outline, labels it `fx: parent`, and files the drafts under it. From then on it is a parent like any other. An exploration closed before it is filed leaves nothing on GitHub, and its cost goes to the ledger with no issue (issue 0).
 
 #### The status
 

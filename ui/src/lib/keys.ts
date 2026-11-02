@@ -9,17 +9,14 @@ type Press = {
 }
 
 export function binding(bindings: Record<string, () => void>, e: Press) {
-  if (e.metaKey || e.altKey) return undefined
+  if (e.altKey) return undefined
+  if (e.metaKey) return bindings[`Meta+${e.key}`]
   if (e.ctrlKey) return bindings[`Ctrl+${e.key}`]
   if (e.target?.closest('input, textarea, select, [contenteditable]')) return undefined
   return bindings[e.key]
 }
 
 export function handleKey(bindings: Record<string, () => void>, e: KeyboardEvent) {
-  if (e.metaKey && e.key === 'k') {
-    e.preventDefault()
-    return
-  }
   const action = binding(bindings, e as unknown as Press)
   if (!action) return
   e.preventDefault()

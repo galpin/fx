@@ -42,18 +42,8 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
         expanded
         onExpand={onCollapse}
         onClose={onClose}
-        action={
-          action && (
-            <>
-              <Button onClick={() => click(action.action)} className="text-[13px]">
-                {action.label}
-              </Button>
-              <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
-            </>
-          )
-        }
       >
-        <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold">{issue?.title ?? run.branch}</h2>
+        <h2 className="m-0 min-w-0 flex-[0_1_auto] truncate text-sm font-semibold">{issue?.title ?? run.branch}</h2>
         <span className="flex-[0_0_auto] text-muted-foreground">
           <Status run={run} />
         </span>
@@ -67,7 +57,7 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
           </>
         )}
       </PanelHeader>
-      <div className="flex min-h-11 items-stretch border-b border-border pl-2 pr-4">
+      <div className="flex min-h-9 items-stretch border-b border-border pl-2 pr-4">
         <div role="tablist" aria-label="Workspace views" className="flex items-stretch gap-1">
           {tabs.map((t) => (
             <button
@@ -79,7 +69,7 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
                 setTab(t)
                 if (t === 'Terminal') setShellSeen(true)
               }}
-              className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-2.5 text-[13px] ${
+              className={`-mb-px flex min-h-9 items-center gap-2 border-b-2 px-2.5 text-[13px] ${
                 tab === t ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground'
               }`}
             >
@@ -99,6 +89,18 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
           </div>
         )}
       </div>
+      {action && (
+        <div className="flex items-center justify-end gap-4 border-t border-border px-4 py-3">
+          {run.pull && (
+            <a href={run.pull} target="_blank" rel="noreferrer" className="shrink-0 text-[13px] text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground">
+              PR-{run.pull.split('/').pop()}
+            </a>
+          )}
+          <Button onClick={() => click(action.action)} className="text-[13px]">
+            {action.label}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

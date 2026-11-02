@@ -1,13 +1,12 @@
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AddBar } from '@/components/AddBar'
+import { CommandBar } from '@/components/CommandBar'
 import { Activity } from '@/components/Activity'
 import { Explore } from '@/components/Explore'
 import { Agents } from '@/components/Agents'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Workspace } from '@/components/Workspace'
-import { Button } from '@/components/ui/button'
-import { Header } from '@/components/Header'
+import { Dialog, dialogBox, Scrim, tool, Views } from '@/components/Controls'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
@@ -92,23 +91,38 @@ export function App() {
   const focused = view === 'agents' ? (runs.find((r) => r.number === selected) ?? null) : null
   const focusedIssue = focused ? issues.find((i) => i.number === focused.number) : undefined
   const [expanded, setExpanded] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const growRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const [clip, setClip] = useState('')
-  const panelOpen = focused !== null
-  // Observed, not measured in render: the panel grows from state inside it, which does not render App.
+  const boxRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const el = panelRef.current
-    if (expanded || !el) return
-    const measure = () => setClip(`inset(0 0 calc(100% - ${el.offsetHeight}px) calc(100% - ${el.offsetWidth}px) round 12px)`)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [expanded, panelOpen])
+    const layer = growRef.current
+    const panel = panelRef.current
+    const box = boxRef.current
+    if (!layer || !panel || !box) return
+    const outer = layer.getBoundingClientRect()
+    const clip = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return { clipPath: `inset(${r.top - outer.top}px ${outer.right - r.right}px ${outer.bottom - r.bottom}px ${r.left - outer.left}px round 12px)` }
+    }
+    const style = getComputedStyle(layer)
+    const frames = [clip(panel), clip(box)]
+    const run = layer.animate(expanded ? frames : frames.reverse(), {
+      duration: parseFloat(style.getPropertyValue('--dur-spatial')),
+      easing: style.getPropertyValue('--ease-spatial'),
+    })
+    if (!expanded) run.finished.then(() => setClosing(false), () => {})
+    return () => run.cancel()
+  }, [expanded])
   useEffect(() => {
-    if (!focused) setExpanded(false)
+    if (focused) return
+    setExpanded(false)
+    setClosing(false)
   }, [focused])
-  const toggleWorkspace = () => setExpanded(!expanded)
+  const toggleWorkspace = () => {
+    setClosing(expanded)
+    setExpanded(!expanded)
+  }
   const [shellOpen, setShellOpen] = useState(false)
   const [shellStarted, setShellStarted] = useState(false)
   const [shellUnseen, setShellUnseen] = useState(false)
@@ -125,6 +139,16 @@ export function App() {
     setExpanded(false)
     setPicked(null)
   }
+  const toggleActivity = () => {
+    if (shellOpen || (exploring && view === 'issues')) return
+    if (!activity.open && focused) closeFocus()
+    activity.toggle()
+  }
+  useEffect(() => {
+    if (focused && activity.open) activity.toggle()
+    // Keyed on the change, so opening Activity over an open panel is left to toggleActivity.
+  }, [focused?.number])
+  const [projectOpen, setProjectOpen] = useState(false)
   const at = backlog.findIndex((i) => i.number === selected)
   const move = (by: number) => {
     const next = backlog[Math.min(backlog.length - 1, Math.max(0, at + by))]
@@ -134,8 +158,9 @@ export function App() {
   useKeys({
     '1': () => setView('issues'),
     '2': () => setView('agents'),
-    a: activity.toggle,
+    a: toggleActivity,
     n: () => setAdding(true),
+    'Meta+k': () => setAdding(true),
     'Ctrl+`': toggleShell,
     j: () => view === 'issues' && !composing && move(1),
     k: () => view === 'issues' && !composing && move(-1),
@@ -150,7 +175,18 @@ export function App() {
         setCat((c) => !c)
       }
     },
-    Escape: () => (adding ? setAdding(false) : shellOpen ? toggleShell() : expanded ? toggleWorkspace() : focused && closeFocus()),
+    Escape: () =>
+      projectOpen
+        ? setProjectOpen(false)
+        : adding
+          ? setAdding(false)
+          : shellOpen
+            ? toggleShell()
+            : expanded
+              ? toggleWorkspace()
+              : focused
+                ? closeFocus()
+                : activity.open && activity.toggle(),
   })
 
   const panel = (queueOpen: boolean) => (
@@ -170,143 +206,133 @@ export function App() {
   )
 
   return (
-    <div className="flex h-dvh flex-col">
-      <Header
-        repo={repo}
-        view={view}
-        onView={setView}
-        needsYou={runs.filter(needsYou).length}
-        dark={dark}
-        onTheme={toggleTheme}
-        activityOpen={activity.open}
-        unseen={activity.unseen}
-        onActivity={activity.toggle}
+    <div className="relative h-dvh overflow-clip">
+      <div className="stage absolute inset-0 overflow-clip">
+        <section aria-label="Agents" className={`layer layer-agents bg-floor ${view === 'agents' ? '' : 'is-away'}`}>
+          <Agents
+            runs={runs}
+            queue={queued}
+            titles={titles}
+            selected={focused?.number ?? null}
+            active={view === 'agents'}
+            cat={cat}
+            onCat={() => setCat((c) => !c)}
+            onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
+            empty={issuesLoaded && runsLoaded && runs.length === 0 && queued.length === 0}
+            onOpenIssues={() => setView('issues')}
+            panel={panel(false)}
+          />
+        </section>
+        <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background [container-type:size] ${view === 'issues' ? '' : 'is-away'}`}>
+          <div className="flex min-h-full flex-wrap items-stretch">
+            <Issues
+              issues={issues}
+              runs={runs}
+              selected={selected}
+              onSelect={setPicked}
+              onQueue={queue}
+              onUnqueue={unqueue}
+              triaging={triaging}
+              onTriage={triage}
+              onOpenAgents={() => setView('agents')}
+              onExplore={explore}
+              onBegin={() => beginExplore()}
+              onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
+              onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
+              onAnswer={answer}
+              onRemove={(n) => act(`issues/${n}`, 'DELETE')}
+              onCreate={createAndSelect}
+              composing={composing}
+              onCompose={setComposing}
+              exploring={exploring !== null}
+            />
+            <aside
+              aria-label="Running and queue"
+              className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 pb-4 pt-4"
+            >
+              {panel(true)}
+            </aside>
+          </div>
+        </section>
+      </div>
+      {exploring !== null && (
+        <Dialog hidden={view !== 'issues'}>
+          <Explore
+            key={exploring.id}
+            route={exploring.route}
+            title={exploring.number === null ? undefined : titles.get(exploring.number)}
+            url={issues.find((i) => i.number === exploring.number)?.url}
+            onSend={(text) => act(`${exploring.route}/messages`, 'POST', { text })}
+            onClose={() => closeExplore(exploring.route)}
+            onParent={parentFound}
+          />
+        </Dialog>
+      )}
+      {focused && (
+        <>
+          <Scrim onClose={expanded ? toggleWorkspace : undefined} className={`t-spatial transition-opacity ${expanded ? '' : 'pointer-events-none opacity-0'}`} />
+          <div ref={growRef} className={`pointer-events-none absolute inset-0 ${expanded || closing ? 'z-50' : 'z-[15]'}`}>
+            {(expanded || closing) && (
+              <div className="absolute inset-0 flex items-center justify-center p-16">
+                <div ref={boxRef} inert={!expanded} className={dialogBox}>
+                  <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
+                </div>
+              </div>
+            )}
+            <div
+              ref={panelRef}
+              inert={expanded}
+              className={`t-spatial pointer-events-auto absolute right-4 top-4 flex max-h-[calc(100%-32px)] max-w-[calc(100%-32px)] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${expanded ? 'opacity-0' : 'opacity-100'}`}
+            >
+              <AgentPanel
+                key={focused.number}
+                run={focused}
+                issue={focusedIssue}
+                onExpand={toggleWorkspace}
+                onClose={closeFocus}
+                onDecide={decide(focused.number)}
+                onResume={() => resume(focused.number)}
+              />
+            </div>
+          </div>
+        </>
+      )}
+      {shellStarted && (
+        <Dialog hidden={!shellOpen} onClose={toggleShell}>
+          <section
+            role="dialog"
+            aria-label="Terminal"
+            onKeyDownCapture={(e) => {
+              if (e.key !== 'Escape') return
+              e.preventDefault()
+              e.stopPropagation()
+              toggleShell()
+            }}
+            className="flex h-full flex-col"
+          >
+            <div className="flex min-h-10 items-center justify-between border-b border-border py-1 pl-4 pr-1.5">
+              <h2 className="m-0 text-sm font-semibold">Terminal</h2>
+              <button type="button" onClick={toggleShell} aria-label="Close" title="Close (Ctrl+`)" className={tool}>
+                <X strokeWidth={2} />
+              </button>
+            </div>
+            <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
+          </section>
+        </Dialog>
+      )}
+      <Activity events={activity.events} titles={titles} open={activity.open} onClose={toggleActivity} />
+      <Views repo={repo} view={view} onView={setView} needsYou={runs.filter(needsYou).length}
+        projectOpen={projectOpen}
+        onProject={setProjectOpen}
         onAdd={() => setAdding(true)}
-        shellOpen={shellOpen}
-        shellUnseen={shellUnseen}
-        onShell={toggleShell}
+        tools={{ dark, onTheme: toggleTheme, activityOpen: activity.open, unseen: activity.unseen, onActivity: toggleActivity, shellOpen, shellUnseen, onShell: toggleShell }}
       />
+      {adding && <CommandBar onClose={() => setAdding(false)} issues={issues} reload={reload} onExplore={beginExplore} />}
       {error && (
-        <p role="alert" className="m-0 border-b border-input bg-muted px-5 py-2 text-[13px]">
+        <p role="alert" className="absolute left-1/2 top-4 z-[60] m-0 max-w-[calc(100%-32px)] -translate-x-1/2 rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[var(--shadow-sm)]">
           {error}
         </p>
       )}
-      <div className="relative flex min-h-0 flex-1">
-        <div className="stage relative flex min-w-0 flex-1 overflow-clip">
-          <section aria-label="Agents" className={`layer layer-agents bg-floor ${view === 'agents' ? '' : 'is-away'}`}>
-            <Agents
-              runs={runs}
-              queue={queued}
-              titles={titles}
-              selected={focused?.number ?? null}
-              active={view === 'agents'}
-              cat={cat}
-              onCat={() => setCat((c) => !c)}
-              onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
-              empty={issuesLoaded && runsLoaded && runs.length === 0 && queued.length === 0}
-              onOpenIssues={() => setView('issues')}
-              panel={panel(false)}
-            />
-            {focused && (
-              <div
-                className="t-spatial pointer-events-none absolute inset-3 z-[15] rounded-lg transition-[clip-path]"
-                style={{ clipPath: expanded ? 'inset(0 round 12px)' : clip || undefined }}
-              >
-                <div
-                  ref={panelRef}
-                  inert={expanded}
-                  className={`t-spatial pointer-events-auto absolute right-0 top-0 flex max-h-full max-w-full overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)] transition-opacity ${
-                    expanded ? 'opacity-0' : 'opacity-100'
-                  }`}
-                >
-                  <AgentPanel
-                    key={focused.number}
-                    run={focused}
-                    issue={focusedIssue}
-                    onExpand={toggleWorkspace}
-                    onClose={closeFocus}
-                    onDecide={decide(focused.number)}
-                    onResume={() => resume(focused.number)}
-                  />
-                </div>
-                {expanded && (
-                  <div className="pointer-events-auto absolute inset-0 overflow-hidden rounded-lg border border-input bg-card">
-                    <Workspace key={focused.number} run={focused} issue={focusedIssue} version={activity.events[0]?.at ?? 0} onCollapse={toggleWorkspace} onClose={closeFocus} onDecide={decide(focused.number)} onResume={() => resume(focused.number)} />
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-          <section aria-label="Issues" className={`layer layer-issues overflow-auto bg-background [container-type:size] ${view === 'issues' ? '' : 'is-away'}`}>
-            <div className="flex min-h-full flex-wrap items-stretch">
-              <Issues
-                issues={issues}
-                runs={runs}
-                selected={selected}
-                onSelect={setPicked}
-                onQueue={queue}
-                onUnqueue={unqueue}
-                triaging={triaging}
-                onTriage={triage}
-                onOpenAgents={() => setView('agents')}
-                onExplore={explore}
-                onBegin={() => beginExplore()}
-                onEdit={(n, fields) => act(`issues/${n}`, 'POST', fields)}
-                onComment={(n, body) => act(`issues/${n}/comments`, 'POST', { body })}
-                onAnswer={answer}
-                onRemove={(n) => act(`issues/${n}`, 'DELETE')}
-                onCreate={createAndSelect}
-                composing={composing}
-                onCompose={setComposing}
-              />
-              <aside
-                aria-label="Running and queue"
-                className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 py-4"
-              >
-                {panel(true)}
-              </aside>
-            </div>
-          </section>
-          {exploring !== null && (
-            <div hidden={view !== 'issues'} className="absolute inset-3 z-20 overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
-              <Explore
-                key={exploring.id}
-                route={exploring.route}
-                title={exploring.number === null ? undefined : titles.get(exploring.number)}
-                url={issues.find((i) => i.number === exploring.number)?.url}
-                onSend={(text) => act(`${exploring.route}/messages`, 'POST', { text })}
-                onClose={() => closeExplore(exploring.route)}
-                onParent={parentFound}
-              />
-            </div>
-          )}
-          {adding && <AddBar issues={issues} mode="add" reload={reload} onClose={() => setAdding(false)} onExplore={beginExplore} />}
-          {shellStarted && (
-            <div hidden={!shellOpen} className="pointer-events-none absolute inset-3 z-20">
-              <section
-                role="dialog"
-                aria-label="Terminal"
-                onKeyDownCapture={(e) => {
-                  if (e.key !== 'Escape') return
-                  e.preventDefault()
-                  e.stopPropagation()
-                  toggleShell()
-                }}
-                className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]"
-              >
-                <div className="flex min-h-14 items-center justify-between border-b border-border py-2 pl-4 pr-3">
-                  <h2 className="m-0 text-base font-semibold">Terminal</h2>
-                  <Button variant="outline" size="icon" onClick={toggleShell} aria-label="Close" title="Close (Ctrl+`)" className="border-input bg-transparent">
-                    <X strokeWidth={2} />
-                  </Button>
-                </div>
-                <Terminal route="shell" active={shellOpen} onOutput={() => !shellOpenNow.current && setShellUnseen(true)} />
-              </section>
-            </div>
-          )}
-        </div>
-        <Activity events={activity.events} titles={titles} open={activity.open} onClose={activity.toggle} />
-      </div>
     </div>
   )
 }

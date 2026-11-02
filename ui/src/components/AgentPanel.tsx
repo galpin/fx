@@ -1,4 +1,5 @@
 import { Maximize2, Minimize2, X } from 'lucide-react'
+import { tool } from '@/components/Controls'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
@@ -10,7 +11,7 @@ type Question = { question: string; options: string[]; recommended: string | nul
 
 const laneNames = ['Propose', 'Build', 'Check', 'Review', 'Merge']
 
-export function latestMessage(run: Run): string {
+function latestMessage(run: Run): string {
   if (run.stop === 'approve') return run.summary
   if (run.stop === 'ask') return (run.detail as Question).question
   if (run.stop === 'merge') return String(run.detail ?? '').split('\n')[0]
@@ -37,11 +38,11 @@ export function mainAction(run: Run): { label: string; action: string } | null {
   return null
 }
 
-type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onExpand: () => void; onClose: () => void; action?: React.ReactNode; children?: React.ReactNode }
+type HeaderProps = { run: Run; issue: Issue | undefined; expanded: boolean; onExpand: () => void; onClose: () => void; children?: React.ReactNode }
 
-export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, children }: HeaderProps) {
+export function PanelHeader({ run, issue, expanded, onExpand, onClose, children }: HeaderProps) {
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border py-2 pl-4 pr-3">
+    <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border py-1 pl-4 pr-1.5">
       <a
         href={issue?.url}
         target="_blank"
@@ -53,13 +54,12 @@ export function PanelHeader({ run, issue, expanded, onExpand, onClose, action, c
       </a>
       {children}
       <span className="ml-auto flex items-center gap-2">
-        {action}
-        <Button variant="outline" size="icon" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className="border-input bg-transparent">
+        <button type="button" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className={tool}>
           {expanded ? <Minimize2 strokeWidth={2} /> : <Maximize2 strokeWidth={2} />}
-        </Button>
-        <Button variant="outline" size="icon" onClick={onClose} aria-label="Close" title="Close (Esc)" className="border-input bg-transparent">
+        </button>
+        <button type="button" onClick={onClose} aria-label="Close" title="Close (Esc)" className={tool}>
           <X strokeWidth={2} />
-        </Button>
+        </button>
       </span>
     </div>
   )
@@ -73,9 +73,9 @@ export function AgentPanel({ run, issue, onExpand, onClose, onDecide, onResume }
   return (
     <aside aria-label="Agent detail" className="flex min-h-0 w-[360px] max-w-full flex-col overflow-y-auto overflow-x-hidden">
       <PanelHeader run={run} issue={issue} expanded={false} onExpand={onExpand} onClose={onClose} />
-      <div className="flex flex-col gap-4 px-4 pb-5 pt-4">
+      <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
         <div className="flex flex-col gap-2">
-          <h2 className="m-0 text-xl font-semibold leading-[1.25] tracking-[-0.015em]">{issue?.title ?? run.branch}</h2>
+          <h2 className="m-0 text-base font-semibold leading-[1.3]">{issue?.title ?? run.branch}</h2>
           <Status run={run} />
         </div>
         <div className="grid grid-cols-5 gap-2">

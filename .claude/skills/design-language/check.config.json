@@ -3,7 +3,7 @@
   "extensions": [".ts", ".tsx", ".js", ".jsx", ".css"],
   "tokenFiles": ["ui/src/styles/tokens.css"],
   "ignore": ["**/node_modules/**", "**/dist/**", "docs/design/prototype/**", "**/*.test.*", "**/*.spec.*"],
-  "fontSizes": [12, 13, 14, 16, 20, 24],
+  "fontSizes": [12, 13, 14, 16, 20],
   "radii": [2, 6, 8, 12, 9999],
   "durationsMs": [0, 120, 240, 360, 480, 960],
   "spacingExceptionsPx": [1, 3, 5, 11, 13, 17],

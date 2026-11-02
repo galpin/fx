@@ -1,12 +1,12 @@
 import { useLayoutEffect, type ReactNode } from 'react'
 import type { StoryDefault } from '@ladle/react'
-import { AddBar, AddedList, type Added } from '@/components/AddBar'
+import { AddedList, CommandBar, type Added } from '@/components/CommandBar'
 import { Breakdown } from '@/components/Breakdown'
 import { ExploreChat } from '@/components/ExploreChat'
 import { Activity } from '@/components/Activity'
 import { AgentPanel } from '@/components/AgentPanel'
 import { Changes } from '@/components/Changes'
-import { Header } from '@/components/Header'
+import { Views } from '@/components/Controls'
 import { Agents } from '@/components/Agents'
 import { Issues } from '@/components/Issues'
 import { Markdown } from '@/components/Markdown'
@@ -25,17 +25,28 @@ const panel = (queueOpen: boolean, live = runs, queued = queue) => (
   <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
 )
 
-const header = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (
-  <Header repo={repo} view="issues" onView={nothing} needsYou={2} dark={false} onTheme={nothing} activityOpen={false} unseen={3} onActivity={nothing} onAdd={nothing} shellOpen={shellOpen} shellUnseen={shellUnseen} onShell={nothing} />
+const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (
+  <div className="relative h-[340px] w-[1100px] bg-floor">
+    <Views
+      repo={repo}
+      view="agents"
+      onView={nothing}
+      needsYou={2}
+      projectOpen
+      onProject={nothing}
+      onAdd={nothing}
+      tools={{ dark: false, onTheme: nothing, activityOpen: false, unseen: 3, onActivity: nothing, shellOpen, shellUnseen, onShell: nothing }}
+    />
+  </div>
 )
 
-export const HeaderBar = () => header(false)
+export const ControlsBar = () => controls(false)
 
-export const HeaderTerminalOutput = () => header(true)
+export const ControlsTerminalOutput = () => controls(true)
 
-export const HeaderTerminalOpen = () => header(false, true)
+export const ControlsTerminalOpen = () => controls(false, true)
 
-export const HeaderOtherHost = () => header(false, false, 'git.example.com/acme/widgets')
+export const ControlsOtherHost = () => controls(false, false, 'git.example.com/acme/widgets')
 
 const diff = `diff --git a/src/cost.rs b/src/cost.rs
 index 1111111..2222222 100644
@@ -384,14 +395,14 @@ const filed = [
   issue(31, { title: 'The page flashes light before dark mode applies', labels: [{ name: 'bug' }, { name: 'fx: ready' }] }),
 ]
 
-export const AddBarEmpty = () => (
+export const CommandBarOpen = () => (
   <div className="relative h-[200px] w-[760px]">
-    <AddBar issues={[]} mode="add" reload={async () => {}} onClose={nothing} onExplore={nothing} />
+    <CommandBar issues={[]} reload={async () => {}} onClose={nothing} onExplore={nothing} />
   </div>
 )
 
-export const AddBarAdded = () => (
-  <div className="w-[640px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
+export const CommandBarAdded = () => (
+  <div className="w-[560px] overflow-hidden rounded-lg border border-input bg-card shadow-[var(--shadow-lg)]">
     <AddedList added={added} issues={filed} />
   </div>
 )

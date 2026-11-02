@@ -63,10 +63,10 @@ export const Colours = () => (
 )
 
 const type: [string, string][] = [
-  ['text-2xl font-semibold', '24 · Page title'],
-  ['text-xl font-semibold', '20 · Panel title'],
-  ['text-base font-semibold', '16 · Section heading'],
+  ['text-xl font-semibold', '20 · Page title'],
+  ['text-base font-semibold', '16 · Panel title'],
   ['text-sm', '14 · Body'],
+  ['text-[13px] font-semibold', '13 · Section heading'],
   ['text-[13px]', '13 · Dense UI, rows'],
   ['text-xs', '12 · Meta, counts, labels'],
   ['font-mono text-xs', '12 · JetBrains Mono: code, numbers, paths'],
