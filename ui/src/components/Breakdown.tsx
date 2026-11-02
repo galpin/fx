@@ -4,7 +4,7 @@ const drafts = (n: number) => `${n} ${n === 1 ? 'draft' : 'drafts'}`
 
 type Row = { key: string; title: string; note: string | null; trail?: string; changed?: boolean; dashed?: boolean; removed?: boolean }
 
-export function Breakdown({ explore }: { explore: Explore }) {
+export function Breakdown({ explore, children }: { explore: Explore; children?: React.ReactNode }) {
   const changed = lastChanged(explore.messages)
   const row = (d: Draft, dashed = false): Row => ({ key: d.id, title: d.title, note: d.note, changed: d.id === changed, dashed })
   const filed: Row[] = explore.filed.map((f) => ({ key: f.id, title: f.title, note: null, trail: `${f.id} · ${f.state}${f.edited ? ' · edited' : ''}`, removed: f.removed }))
@@ -18,6 +18,7 @@ export function Breakdown({ explore }: { explore: Explore }) {
       </div>
       <Group title="Next" rows={next} from={1} />
       <Group title="Later" rows={later} from={next.length + 1} />
+      {children && <div className="sticky bottom-0 mt-auto bg-card pt-2">{children}</div>}
     </aside>
   )
 }

@@ -85,14 +85,9 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
             explorer · {state.model} · ${state.usd.toFixed(2)}
           </span>
         )}
-        <span className="ml-auto flex items-center gap-2">
-          <Button disabled={busy || sending} onClick={file} className="text-[13px]">
-            File and triage {drafts} {drafts === 1 ? 'issue' : 'issues'}
-          </Button>
-          <button type="button" onClick={close} aria-label="Close" title="Close" className={tool}>
-            <X strokeWidth={2} />
-          </button>
-        </span>
+        <button type="button" onClick={close} aria-label="Close" title="Close" className={`${tool} ml-auto`}>
+          <X strokeWidth={2} />
+        </button>
       </div>
       <div className="flex min-h-9 items-stretch border-b border-border pl-2 pr-4">
         <div role="tablist" aria-label="Explore views" className="flex items-stretch gap-1">
@@ -125,7 +120,11 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
           (state ? (
             <>
               <ExploreChat explore={{ ...state, busy: state.busy || sending }} onSend={send} />
-              <Breakdown explore={state} />
+              <Breakdown explore={state}>
+                <Button disabled={busy || sending} onClick={file} className="w-full text-[13px]">
+                  File and triage {drafts} {drafts === 1 ? 'issue' : 'issues'}
+                </Button>
+              </Breakdown>
             </>
           ) : (
             <p className="m-0 p-4 text-[13px] text-muted-foreground">Loading…</p>
