@@ -96,7 +96,7 @@ fn home() -> Result<PathBuf> {
     Ok(home)
 }
 
-fn repo_from_url(url: &str) -> Result<String> {
+pub fn repo_from_url(url: &str) -> Result<String> {
     let path = url.trim_end_matches('/').trim_end_matches(".git");
     let parts: Vec<&str> = path.rsplit(['/', ':']).take(2).collect();
     let [name, owner] = parts.as_slice() else {
