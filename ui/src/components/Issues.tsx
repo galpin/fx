@@ -271,7 +271,16 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
     <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-16 pt-4">
       <div className="flex flex-col gap-2 border-b border-input pb-6">
         <span className="text-[13px] text-muted-foreground">
-          <span className="font-mono text-xs">#{issue.number}</span> · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
+          <a
+            href={issue.url}
+            target="_blank"
+            rel="noreferrer"
+            title={`Open issue #${issue.number}`}
+            className="font-mono text-xs underline decoration-input underline-offset-[3px] hover:text-foreground"
+          >
+            #{issue.number}
+          </a>{' '}
+          · opened {ago(issue.createdAt)} ago by {issue.author.login} · {where}
         </span>
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           <div className="group flex min-w-0 flex-[1_1_320px] items-start gap-2">
