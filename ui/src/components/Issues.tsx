@@ -448,11 +448,14 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
           </div>
         </div>
         {!issue.live && (
-          <div className="flex justify-end">
-            <Button ref={closeButton} variant="ghost" onClick={() => setRemoving(true)} className="px-3 text-[13px] text-muted-foreground">
-              Close
-            </Button>
-          </div>
+          <>
+            <hr className="border-border" />
+            <div className="flex justify-end">
+              <Button ref={closeButton} variant="ghost" onClick={() => setRemoving(true)} className="px-3 text-[13px] text-muted-foreground">
+                Close
+              </Button>
+            </div>
+          </>
         )}
       </section>
       {removing && !issue.live &&

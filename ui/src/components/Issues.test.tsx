@@ -86,6 +86,14 @@ it('offers no Close on an issue with a live change, and no Remove in the header'
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
 })
 
+it('separates the comment form from Close with a rule, shown only when Close is', () => {
+  show(issue(7))
+  expect(screen.getByRole('separator')).toBeTruthy()
+  cleanup()
+  show(issue(7, { live: true }))
+  expect(screen.queryByRole('separator')).toBeNull()
+})
+
 it('lists a parent and its sub-issues flat, marking the sub-issue', () => {
   show(parentIssues[0], ok, [], parentIssues)
   const backlog = screen.getByRole('navigation', { name: 'Backlog' })
