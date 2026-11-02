@@ -94,7 +94,7 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
           <p className="m-0 min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{latestMessage(run)}</p>
           {run.pull && (
             <a href={run.pull} target="_blank" rel="noreferrer" className="shrink-0 text-[13px] text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground">
-              Pull request
+              PR-{run.pull.split('/').pop()}
             </a>
           )}
           <Button onClick={() => click(action.action)} className="text-[13px]">
