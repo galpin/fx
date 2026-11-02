@@ -114,3 +114,11 @@ it('shows a parent with its status and cost and an Explore button', () => {
   expect(onExplore).toHaveBeenCalledWith(140)
   expect(within(reader).queryByRole('button', { name: 'Queue' })).toBeNull()
 })
+
+it('links the issue number in the reader to GitHub in a new tab', () => {
+  show(issue(7))
+  const reader = screen.getByRole('article', { name: 'Issue' })
+  const link = within(reader).getByRole('link', { name: '#7' })
+  expect(link.getAttribute('href')).toBe('https://github.com/galpin/factory/issues/7')
+  expect(link.getAttribute('target')).toBe('_blank')
+})
