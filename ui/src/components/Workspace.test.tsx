@@ -104,4 +104,10 @@ describe('Workspace', () => {
     expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Question' })).toBeNull()
   })
+
+  it('shows Changes before anything has changed', () => {
+    open(run({ driven: true }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Changes' }))
+    expect(screen.getByText('Nothing changed yet.')).toBeTruthy()
+  })
 })
