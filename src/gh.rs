@@ -550,16 +550,18 @@ pub fn download_image(url: &str, dir: &Path, name: &str) -> Result<PathBuf> {
         .stderr(Stdio::piped())
         .spawn()
         .context("running curl; install curl to let agents read images")?;
-    child
+    // curl can exit before it reads its config; its exit status is the error to report.
+    let config_sent = child
         .stdin
         .take()
         .context("curl has no stdin")?
-        .write_all(config.as_bytes())?;
+        .write_all(config.as_bytes());
     let out = child.wait_with_output()?;
     if !out.status.success() {
         let _ = fs::remove_file(path);
         bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
     }
+    config_sent?;
     let mut head = [0; 12];
     let read = File::open(path)?.read(&mut head)?;
     let Some(extension) = image_extension(&head[..read]) else {
@@ -629,9 +631,11 @@ fn gh(args: &[&str], input: Option<&str>) -> Result<String> {
         .stderr(Stdio::piped())
         .spawn()
         .context("running gh; install the GitHub CLI from https://cli.github.com")?;
-    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
-        stdin.write_all(text.as_bytes())?;
-    }
+    // gh can exit before it reads its input; its exit status is the error to report.
+    let input_sent = match (input, child.stdin.take()) {
+        (Some(text), Some(mut stdin)) => stdin.write_all(text.as_bytes()),
+        _ => Ok(()),
+    };
     let out = child.wait_with_output()?;
     if !out.status.success() {
         bail!(
@@ -640,6 +644,7 @@ fn gh(args: &[&str], input: Option<&str>) -> Result<String> {
             String::from_utf8_lossy(&out.stderr).trim()
         );
     }
+    input_sent?;
     Ok(String::from_utf8(out.stdout)?)
 }
 
