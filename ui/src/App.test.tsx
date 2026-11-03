@@ -64,3 +64,48 @@ it('does not triage when posting the answers fails, and keeps the form', async (
   expect(calls).not.toContain('POST issues/7/triage')
   expect(screen.getByRole('region', { name: 'Questions' })).toBeTruthy()
 })
+
+function serveIdea({ failTriage = false }: { failTriage?: boolean } = {}) {
+  const calls: string[] = []
+  let filed = false
+  let finishTriage = () => {}
+  vi.mocked(api).mockImplementation(async (path, method = 'GET') => {
+    calls.push(`${method} ${path}`)
+    if (path === 'issues' && method === 'POST') {
+      filed = true
+      return { number: 8 }
+    }
+    if (path === 'issues') return { repo: 'galpin/factory', issues: filed ? [issue(8)] : [] }
+    if (path === 'runs') return { limit: 1, running: 0, runs: [] }
+    if (path === 'issues/8/triage' && failTriage) throw new Error('triage refused')
+    if (path === 'issues/8/triage') await new Promise<void>((done) => (finishTriage = done))
+    return {}
+  })
+  return { calls, finishTriage: () => finishTriage() }
+}
+
+async function addIdea(text: string) {
+  fireEvent.keyDown(document.body, { key: 'n' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Idea' }), { target: { value: text } })
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Idea' }), { key: 'Enter' })
+}
+
+it("shows Triaging… in the reader while the command bar's triage runs", async () => {
+  const { calls, finishTriage } = serveIdea()
+  render(<App />)
+  await addIdea('Work offline')
+  await waitFor(() => expect(calls).toContain('POST issues/8/triage'))
+  await screen.findByRole('heading', { name: 'Issue 8' })
+  expect(screen.queryByRole('button', { name: 'Queue' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Triage' })).toBeNull()
+  finishTriage()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Triage' })).toBeTruthy())
+})
+
+it("brings back Triage in the reader when the command bar's triage fails", async () => {
+  const { calls } = serveIdea({ failTriage: true })
+  render(<App />)
+  await addIdea('Work offline')
+  await waitFor(() => expect(calls).toContain('POST issues/8/triage'))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Triage' })).toBeTruthy())
+})
