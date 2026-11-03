@@ -56,11 +56,15 @@ export function App() {
   const queue = (n: number) => act(`issues/${n}/queue`, 'POST')
   const unqueue = (n: number) => act(`issues/${n}/queue`, 'DELETE')
   const [triaging, setTriaging] = useState<number[]>([])
-  const triage = async (n: number) => {
+  const track = async (n: number, run: () => Promise<unknown>) => {
     setTriaging((t) => [...t, n])
-    await act(`issues/${n}/triage`, 'POST')
-    setTriaging((t) => t.filter((m) => m !== n))
+    try {
+      await run()
+    } finally {
+      setTriaging((t) => t.filter((m) => m !== n))
+    }
   }
+  const triage = (n: number) => track(n, () => act(`issues/${n}/triage`, 'POST'))
   const answer = (n: number, answers: string[], questions: string[]) =>
     act(`issues/${n}/answers`, 'POST', { answers, questions }).then((ok) => {
       if (ok) triage(n)
@@ -327,7 +331,7 @@ export function App() {
         onAdd={() => setAdding(true)}
         tools={{ dark, onTheme: toggleTheme, activityOpen: activity.open, unseen: activity.unseen, onActivity: toggleActivity, shellOpen, shellUnseen, onShell: toggleShell }}
       />
-      {adding && <CommandBar onClose={() => setAdding(false)} issues={issues} reload={reload} onExplore={beginExplore} />}
+      {adding && <CommandBar onClose={() => setAdding(false)} issues={issues} reload={reload} track={track} onExplore={beginExplore} />}
       {error && (
         <p role="alert" className="absolute left-1/2 top-4 z-[60] m-0 max-w-[calc(100%-32px)] -translate-x-1/2 rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[var(--shadow-sm)]">
           {error}

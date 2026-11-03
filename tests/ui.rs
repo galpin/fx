@@ -332,6 +332,38 @@ fn drives_a_queued_issue_to_its_approval_stop() {
 }
 
 #[test]
+fn dropping_an_orphaned_change_whose_issue_was_deleted_leaves_the_agents_view() {
+    let sandbox = Sandbox::new(json!([]));
+    sandbox.script(json!([]));
+    let started = "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n";
+    std::fs::write(sandbox.home.join("events.jsonl"), started).unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
+
+    let listed = |runs: &serde_json::Value| {
+        runs["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["number"] == 12)
+    };
+    assert!(listed(&call("GET", "/api/runs").1));
+
+    let (status, _) = send(
+        &http,
+        &base,
+        &token,
+        "POST",
+        "/api/runs/12/decide",
+        r#"{"action":"drop"}"#,
+    );
+    assert_eq!(status, 200);
+    assert_eq!(sandbox.events().last().unwrap()["type"], "dropped");
+    assert!(!listed(&call("GET", "/api/runs").1));
+}
+
+#[test]
 fn a_failed_change_is_never_started_by_the_queue_and_resumes_through_decide() {
     let sandbox = Sandbox::new(json!([
         { "number": 12, "title": "Twice", "labels": ["bug", "fx: queued"] }

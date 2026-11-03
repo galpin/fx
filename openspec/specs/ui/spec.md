@@ -522,3 +522,19 @@ The header line of the issue reader SHALL show `#<number>` as a link to the issu
 #### Scenario: Opening the issue on GitHub
 - **WHEN** a person reads issue 7 whose `url` is `https://github.com/galpin/factory/issues/7`
 - **THEN** `#7` in the header line is a link to that URL that opens in a new tab
+
+### Requirement: The command bar's triage shows in the reader
+
+While a triage started from the command bar runs, the reader of that issue SHALL show "Triaging…" in place of Queue and Triage, as when Triage is pressed in the reader, and the `q` shortcut SHALL NOT queue it. The mark SHALL clear when the triage ends, whether it succeeds or fails.
+
+#### Scenario: Reader opened during the bar's triage
+- **WHEN** an idea is added from the command bar and its issue is opened in the Issues view before triage ends
+- **THEN** the reader shows "Triaging…" and no Queue or Triage until triage ends
+
+### Requirement: Dropping an orphaned change
+
+The `drop` action of `POST /api/runs/:n/decide` SHALL NOT need the issue to exist on GitHub. The agent view SHALL stop listing the change once the drop is recorded.
+
+#### Scenario: Issue deleted
+- **WHEN** #12's issue was deleted on GitHub and the page posts `{ "action": "drop" }`
+- **THEN** the response succeeds and #12 leaves the Agents view

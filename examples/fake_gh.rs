@@ -5,7 +5,8 @@
 // FAKE_GH_REFUSE_MERGE makes GitHub refuse the merge, FAKE_GH_LEAVE_OPEN leaves it open,
 // FAKE_GH_FLAKY_MERGE=<n> makes the first n merge requests fail with a transient refusal, and
 // FAKE_GH_STUCK_MERGE makes every merge request fail with it; FAKE_GH_MERGE_ERROR replaces that
-// refusal's message. FAKE_GH_STATES is a comma list of mergeStateStatus values, one per read of a
+// refusal's message. FAKE_GH_DOWN makes every command fail as if GitHub could not be reached.
+// FAKE_GH_STATES is a comma list of mergeStateStatus values, one per read of a
 // pull request with `pr view`, the last repeating.
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -156,6 +157,9 @@ fn pull(pull: &Value, status: &str) -> Value {
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if env::var_os("FAKE_GH_DOWN").is_some() {
+        fail("dial tcp: lookup api.github.com: connection refused");
+    }
     let store = env::var("FAKE_GH_STORE").unwrap_or_else(|_| fail("FAKE_GH_STORE is not set"));
     let store = Path::new(&store);
     let mut calls = fs::File::options()

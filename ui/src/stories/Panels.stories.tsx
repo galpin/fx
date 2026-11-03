@@ -397,7 +397,7 @@ const filed = [
 
 export const CommandBarOpen = () => (
   <div className="relative h-[200px] w-[760px]">
-    <CommandBar issues={[]} reload={async () => {}} onClose={nothing} onExplore={nothing} />
+    <CommandBar issues={[]} reload={async () => {}} track={(_, run) => run()} onClose={nothing} onExplore={nothing} />
   </div>
 )
 

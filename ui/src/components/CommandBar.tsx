@@ -14,10 +14,11 @@ type Props = {
   onClose: () => void
   issues: Issue[]
   reload: () => Promise<unknown>
+  track: (n: number, run: () => Promise<unknown>) => Promise<unknown>
   onExplore: (idea: string) => void
 }
 
-export function CommandBar({ issues, reload, onClose, onExplore }: Props) {
+export function CommandBar({ issues, reload, track, onClose, onExplore }: Props) {
   const [text, setText] = useState('')
   const [added, setAdded] = useState<Added[]>([])
   const next = useRef(0)
@@ -32,7 +33,7 @@ export function CommandBar({ issues, reload, onClose, onExplore }: Props) {
       const { number } = await api<{ number: number }>('issues', 'POST', idea)
       patch(id, { number })
       reload()
-      await api(`issues/${number}/triage`, 'POST')
+      await track(number, () => api(`issues/${number}/triage`, 'POST'))
       await reload()
       patch(id, { state: 'done' })
     } catch (e) {
