@@ -31,6 +31,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- With no open issues, `fx ui`'s Issues view says "Nothing in the backlog." at the top of the list and leaves the reader empty. (#192)
 - In the web UI, an idea added from the add bar shows Triaging… in its issue's reader while the triage runs, in place of Queue and Triage, so it can't be triaged twice. (#186)
 - A change whose GitHub issue was deleted and whose worktree was pruned can be dropped, with `fx drop` or Drop in the web UI, and leaves the agent view. Drop no longer reads the issue first, and it skips removing the stage labels from an issue that no longer exists; other label errors still stop it. (#189)
 - The workspace's Changes tab no longer turns `fx ui` white for a change with nothing changed yet; it says "Nothing changed yet." (#143)
