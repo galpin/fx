@@ -594,6 +594,10 @@ const PERMANENT_SIGNS: [&str; 4] = [
 ];
 const TRANSIENT_SIGNS: [&str; 5] = ["timeout", "timed out", "connection", "HTTP 5", "EOF"];
 
+pub fn is_gone(err: &anyhow::Error) -> bool {
+    format!("{err:#}").contains("Could not resolve to an Issue")
+}
+
 fn parse<T: for<'de> Deserialize<'de>>(json: &str, args: &[&str]) -> Result<T> {
     serde_json::from_str(json).with_context(|| {
         format!(
@@ -673,6 +677,17 @@ mod tests {
             api_args(host, "repos/rbt/rbot/issues/28/sub_issues"),
             ["api", "repos/rbt/rbot/issues/28/sub_issues"]
         );
+    }
+
+    #[test]
+    fn recognises_an_issue_that_was_deleted() {
+        let gone = anyhow::anyhow!(
+            "gh issue view 12: GraphQL: Could not resolve to an Issue with the number of 12."
+        );
+        assert!(is_gone(&gone));
+        assert!(!is_gone(&anyhow::anyhow!(
+            "gh issue view 12: connection refused"
+        )));
     }
 
     #[test]
