@@ -530,3 +530,11 @@ While a triage started from the command bar runs, the reader of that issue SHALL
 #### Scenario: Reader opened during the bar's triage
 - **WHEN** an idea is added from the command bar and its issue is opened in the Issues view before triage ends
 - **THEN** the reader shows "Triaging…" and no Queue or Triage until triage ends
+
+### Requirement: Dropping an orphaned change
+
+The `drop` action of `POST /api/runs/:n/decide` SHALL NOT need the issue to exist on GitHub. The agent view SHALL stop listing the change once the drop is recorded.
+
+#### Scenario: Issue deleted
+- **WHEN** #12's issue was deleted on GitHub and the page posts `{ "action": "drop" }`
+- **THEN** the response succeeds and #12 leaves the Agents view
