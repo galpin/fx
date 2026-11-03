@@ -342,13 +342,13 @@ export const IssueComposerCreateFails = () => (
 
 export const AgentsView = () => (
   <div className="relative h-[620px] overflow-hidden rounded-lg border border-input bg-floor">
-    <Agents runs={runs} queue={queue} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty={false} onOpenIssues={nothing} panel={panel(false)} />
+    <Agents runs={runs} queue={queue} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty={false} onOpenIssues={nothing} menuOpen={false} panel={panel(false)} />
   </div>
 )
 
 export const EmptyAgentsView = () => (
   <div className="relative h-[480px] overflow-hidden rounded-lg border border-input bg-floor">
-    <Agents runs={[]} queue={[]} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty onOpenIssues={nothing} panel={panel(false, [], [])} />
+    <Agents runs={[]} queue={[]} titles={titles} selected={null} active cat={false} onCat={nothing} onSelect={nothing} empty onOpenIssues={nothing} menuOpen={false} panel={panel(false, [], [])} />
   </div>
 )
 

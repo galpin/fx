@@ -109,3 +109,16 @@ it("brings back Triage in the reader when the command bar's triage fails", async
   await waitFor(() => expect(calls).toContain('POST issues/8/triage'))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Triage' })).toBeTruthy())
 })
+
+it('fades the Running card while the project menu is open on Agents', async () => {
+  serve()
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Agents' }))
+  const running = screen.getByRole('navigation', { name: 'Running and queue' })
+  expect(running.className).not.toContain('opacity-0')
+  fireEvent.click(screen.getByRole('button', { name: 'galpin/factory' }))
+  expect(running.className).toContain('opacity-0')
+  expect(running.getAttribute('inert')).not.toBeNull()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(running.className).not.toContain('opacity-0')
+})

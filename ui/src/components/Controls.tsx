@@ -26,7 +26,7 @@ type ViewsProps = { repo: string; view: View; onView: (view: View) => void; need
 export function Views({ repo, view, onView, needsYou, projectOpen, onProject, onAdd, tools }: ViewsProps) {
   return (
     <div className="absolute left-4 top-4 z-30 flex items-center gap-3">
-      <Project repo={repo} open={projectOpen} setOpen={onProject} tools={tools} />
+      <Project repo={repo} view={view} open={projectOpen} setOpen={onProject} tools={tools} />
       <div role="group" aria-label="View" className={`seg ${group}`}>
         {(['issues', 'agents'] as const).map((v) => (
           <button
@@ -61,7 +61,7 @@ export function Views({ repo, view, onView, needsYou, projectOpen, onProject, on
 
 type Place = { branch: string; path: string }
 
-function Project({ repo, open, setOpen, tools }: { repo: string; open: boolean; setOpen: (open: boolean) => void; tools: Tools }) {
+function Project({ repo, view, open, setOpen, tools }: { repo: string; view: View; open: boolean; setOpen: (open: boolean) => void; tools: Tools }) {
   const [replay, setReplay] = useState(0)
   const [place, setPlace] = useState<Place | null>(null)
   const mark = useRef<SVGSVGElement>(null)
@@ -105,10 +105,9 @@ function Project({ repo, open, setOpen, tools }: { repo: string; open: boolean; 
           <polygon points="4.2,7.5 12,12 12,21 4.2,16.5" />
           <polygon points="12,12 19.8,7.5 19.8,16.5 12,21" />
         </svg>
-        {(tools.unseen > 0 || tools.shellUnseen) && <span aria-hidden="true" className="absolute right-0.5 top-0.5 box-border size-2 rounded-full bg-foreground shadow-[0_0_0_2px_var(--background)]" />}
       </button>
       {open && (
-        <div role="dialog" aria-label="Project" className="absolute left-0 top-10 z-50 box-border flex w-[280px] flex-col gap-2.5 rounded-lg border border-input bg-card p-3 shadow-[var(--shadow-lg)]">
+        <div role="dialog" aria-label="Project" className={`absolute left-0 top-12 z-50 box-border flex flex-col gap-2.5 rounded-lg border border-input bg-card p-3 shadow-[var(--shadow-lg)] ${view === 'agents' ? 'w-[320px]' : 'w-[268px]'}`}>
           <div className="flex flex-col gap-1 px-1 pt-1">
             <span className="break-all font-mono text-[13px] font-medium">{repo}</span>
             {place && <span className="break-all font-mono text-xs text-muted-foreground">{[place.branch, place.path].filter(Boolean).join(' · ')}</span>}
