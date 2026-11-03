@@ -224,6 +224,7 @@ export function App() {
             onSelect={(n) => (n === null ? closeFocus() : setPicked(n))}
             empty={issuesLoaded && runsLoaded && runs.length === 0 && queued.length === 0}
             onOpenIssues={() => setView('issues')}
+            menuOpen={projectOpen}
             panel={panel(false)}
           />
         </section>

@@ -17,10 +17,11 @@ type Props = {
   onSelect: (n: number | null) => void
   empty: boolean
   onOpenIssues: () => void
+  menuOpen: boolean
   panel: ReactNode
 }
 
-export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSelect, empty, onOpenIssues, panel }: Props) {
+export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSelect, empty, onOpenIssues, menuOpen, panel }: Props) {
   const [choice, setChoice] = useState<boolean | null>(null)
   const overhead = choice ?? runs.length > 12
   const busy = useRef(false)
@@ -54,7 +55,8 @@ export function Agents({ runs, queue, titles, selected, active, cat, onCat, onSe
       </div>
       <nav
         aria-label="Running and queue"
-        className="absolute left-4 top-16 box-border flex max-h-[calc(100%-120px)] w-[320px] max-w-[calc(100%-32px)] flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg border border-input bg-card p-3 shadow-[var(--shadow-sm)]"
+        inert={menuOpen}
+        className={`t-ui absolute left-4 top-16 box-border flex max-h-[calc(100%-120px)] w-[320px] max-w-[calc(100%-32px)] flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg border border-input bg-card p-3 shadow-[var(--shadow-sm)] transition-opacity ${menuOpen ? 'pointer-events-none opacity-0' : ''}`}
       >
         {panel}
       </nav>
