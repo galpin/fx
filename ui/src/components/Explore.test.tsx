@@ -114,7 +114,7 @@ const openDraft = async (state: typeof exploreDraft) => {
 it("offers to explore the command bar's text, and closes the bar", () => {
   const onExplore = vi.fn()
   const onClose = vi.fn()
-  render(<CommandBar issues={[]} reload={async () => {}} onClose={onClose} onExplore={onExplore} />)
+  render(<CommandBar issues={[]} reload={async () => {}} track={(_, run) => run()} onClose={onClose} onExplore={onExplore} />)
   expect(screen.queryByRole('button', { name: /^Explore/ })).toBeNull()
   fireEvent.change(screen.getByRole('textbox', { name: 'Idea' }), { target: { value: ' offline mode ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Explore ‘offline mode’' }))

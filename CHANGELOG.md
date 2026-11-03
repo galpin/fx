@@ -31,6 +31,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- In the web UI, an idea added from the add bar shows Triaging… in its issue's reader while the triage runs, in place of Queue and Triage, so it can't be triaged twice. (#186)
 - The workspace's Changes tab no longer turns `fx ui` white for a change with nothing changed yet; it says "Nothing changed yet." (#143)
 - On a GitHub Enterprise repository, reading and adding sub-issues no longer fails with a 404, so `fx go` on a parent starts. (#180)
 - Agents now see screenshots attached to an issue: factory downloads each image in the body and comments with your `gh` login, and gives the agent the file; one it can't download stays a link marked as unreadable. (#172)
