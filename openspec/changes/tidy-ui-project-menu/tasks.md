@@ -11,4 +11,5 @@
 
 - [x] 3.1 Update any story or test that expects the dot; add a test that the card fades with the menu on Agents.
 - [x] 3.2 Update the Floating groups line in `docs/design/README.md`.
-- [ ] 3.3 Check both views in the browser; run `just check`.
+- [x] 3.3 Check both views in the browser.
+- [ ] 3.4 Run `just check`; the openspec step fails on `add-ui-running`, which this change does not touch.
