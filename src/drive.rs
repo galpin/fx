@@ -1,6 +1,6 @@
 use crate::bot::{self, Ended, Job, Report};
 use crate::change::{self, Change, Next};
-use crate::gh::{Issue, Phase};
+use crate::gh::{self, Issue, Phase};
 use crate::git::{self, git};
 use crate::log::{self, ESTIMATE_METHOD, Estimate, Event, Log};
 use crate::report::{self as reports, Kind, LeadCall, Outcome, Role, Stage, Triage};
@@ -267,6 +267,9 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
     let Some(change) = current(ctx, &events).filter(|_| log::live(&events)) else {
         bail!("#{number} has no change");
     };
+    if matches!(decision, Decision::Drop) {
+        return drop_now(ctx, number, log::current(&events));
+    }
     let issue = ctx.gh.view(number)?;
     let at = Steps {
         ctx,
@@ -276,7 +279,6 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
         events: log::current(&events),
     };
     match (decision, &change.next) {
-        (Decision::Drop, _) => at.drop_now(),
         (Decision::Approve, Next::Approve) => at.approve_now(),
         (Decision::Revise(notes), Next::Approve | Next::Checkpoint) => at.record_revision(notes),
         (Decision::Revise(notes), Next::Merge) => {
@@ -354,7 +356,9 @@ pub fn confirm_close(ctx: &Ctx, number: u64) -> Result<()> {
 
 fn drop_now(ctx: &Ctx, number: u64, change: &[Event]) -> Result<()> {
     discard(ctx, number, change)?;
-    ctx.gh.label(number, None, false, &[], &[])?;
+    ctx.gh
+        .label(number, None, false, &[], &[])
+        .or_else(|err| if gh::is_gone(&err) { Ok(()) } else { Err(err) })?;
     out::done(&format!("dropped #{number}'s change"));
     Ok(())
 }

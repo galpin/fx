@@ -471,6 +471,49 @@ fn dropping_needs_a_terminal() {
     );
 }
 
+// A change whose worktree was pruned: the log has its start, and the directory is gone.
+fn pruned_change(sandbox: &Sandbox) {
+    let started = "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n";
+    std::fs::write(sandbox.home.join("events.jsonl"), started).unwrap();
+    assert!(!sandbox.home.join("test__app/worktrees/12").exists());
+}
+
+fn delete_issue(sandbox: &Sandbox, number: u64) {
+    let mut store: Value =
+        serde_json::from_str(&std::fs::read_to_string(&sandbox.store).unwrap()).unwrap();
+    store["issues"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|i| i["number"] != number);
+    std::fs::write(&sandbox.store, store.to_string()).unwrap();
+}
+
+#[test]
+fn dropping_a_pruned_change_whose_issue_was_deleted_records_the_drop() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Reminders send twice", "labels": ["fx: building"] }
+    ]));
+    pruned_change(&sandbox);
+    delete_issue(&sandbox, 12);
+    let out = sandbox.fx_with(&["drop", "12"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(types(&sandbox).last().unwrap(), "dropped");
+}
+
+#[test]
+fn dropping_reports_a_label_error_that_is_not_a_deleted_issue() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Reminders send twice", "labels": ["fx: building"] }
+    ]));
+    pruned_change(&sandbox);
+    let out = sandbox.fx_with(
+        &["drop", "12"],
+        &[("FACTORY_YES", "1"), ("FAKE_GH_DOWN", "1")],
+    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("connection refused"), "{}", text(&out));
+}
+
 #[test]
 fn closing_closes_the_issue_after_confirmation() {
     let sandbox = Sandbox::new(json!([

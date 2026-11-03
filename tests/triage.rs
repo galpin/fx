@@ -710,7 +710,7 @@ fn fake_curl(sandbox: &Sandbox, body: &str) {
     use std::os::unix::fs::PermissionsExt;
     let curl = sandbox.dir.join("bin/curl");
     let script = format!(
-        "#!/bin/sh\nwhile [ $# -gt 1 ]; do [ \"$1\" = --output ] && out=$2; shift; done\nprintf '{body}' > \"$out\"\n"
+        "#!/bin/sh\ncat >/dev/null\nwhile [ $# -gt 1 ]; do [ \"$1\" = --output ] && out=$2; shift; done\nprintf '{body}' > \"$out\"\n"
     );
     std::fs::write(&curl, script).unwrap();
     std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
