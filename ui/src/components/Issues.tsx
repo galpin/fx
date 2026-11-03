@@ -62,7 +62,8 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             </Button>
           </div>
         </div>
-        <ol ref={list} className="m-0 flex-1 list-none overflow-auto overscroll-contain border-t border-input p-0">
+        {backlog.length === 0 && <p className="m-0 border-t border-input px-4 py-3 text-[13px] text-muted-foreground">Nothing in the backlog.</p>}
+        <ol ref={list} className="m-0 flex-1 list-none empty:hidden overflow-auto overscroll-contain border-t border-input p-0">
           {backlog.map((i) => (
             <li key={i.number} className="border-b border-border">
               <button
@@ -97,7 +98,6 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             </li>
           ))}
         </ol>
-        {backlog.length === 0 && <p className="m-0 px-4 py-6 text-muted-foreground">Nothing left in the backlog.</p>}
       </nav>
 
       <article aria-label="Issue" className={`min-w-0 flex-[999_1_440px] overflow-x-clip ${exploring ? 'invisible' : ''}`}>
@@ -125,7 +125,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             onExplore={onExplore}
           />
         ) : (
-          <div className="mx-auto max-w-[760px] px-6 pt-4 text-muted-foreground">Pick an issue to read it.</div>
+          backlog.length > 0 && <div className="flex h-full items-center justify-center text-[13px] text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
     </div>
