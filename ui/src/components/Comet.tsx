@@ -2,22 +2,25 @@ import { useEffect, useRef } from 'react'
 export type Kind = 'working' | 'needs'
 
 const SIZE = 20
-const RING = 6.5
+const RING = 5
 const LANE = 0.75
 const GATHERED = 1.2
-const TAIL = 7
+const TAIL = 3
 const TAIL_STEP = 0.012
 const IN = 0.45
 const HOLD = 0.62
-const TURN = 0.08
+const PULSE = 2200
+const DIM = 0.45
 
-export const beat = (needs: number) => (needs > 0 ? 2400 : 4800)
+export const beat = () => 4800
+
+export const pulse = (time: number) => DIM + ((1 - DIM) * (1 + Math.cos((2 * Math.PI * time) / PULSE))) / 2
 
 const ease = (x: number) => x * x * (3 - 2 * x)
 
 export function at(phase: number, kind: Kind) {
   const ring = kind === 'needs' ? RING * LANE : RING
-  const swirl = kind === 'needs' ? 1.5 : 1
+  const swirl = kind === 'needs' ? 0.75 : 0.5
   const out = phase < IN ? 1 - ease(phase / IN) : phase < HOLD ? 0 : ease((phase - HOLD) / (1 - HOLD))
   const sign = phase < IN ? -1 : 1
   return { radius: GATHERED + (ring - GATHERED) * out, angle: sign * Math.PI * swirl * out }
@@ -29,23 +32,22 @@ export function particles(working: number, needs: number): Kind[] {
   return Array.from({ length: Math.max(3, kinds.length) }, (_, i) => kinds[i % kinds.length])
 }
 
-function paint(ctx: CanvasRenderingContext2D, kinds: Kind[], time: number, needs: number, reduced: boolean) {
+function paint(ctx: CanvasRenderingContext2D, kinds: Kind[], time: number, calm: boolean, reduced: boolean) {
   const s = getComputedStyle(document.documentElement)
   const colour = { working: s.getPropertyValue('--working').trim(), needs: s.getPropertyValue('--signal').trim() }
   ctx.clearRect(0, 0, SIZE, SIZE)
-  const period = beat(needs)
+  const period = beat()
   kinds.forEach((kind, i) => {
     const base = (2 * Math.PI * i) / kinds.length
     ctx.fillStyle = colour[kind]
-    for (let k = reduced ? 0 : TAIL - 1; k >= 0; k--) {
+    const resting = calm || reduced
+    for (let k = resting ? 0 : TAIL - 1; k >= 0; k--) {
       const t = time / period - k * TAIL_STEP
-      const phase = reduced ? IN : t - Math.floor(t)
-      const p = at(phase, kind)
-      const angle = base + p.angle + (reduced ? 0 : t * TURN * 2 * Math.PI)
+      const p = at(resting ? IN : t - Math.floor(t), kind)
       const alpha = 1 - k / TAIL
-      ctx.globalAlpha = alpha
+      ctx.globalAlpha = calm && !reduced ? pulse(time) : alpha
       ctx.beginPath()
-      ctx.arc(SIZE / 2 + Math.cos(angle) * p.radius, SIZE / 2 + Math.sin(angle) * p.radius, k === 0 ? 1.3 : 1.3 * alpha, 0, 2 * Math.PI)
+      ctx.arc(SIZE / 2 + Math.cos(base + p.angle) * p.radius, SIZE / 2 + Math.sin(base + p.angle) * p.radius, k === 0 ? 1.3 : 1.3 * alpha, 0, 2 * Math.PI)
       ctx.fill()
     }
   })
@@ -55,6 +57,7 @@ export function Comet({ working, needs }: { working: number; needs: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const kinds = particles(working, needs)
   const count = kinds.length
+  const calm = working === 0 && needs > 0
   useEffect(() => {
     const canvas = ref.current
     if (!canvas || !count) return
@@ -66,7 +69,7 @@ export function Comet({ working, needs }: { working: number; needs: number }) {
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0
     let now = 0
-    const draw = () => paint(ctx, kinds, now, needs, motion.matches)
+    const draw = () => paint(ctx, kinds, now, calm, motion.matches)
     const tick = (t: number) => {
       now = t
       draw()

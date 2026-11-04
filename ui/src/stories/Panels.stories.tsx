@@ -54,7 +54,12 @@ export const CometWorking = () => mark(2, 0)
 
 export const CometMixed = () => mark(2, 1)
 
-export const CometNeedsYou = () => mark(0, 2)
+export const CometNeedsYou = () => (
+  <div>
+    {mark(0, 2)}
+    <p className="text-sm text-muted-foreground">Calm: nothing is working, so the particles rest gathered and the orange ones pulse every 2.2s.</p>
+  </div>
+)
 
 export const ControlsBar = () => controls(false)
 
