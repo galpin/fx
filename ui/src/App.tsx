@@ -251,9 +251,10 @@ export function App() {
               onCompose={setComposing}
               exploring={exploring !== null}
             />
+            {/* 1020px is the issue's 740px plus this aside's 280px basis. */}
             <aside
               aria-label="Running and queue"
-              className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 pb-4 pt-4"
+              className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 pb-4 pt-4 @min-[1020px]:sticky @min-[1020px]:top-0 @min-[1020px]:h-[100cqh] @min-[1020px]:self-start @min-[1020px]:overflow-auto"
             >
               {panel(true)}
             </aside>
