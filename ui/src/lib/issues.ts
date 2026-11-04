@@ -40,7 +40,6 @@ export type Issue = {
 }
 
 export const inQueue = (i: Issue) => i.phase === 'queued' && !i.live
-export const inBacklog = (i: Issue) => !inQueue(i) && !i.live
 
 // Resolves with whether the write worked. The reload clears the error, so a failure is set after it.
 export async function write(
