@@ -34,6 +34,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `fx init` renames an old `fx: split` label to `fx: parent`, as it renames `fx: shaping`, so issues that carry it keep their stage, in place of creating an empty `fx: parent` beside it. (#210)
 - In the web UI's Issues view, the Running and queue sidebar stays in place while a long issue scrolls, as the backlog does, and scrolls within itself when the queue is long. Where the window is too narrow for both to sit beside the issue, the sidebar still sits under it. (#196)
 - With no open issues, `fx ui`'s Issues view says "Nothing in the backlog." at the top of the list and leaves the reader empty. (#192)
 - In the web UI, an idea added from the add bar shows Triaging… in its issue's reader while the triage runs, in place of Queue and Triage, so it can't be triaged twice. (#186)

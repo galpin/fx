@@ -49,7 +49,10 @@ struct Missing {
     verify: bool,
 }
 
-const RENAMED_LABELS: [(&str, &str); 1] = [("fx: shaping", "fx: proposing")];
+const RENAMED_LABELS: [(&str, &str); 2] = [
+    ("fx: shaping", "fx: proposing"),
+    ("fx: split", "fx: parent"),
+];
 
 impl Missing {
     fn find(ctx: &Ctx, existing: &[String]) -> Self {
@@ -772,7 +775,7 @@ mod tests {
         let others: Vec<String> = wanted_labels()
             .into_iter()
             .map(|(n, _)| n)
-            .filter(|n| n != "fx: proposing")
+            .filter(|n| n != "fx: proposing" && n != "fx: parent")
             .collect();
         let with = |extra: &[&str]| -> Vec<String> {
             others
@@ -782,17 +785,35 @@ mod tests {
                 .collect()
         };
 
-        let old_only = Missing::of(&root, Some(&configured), &with(&["fx: shaping"]));
+        let old_only = Missing::of(
+            &root,
+            Some(&configured),
+            &with(&["fx: shaping", "fx: parent"]),
+        );
         assert_eq!(old_only.rename, [("fx: shaping", "fx: proposing")]);
         assert!(old_only.labels.is_empty());
 
-        let both = with(&["fx: shaping", "fx: proposing"]);
+        let both = with(&["fx: shaping", "fx: proposing", "fx: parent"]);
         assert!(Missing::of(&root, Some(&configured), &both).none());
+
+        let split_only = Missing::of(&root, Some(&configured), &with(&["fx: split"]));
+        assert_eq!(split_only.rename, [("fx: split", "fx: parent")]);
+        assert_eq!(split_only.labels.len(), 1);
+        assert_eq!(split_only.labels[0].0, "fx: proposing");
+
+        let split_and_parent = Missing::of(
+            &root,
+            Some(&configured),
+            &with(&["fx: split", "fx: parent"]),
+        );
+        assert!(split_and_parent.rename.is_empty());
+        assert_eq!(split_and_parent.labels.len(), 1);
+        assert_eq!(split_and_parent.labels[0].0, "fx: proposing");
 
         let neither = Missing::of(&root, Some(&configured), &with(&[]));
         assert!(neither.rename.is_empty());
-        assert_eq!(neither.labels.len(), 1);
-        assert_eq!(neither.labels[0].0, "fx: proposing");
+        let created: Vec<&str> = neither.labels.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(created, ["fx: parent", "fx: proposing"]);
 
         fs::remove_dir_all(&root).unwrap();
     }
