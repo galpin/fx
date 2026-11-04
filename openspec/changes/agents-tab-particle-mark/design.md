@@ -1,0 +1,8 @@
+## Decisions
+
+- **A new `Comet` component, not part of `Floor`.** `Floor` is a 3D scene with its own state. `Comet` only reuses its approach: read `--working` and `--signal` with `getComputedStyle`, redraw when the `dark` class on `<html>` changes (a `MutationObserver`), read `matchMedia('(prefers-reduced-motion: reduce)')`. The `hex` colour parser in `Floor.tsx` is exported and shared rather than copied.
+- **Props:** `Comet({ working, needs })`. It renders nothing when both are 0. Otherwise it creates `max(3, working + needs)` particles, kinds cycling through the needs-you changes first, then the working ones, in order (a lone change gives 3 particles of its kind). Orange particles use radius 0.75 × 6.5px and a quicker lane.
+- **Motion as a pure function** `at(phase, kind)` returning radius and angle, where `phase = (t mod beat) / beat`: radius eases from the outer ring to gathered over 0–45%, holds to 62%, then eases out to the ring over the rest. The cluster angle adds a slow constant turn. The beat is 2.4s if `needs > 0`, else 4.8s. The tail is the last 7 positions per particle, drawn at falling alpha. Canvas size is 20px scaled by `devicePixelRatio`.
+- **Loop:** `requestAnimationFrame`, cancelled on `visibilitychange` when `document.hidden` and restarted when visible. Under reduced motion one frame is drawn, gathered, with no tails and no loop; it is redrawn on theme change.
+- **Accessibility:** the canvas is `aria-hidden`. The tab button carries the aria-label, e.g. "1 change needs you, 2 agents working", only when either count is above 0, naming the zero part out ("0 changes need you" is dropped).
+- The numbers come from the issue; if the mark differs from the mockup, the issue text wins.
