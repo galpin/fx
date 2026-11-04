@@ -1,6 +1,7 @@
 import { Activity as ActivityIcon, ExternalLink, Moon, Plus, SquareTerminal, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { View } from '@/App'
+import { Comet } from '@/components/Comet'
 import { api } from '@/lib/api'
 import { repoUrl } from '@/lib/repo'
 
@@ -21,9 +22,14 @@ export type Tools = {
   onShell: () => void
 }
 
-type ViewsProps = { repo: string; view: View; onView: (view: View) => void; needsYou: number; projectOpen: boolean; onProject: (open: boolean) => void; onAdd: () => void; tools: Tools }
+type ViewsProps = { repo: string; view: View; onView: (view: View) => void; needsYou: number; working: number; projectOpen: boolean; onProject: (open: boolean) => void; onAdd: () => void; tools: Tools }
 
-export function Views({ repo, view, onView, needsYou, projectOpen, onProject, onAdd, tools }: ViewsProps) {
+const agentsLabel = (needs: number, working: number) => {
+  const parts = [needs && (needs === 1 ? '1 change needs you' : `${needs} changes need you`), working && (working === 1 ? '1 agent working' : `${working} agents working`)].filter(Boolean)
+  return parts.length ? `Agents, ${parts.join(', ')}` : undefined
+}
+
+export function Views({ repo, view, onView, needsYou, working, projectOpen, onProject, onAdd, tools }: ViewsProps) {
   return (
     <div className="absolute left-4 top-4 z-30 flex items-center gap-3">
       <Project repo={repo} view={view} open={projectOpen} setOpen={onProject} tools={tools} />
@@ -33,20 +39,14 @@ export function Views({ repo, view, onView, needsYou, projectOpen, onProject, on
             key={v}
             type="button"
             aria-pressed={view === v}
+            aria-label={v === 'agents' ? agentsLabel(needsYou, working) : undefined}
             onClick={() => onView(v)}
             className={`t-micro flex h-[26px] items-center gap-2 rounded-sm px-2.5 text-[13px] font-medium transition-[background,color,box-shadow] ${
               view === v ? `${on} text-foreground` : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {v === 'issues' ? 'Issues' : 'Agents'}
-            {v === 'agents' && needsYou > 0 && (
-              <span
-                aria-label={needsYou === 1 ? '1 change needs you' : `${needsYou} changes need you`}
-                className="box-border flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-signal-soft px-[5px] text-xs text-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--signal)]"
-              >
-                {needsYou}
-              </span>
-            )}
+            {v === 'agents' && <Comet working={working} needs={needsYou} />}
           </button>
         ))}
       </div>
