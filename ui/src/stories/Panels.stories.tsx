@@ -32,6 +32,7 @@ const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factor
       view="agents"
       onView={nothing}
       needsYou={2}
+      working={1}
       projectOpen
       onProject={nothing}
       onAdd={nothing}
@@ -39,6 +40,21 @@ const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factor
     />
   </div>
 )
+
+const mark = (working: number, needsYou: number) => (
+  <div className="relative h-16 w-[420px] bg-floor">
+    <Views repo="galpin/factory" view="issues" onView={nothing} needsYou={needsYou} working={working} projectOpen={false} onProject={nothing} onAdd={nothing}
+      tools={{ dark: false, onTheme: nothing, activityOpen: false, unseen: 0, onActivity: nothing, shellOpen: false, shellUnseen: false, onShell: nothing }} />
+  </div>
+)
+
+export const CometIdle = () => mark(0, 0)
+
+export const CometWorking = () => mark(2, 0)
+
+export const CometMixed = () => mark(2, 1)
+
+export const CometNeedsYou = () => mark(0, 2)
 
 export const ControlsBar = () => controls(false)
 

@@ -13,7 +13,7 @@ import { Terminal } from '@/components/Terminal'
 import { useEvents } from '@/lib/events'
 import { inBacklog, inQueue, useIssues } from '@/lib/issues'
 import { useKeys } from '@/lib/keys'
-import { needsYou, useRuns } from '@/lib/runs'
+import { needsYou, useRuns, working } from '@/lib/runs'
 import { useTheme } from '@/lib/theme'
 
 export type View = 'issues' | 'agents'
@@ -327,7 +327,7 @@ export function App() {
         </Dialog>
       )}
       <Activity events={activity.events} titles={titles} open={activity.open} onClose={toggleActivity} />
-      <Views repo={repo} view={view} onView={setView} needsYou={runs.filter(needsYou).length}
+      <Views repo={repo} view={view} onView={setView} needsYou={runs.filter(needsYou).length} working={runs.filter(working).length}
         projectOpen={projectOpen}
         onProject={setProjectOpen}
         onAdd={() => setAdding(true)}

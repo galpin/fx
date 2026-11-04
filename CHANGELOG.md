@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- In the web UI, the Agents tab shows a small particle mark whenever agents are active, Teal for agents working and orange for changes that need you, in place of the count of changes that need you. (#198)
 - In the web UI, the issue number on an issue's reader links to the issue on GitHub and opens in a new tab. (#183)
 - The issue reader draws a horizontal line between the comment box and the Close button, on an issue that can be closed. (#184)
 - The agent panel offers Drop at every stop where a change can be dropped: at Merge, a checkpoint, a waiting question and a change with no stop, as well as at Failed and Approve. It asks "Throw this change away?" first. (#152)
