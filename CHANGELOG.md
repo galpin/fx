@@ -33,6 +33,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- In the web UI's Issues view, the Running and queue sidebar stays in place while a long issue scrolls, as the backlog does, and scrolls within itself when the queue is long. Where the window is too narrow for both to sit beside the issue, the sidebar still sits under it. (#196)
 - With no open issues, `fx ui`'s Issues view says "Nothing in the backlog." at the top of the list and leaves the reader empty. (#192)
 - In the web UI, an idea added from the add bar shows Triaging… in its issue's reader while the triage runs, in place of Queue and Triage, so it can't be triaged twice. (#186)
 - A change whose GitHub issue was deleted and whose worktree was pruned can be dropped, with `fx drop` or Drop in the web UI, and leaves the agent view. Drop no longer reads the issue first, and it skips removing the stage labels from an issue that no longer exists; other label errors still stop it. (#189)
