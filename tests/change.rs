@@ -769,6 +769,7 @@ fn a_refusal_that_persists_on_a_clean_pull_request_ends_after_the_backoff_and_a_
     let said = text(&out);
     assert_eq!(out.status.code(), Some(1), "{said}");
     assert!(said.contains("is not mergeable"), "{said}");
+    assert!(said.contains("mergeStateStatus CLEAN"), "{said}");
     assert_eq!(calls(&sandbox, "pr merge"), 6);
     assert!(!types(&sandbox).contains(&"merged".to_string()));
     assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
@@ -824,6 +825,28 @@ fn a_permanent_graphql_error_on_a_clean_pull_request_is_not_retried() {
         assert!(said.contains(error), "{said}");
         assert_eq!(calls(&sandbox, "pr merge"), 1);
     }
+}
+
+#[test]
+fn a_refusal_while_the_pull_request_is_a_draft_is_retried_until_it_merges() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "DRAFT,CLEAN", BASE_MOVED, "1");
+    let said = text(&out);
+    assert!(out.status.success(), "{said}");
+    assert!(!said.contains("Base branch was modified"), "{said}");
+    assert_eq!(calls(&sandbox, "pr merge"), 2);
+    assert!(types(&sandbox).contains(&"merged".to_string()));
+}
+
+#[test]
+fn a_refusal_that_never_settles_names_the_status_it_was_last_read_with() {
+    let sandbox = proposed_change();
+    let out = refused_merge(&sandbox, "DRAFT", BASE_MOVED, "9");
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("mergeStateStatus DRAFT"), "{said}");
+    assert_eq!(calls(&sandbox, "pr merge"), 6);
+    assert!(!types(&sandbox).contains(&"merged".to_string()));
 }
 
 #[test]
