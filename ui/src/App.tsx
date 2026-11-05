@@ -11,7 +11,7 @@ import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
 import { useEvents } from '@/lib/events'
-import { inBacklog, inQueue, useIssues } from '@/lib/issues'
+import { inQueue, useIssues } from '@/lib/issues'
 import { useKeys } from '@/lib/keys'
 import { needsYou, useRuns, working } from '@/lib/runs'
 import { useTheme } from '@/lib/theme'
@@ -42,9 +42,8 @@ export function App() {
   const [adding, setAdding] = useState(false)
   // `id` stays the session's first key, so the workspace is not remounted when its parent appears.
   const [exploring, setExploring] = useState<{ id: string; route: string; number: number | null } | null>(null)
-  const backlog = issues.filter(inBacklog)
   const queued = issues.filter(inQueue)
-  const selected = picked ?? backlog[0]?.number ?? null
+  const selected = picked ?? issues[0]?.number ?? null
   const titles = new Map(issues.map((i) => [i.number, i.title]))
   const partOf = new Map(issues.flatMap((i) => (i.partOf === undefined ? [] : [[i.number, i.partOf] as const])))
 
@@ -153,9 +152,9 @@ export function App() {
     // Keyed on the change, so opening Activity over an open panel is left to toggleActivity.
   }, [focused?.number])
   const [projectOpen, setProjectOpen] = useState(false)
-  const at = backlog.findIndex((i) => i.number === selected)
+  const at = issues.findIndex((i) => i.number === selected)
   const move = (by: number) => {
-    const next = backlog[Math.min(backlog.length - 1, Math.max(0, at + by))]
+    const next = issues[Math.min(issues.length - 1, Math.max(0, at + by))]
     if (next) setPicked(next.number)
   }
 

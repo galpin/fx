@@ -6,8 +6,8 @@ import { ParentReader, progress } from '@/components/Parent'
 import { Markdown } from '@/components/Markdown'
 import { Questions } from '@/components/Questions'
 import { Button } from '@/components/ui/button'
-import { ago, inBacklog, inQueue, type Issue } from '@/lib/issues'
-import { dot, stateOf, type Run } from '@/lib/runs'
+import { ago, inQueue, type Issue } from '@/lib/issues'
+import { dot, needsYou, stateOf, type Run } from '@/lib/runs'
 
 type Props = {
   issues: Issue[]
@@ -34,7 +34,6 @@ type Props = {
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
 export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onBegin, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose, exploring }: Props) {
-  const backlog = issues.filter(inBacklog)
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
   const issue = issues.find((i) => i.number === current) ?? null
@@ -49,7 +48,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
         <div className="flex flex-col gap-3 px-4 pb-3 pt-16">
           <div className="flex items-baseline gap-2">
             <h2 className="m-0 text-[13px] font-semibold">Backlog</h2>
-            <span className="text-xs text-muted-foreground tabular-nums">{backlog.length} open</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{issues.length} open</span>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onCompose(true)} className="flex-1 border-input bg-transparent text-[13px]">
@@ -62,9 +61,9 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             </Button>
           </div>
         </div>
-        {backlog.length === 0 && <p className="m-0 border-t border-input px-4 py-3 text-[13px] text-muted-foreground">Nothing in the backlog.</p>}
+        {issues.length === 0 && <p className="m-0 border-t border-input px-4 py-3 text-[13px] text-muted-foreground">Nothing in the backlog.</p>}
         <ol ref={list} className="m-0 flex-1 list-none empty:hidden overflow-auto overscroll-contain border-t border-input p-0">
-          {backlog.map((i) => (
+          {issues.map((i) => (
             <li key={i.number} className="border-b border-border">
               <button
                 type="button"
@@ -92,6 +91,8 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
                     {i.comments.length > 0 && ` · ${comments(i.comments.length)}`}
                     {i.parent && ` · ${progress(i.parent)}`}
                     {i.partOf !== undefined && ` · part of #${i.partOf}`}
+                    {queue.includes(i) && ` · queued ${queue.indexOf(i) + 1}`}
+                    {i.live && <Stage run={runs.find((r) => r.number === i.number)} />}
                   </span>
                 </span>
               </button>
@@ -125,10 +126,23 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             onExplore={onExplore}
           />
         ) : (
-          backlog.length > 0 && <div className="flex h-full items-center justify-center text-[13px] text-muted-foreground">Pick an issue to read it.</div>
+          issues.length > 0 && <div className="flex h-full items-center justify-center text-[13px] text-muted-foreground">Pick an issue to read it.</div>
         )}
       </article>
     </div>
+  )
+}
+
+function Stage({ run }: { run: Run | undefined }) {
+  if (!run) return null
+  return (
+    <>
+      {' · '}
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden="true" className={`size-2 rounded-full ${dot(run)}`} />
+        {needsYou(run) ? 'needs you' : stateOf(run)}
+      </span>
+    </>
   )
 }
 

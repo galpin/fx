@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Issues } from '@/components/Issues'
-import { issue, parentIssues, questions } from '@/lib/fixtures'
+import { issue, parentIssues, questions, run } from '@/lib/fixtures'
+import type { Run } from '@/lib/runs'
 
 afterEach(cleanup)
 
@@ -11,11 +12,11 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing, runList: Run[] = []) =>
   render(
     <Issues
       issues={all}
-      runs={[]}
+      runs={runList}
       selected={item.number}
       onSelect={nothing}
       onQueue={nothing}
@@ -97,9 +98,9 @@ it('separates the comment form from Close with a rule, shown only when Close is'
 it('lists a parent and its sub-issues flat, marking the sub-issue', () => {
   show(parentIssues[0], ok, [], parentIssues)
   const backlog = screen.getByRole('navigation', { name: 'Backlog' })
-  expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(3)
+  expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(5)
   expect(within(backlog).getByText(/· 1\/5/)).toBeTruthy()
-  expect(within(backlog).getByText(/· part of #140/)).toBeTruthy()
+  expect(within(backlog).getAllByText(/· part of #140/)).toHaveLength(3)
 })
 
 it('starts an exploration from the Explore button beside New issue', () => {
@@ -129,4 +130,36 @@ it('links the issue number in the reader to GitHub in a new tab', () => {
   const link = within(reader).getByRole('link', { name: '#7' })
   expect(link.getAttribute('href')).toBe('https://github.com/galpin/factory/issues/7')
   expect(link.getAttribute('target')).toBe('_blank')
+})
+
+it('keeps a queued issue in the backlog, marked with its place in the queue', () => {
+  const all = [issue(19), issue(20, { phase: 'queued' }), issue(21, { phase: 'queued' })]
+  show(all[0], ok, [], all)
+  const backlog = screen.getByRole('navigation', { name: 'Backlog' })
+  expect(backlog.querySelectorAll(':scope > ol > li')).toHaveLength(3)
+  expect(within(backlog).getByText(/queued 1/).className).toContain('text-muted-foreground')
+  expect(within(backlog).getByText(/queued 2/).className).toContain('text-muted-foreground')
+})
+
+it('keeps a running issue in the backlog, with the working dot and its stage', () => {
+  const all = [issue(15, { live: true, phase: 'building' })]
+  show(all[0], ok, [], all, nothing, nothing, [run(15, { step: 'step', lane: 'build' })])
+  const backlog = screen.getByRole('navigation', { name: 'Backlog' })
+  const stage = within(backlog).getByText('building')
+  expect(stage.querySelector('.bg-working')).toBeTruthy()
+})
+
+it('marks a running issue that needs you with the signal dot', () => {
+  const all = [issue(18, { live: true, phase: 'asking' })]
+  show(all[0], ok, [], all, nothing, nothing, [run(18, { step: 'ask', lane: 'build', stop: 'ask' })])
+  const backlog = screen.getByRole('navigation', { name: 'Backlog' })
+  const stage = within(backlog).getByText('needs you')
+  expect(stage.querySelector('.bg-signal')).toBeTruthy()
+})
+
+it('counts every open issue in the backlog header', () => {
+  const all = [issue(10), issue(11, { phase: 'queued' }), issue(12, { live: true, phase: 'building' }), issue(13)]
+  show(all[0], ok, [], all)
+  const backlog = screen.getByRole('navigation', { name: 'Backlog' })
+  expect(within(backlog).getByText('4 open')).toBeTruthy()
 })

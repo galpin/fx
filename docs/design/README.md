@@ -97,7 +97,7 @@ One timebase of 120ms.
 | Issues | The view for reading and queueing issues | |
 | Agents | The view with the floor | Floor (in UI), Board, Pipeline |
 | Add | File an idea as an issue and triage it (`fx add`, the command bar) | Create, New idea |
-| Backlog | Open issues not yet queued | |
+| Backlog | Every open issue, with where it stands | |
 | Queue | Ordered issues waiting for an agent | Up next, On deck |
 | Running | Issues an agent is working on | In progress |
 | Planning, Coding, Testing, Review | Stage names (real ones come from the CLI) | |
