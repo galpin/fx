@@ -146,6 +146,7 @@ pub fn handle(
         (_, ["issues", n, "explore", rest @ ..]) => {
             return exploration(driver, method, Key::Issue(number(n)?), rest, body);
         }
+        (Method::Get, ["explore"]) => json!(explore::list(driver)),
         (Method::Post, ["explore"]) => {
             let body = parse(body);
             let idea = body["idea"]

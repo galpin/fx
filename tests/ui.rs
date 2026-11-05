@@ -1208,6 +1208,11 @@ fn explores_an_issue_over_several_messages_then_closes_and_records_its_cost() {
     assert_eq!(state["outline"]["outcome"], "Big features are planned.");
     let (_, again) = call("POST", "/api/issues/30/explore");
     assert_eq!(again["messages"].as_array().unwrap().len(), 5);
+    let (_, listed) = call("GET", "/api/explore");
+    assert_eq!(
+        listed,
+        json!([{ "key": "#30", "number": 30, "title": "Plan big features", "busy": false, "drafts": 0, "usd": 0.75 }])
+    );
 
     assert_eq!(
         status(&http, &base, &token, "DELETE", "/api/issues/30/explore"),
@@ -1615,10 +1620,22 @@ fn explores_an_idea_with_no_issue_and_discarding_it_writes_nothing_to_github() {
     assert_eq!(other["title"], "");
     assert_eq!(other["next"], json!([]));
 
+    let (code, listed) = call(&http, &base, &token, "GET", "/api/explore");
+    assert_eq!(code, 200, "{listed}");
+    assert_eq!(
+        listed,
+        json!([
+            { "key": "d1", "number": null, "title": "Explore from scratch", "busy": false, "drafts": 2, "usd": 0.25 },
+            { "key": "d2", "number": null, "title": "", "busy": false, "drafts": 0, "usd": 0.25 },
+        ])
+    );
+
     assert_eq!(
         status(&http, &base, &token, "DELETE", "/api/explore/d1"),
         200
     );
+    let (_, listed) = call(&http, &base, &token, "GET", "/api/explore");
+    assert_eq!(listed.as_array().unwrap().len(), 1);
     assert_eq!(status(&http, &base, &token, "GET", "/api/explore/d1"), 404);
     let cost = explore_cost(&sandbox);
     assert_eq!(

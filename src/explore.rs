@@ -432,6 +432,28 @@ impl Session {
         })
     }
 
+    fn summary(&self) -> Option<(Key, Value)> {
+        let state = self.lock();
+        if state.closing {
+            return None;
+        }
+        let breakdown = &state.breakdown;
+        let key = match (breakdown.parent, state.draft) {
+            (Some(number), _) => Key::Issue(number),
+            (None, Some(draft)) => Key::Draft(draft),
+            (None, None) => return None,
+        };
+        let summary = json!({
+            "key": key.to_string(),
+            "number": breakdown.parent,
+            "title": breakdown.title,
+            "busy": state.busy,
+            "drafts": breakdown.next.len(),
+            "usd": state.usd,
+        });
+        Some((key, summary))
+    }
+
     // Applies the reply's actions, then waits for the person: their message, led by anything the
     // explorer should know about its last actions, or None once the session is closed.
     fn answered(&self, ctx: &Ctx, reply: &Reply, input: &Receiver<Input>) -> Option<String> {
@@ -674,6 +696,26 @@ pub fn open(driver: &Driver, key: Key) -> Option<Arc<Session>> {
         .get(&key)
         .filter(|s| !s.lock().closing)
         .cloned()
+}
+
+// One summary for each open session. A session with a parent is kept under two keys, so each is
+// listed once.
+pub fn list(driver: &Driver) -> Vec<Value> {
+    let mut seen: Vec<*const Session> = Vec::new();
+    let mut summaries: Vec<(Key, Value)> = Vec::new();
+    for session in explores(driver).values() {
+        let ptr = Arc::as_ptr(session);
+        if seen.contains(&ptr) {
+            continue;
+        }
+        seen.push(ptr);
+        summaries.extend(session.summary());
+    }
+    summaries.sort_by_key(|(key, _)| match key {
+        Key::Draft(n) => (0, u64::from(*n)),
+        Key::Issue(n) => (1, *n),
+    });
+    summaries.into_iter().map(|(_, summary)| summary).collect()
 }
 
 // Ends the session kept under `key`, discarding its drafts. False when none is open.
