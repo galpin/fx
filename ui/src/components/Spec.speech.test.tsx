@@ -113,7 +113,7 @@ it('continues from the current word at the new speed', async () => {
   const next = spoken() as unknown as { text: string; rate: number }
   expect(next.text).toBe('brave  new  world')
   expect(next.rate).toBe(2)
-  act(() => spoken().onboundary!({ charIndex: 6 }))
+  act(() => spoken().onboundary!({ charIndex: 7 }))
   expect(marked()).toBe('new')
 })
 
