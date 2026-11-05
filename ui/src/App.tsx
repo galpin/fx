@@ -24,6 +24,9 @@ export function App() {
   const { repo, issues, loaded: issuesLoaded, error: issuesError, reload, act, create, begin } = useIssues()
   const { limit, running, runs, loaded: runsLoaded, error: runsError, reload: reloadRuns } = useRuns()
   const error = issuesError || runsError
+  useEffect(() => {
+    document.title = repo ? `${repo} - fx` : 'fx'
+  }, [repo])
   const refetch = useCallback(() => {
     reload()
     reloadRuns()

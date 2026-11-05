@@ -122,3 +122,10 @@ it('fades the Running card while the project menu is open on Agents', async () =
   fireEvent.keyDown(document.body, { key: 'Escape' })
   expect(running.className).not.toContain('opacity-0')
 })
+
+it('titles the tab with the project once it loads, and "fx" until then', async () => {
+  serve()
+  render(<App />)
+  expect(document.title).toBe('fx')
+  await waitFor(() => expect(document.title).toBe('galpin/factory - fx'))
+})
