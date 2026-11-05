@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { Pause, Play, Square } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Markdown } from '@/components/Markdown'
 import { api } from '@/lib/api'
+import { useReadAloud } from '@/lib/speech'
 
 type File = { path: string; text: string }
 
 const order = (path: string) => ['proposal.md', 'design.md', 'tasks.md'].indexOf(path) + 1 || 9
+
+const tool = 'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-[background] hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5'
 
 export function tasks(text: string): string {
   const boxes = [...text.matchAll(/^\s*(?:[-*+]|\d+\.) \[(x| )\]/gim)]
@@ -21,6 +25,8 @@ export function Spec({ number, version }: { number: number; version: number }) {
       .catch(() => {})
   }, [number, version])
   const file = files.find((f) => f.path === picked) ?? files[0]
+  const body = useRef<HTMLDivElement>(null)
+  const aloud = useReadAloud(body, `${file?.path}\n${file?.text}`)
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
@@ -44,8 +50,32 @@ export function Spec({ number, version }: { number: number; version: number }) {
         <div className="flex min-h-0 min-w-0 flex-[999_1_380px] flex-col overflow-auto bg-popover">
           {file && (
             <>
-              <div className="sticky top-0 z-[1] border-b border-border bg-popover px-4 py-3 font-mono text-xs text-muted-foreground">{file.path}</div>
-              <Markdown text={file.text} className="mx-auto w-full max-w-[680px] px-6 pb-10 pt-5 text-sm leading-[1.6]" />
+              <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-b border-border bg-popover px-4 py-1.5 font-mono text-xs text-muted-foreground">
+                <span className="truncate">{file.path}</span>
+                <div className="flex shrink-0 gap-1">
+                  {aloud.state === 'idle' ? (
+                    <button type="button" onClick={aloud.read} disabled={!aloud.supported} aria-label="Read aloud" title="Read aloud" className={tool}>
+                      <Play />
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={aloud.state === 'paused' ? aloud.resume : aloud.pause}
+                        aria-label={aloud.state === 'paused' ? 'Resume' : 'Pause'}
+                        title={aloud.state === 'paused' ? 'Resume' : 'Pause'}
+                        className={tool}
+                      >
+                        {aloud.state === 'paused' ? <Play /> : <Pause />}
+                      </button>
+                      <button type="button" onClick={aloud.stop} aria-label="Stop" title="Stop" className={tool}>
+                        <Square />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <Markdown ref={body} text={file.text} className="mx-auto w-full max-w-[680px] px-6 pb-10 pt-5 text-sm leading-[1.6]" />
             </>
           )}
         </div>

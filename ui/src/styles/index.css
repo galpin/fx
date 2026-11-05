@@ -147,6 +147,8 @@
 .md table { border-collapse: collapse; }
 .md td, .md th { padding: 4px 8px; border: 1px solid var(--border); }
 
+::highlight(speaking) { background-color: color-mix(in srgb, var(--foreground) 18%, transparent); color: var(--foreground); }
+
 .md input[type="checkbox"] { margin: 0 8px 0 0; vertical-align: -1px; accent-color: var(--foreground); }
 .md li:has(> input[type="checkbox"], > p > input[type="checkbox"]) { list-style: none; margin-left: -20px; }
 .md li:has(> input[type="checkbox"]:checked, > p > input[type="checkbox"]:checked) { color: var(--muted-foreground); }
