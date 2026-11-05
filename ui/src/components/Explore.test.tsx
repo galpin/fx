@@ -93,15 +93,31 @@ it('marks pending edits and strikes through pending removals', async () => {
 it('sends the reply on Enter', async () => {
   const { onSend } = await open(explore)
   const box = screen.getByRole('textbox', { name: 'Reply' })
-  fireEvent.change(box, { target: { value: 'Add a test' } })
+  fireEvent.change(box, { target: { value: 'Add a test\nwith a second line' } })
   fireEvent.keyDown(box, { key: 'Enter' })
-  expect(onSend).toHaveBeenCalledWith('Add a test')
+  expect(onSend).toHaveBeenCalledWith('Add a test\nwith a second line')
+})
+
+it('inserts a line break on Shift+Enter without sending', async () => {
+  const { onSend } = await open(explore)
+  const box = screen.getByRole('textbox', { name: 'Reply' })
+  fireEvent.change(box, { target: { value: 'Add a test' } })
+  expect(fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })).toBe(true)
+  expect(onSend).not.toHaveBeenCalled()
+})
+
+it('does not send on Enter during IME composition', async () => {
+  const { onSend } = await open(explore)
+  const box = screen.getByRole('textbox', { name: 'Reply' })
+  fireEvent.change(box, { target: { value: 'にほんご' } })
+  fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+  expect(onSend).not.toHaveBeenCalled()
 })
 
 it('disables the reply while the explorer is busy', async () => {
   await open({ ...explore, busy: true, activity: 'Reading drive.rs' })
   expect(screen.getByText('Reading drive.rs')).toBeTruthy()
-  expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).disabled).toBe(true)
+  expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLTextAreaElement).disabled).toBe(true)
 })
 
 it('asks before closing with unfiled drafts, and closes once confirmed', async () => {
@@ -124,12 +140,12 @@ it('closes at once with no drafts', async () => {
 it('keeps the reply when sending fails', async () => {
   const { onSend } = await open(explore)
   onSend.mockResolvedValueOnce(false)
-  const box = screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement
-  fireEvent.change(box, { target: { value: 'Add a test' } })
+  const box = screen.getByRole('textbox', { name: 'Reply' }) as HTMLTextAreaElement
+  fireEvent.change(box, { target: { value: 'Add a test\nwith a second line' } })
   fireEvent.keyDown(box, { key: 'Enter' })
   await waitFor(() => expect(onSend).toHaveBeenCalled())
-  await waitFor(() => expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).disabled).toBe(false))
-  expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLInputElement).value).toBe('Add a test')
+  await waitFor(() => expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLTextAreaElement).disabled).toBe(false))
+  expect((screen.getByRole('textbox', { name: 'Reply' }) as HTMLTextAreaElement).value).toBe('Add a test\nwith a second line')
 })
 
 it('says the chat has ended when the session is gone', async () => {
