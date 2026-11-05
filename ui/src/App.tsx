@@ -53,6 +53,7 @@ export function App() {
     return n !== null
   }
   const queue = (n: number) => act(`issues/${n}/queue`, 'POST')
+  const yolo = (n: number) => act(`issues/${n}/yolo`, 'POST')
   const unqueue = (n: number) => act(`issues/${n}/queue`, 'DELETE')
   const [triaging, setTriaging] = useState<number[]>([])
   const track = async (n: number, run: () => Promise<unknown>) => {
@@ -235,6 +236,7 @@ export function App() {
               selected={selected}
               onSelect={setPicked}
               onQueue={queue}
+              onYolo={yolo}
               onUnqueue={unqueue}
               triaging={triaging}
               onTriage={triage}

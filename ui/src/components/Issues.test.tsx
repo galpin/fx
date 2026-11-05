@@ -12,7 +12,7 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing, runList: Run[] = []) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing, runList: Run[] = [], onYolo = nothing) =>
   render(
     <Issues
       issues={all}
@@ -20,6 +20,7 @@ const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] 
       selected={item.number}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={onYolo}
       onUnqueue={nothing}
       triaging={triaging}
       onTriage={nothing}
@@ -162,4 +163,20 @@ it('counts every open issue in the backlog header', () => {
   show(all[0], ok, [], all)
   const backlog = screen.getByRole('navigation', { name: 'Backlog' })
   expect(within(backlog).getByText('4 open')).toBeTruthy()
+})
+
+it('starts an issue with no live change as a yolo change', () => {
+  const onYolo = vi.fn()
+  show(issue(7), ok, [], [issue(7)], nothing, nothing, [], onYolo)
+  const reader = screen.getByRole('article', { name: 'Issue' })
+  fireEvent.click(within(reader).getByRole('button', { name: 'Yolo' }))
+  expect(onYolo).toHaveBeenCalledWith(7)
+})
+
+it('offers no Yolo on an issue with a live change, and marks it when the change is yolo', () => {
+  show(issue(7, { live: true, yolo: true }), ok, [], [issue(7, { live: true, yolo: true }), issue(8)])
+  const reader = screen.getByRole('article', { name: 'Issue' })
+  expect(within(reader).queryByRole('button', { name: 'Yolo' })).toBeNull()
+  expect(within(reader).getByText('yolo')).toBeTruthy()
+  expect(within(screen.getByRole('navigation')).getAllByText('yolo')).toHaveLength(1)
 })

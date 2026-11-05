@@ -8,6 +8,7 @@ const tones: Record<string, string> = {
   'good first issue': 'label-green',
   'fx: needs info': 'label-yellow',
   p1: 'label-mauve',
+  yolo: 'label-red',
 }
 
 export function Label({ name }: { name: string }) {

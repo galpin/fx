@@ -920,6 +920,77 @@ fn refuses_to_queue_a_parent() {
 }
 
 #[test]
+fn starts_a_yolo_change_and_marks_it_in_both_lists() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 12, "title": "Twice" },
+        { "number": 13, "title": "Live" },
+        { "number": 145, "title": "Explore", "labels": ["fx: parent"] },
+    ]));
+    sandbox.script(json!([]));
+    std::fs::write(
+        sandbox.home.join("events.jsonl"),
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":13,\"type\":\"started\",\"branch\":\"fx/13-x\",\"base\":\"main\",\"yolo\":false}\n",
+    )
+    .unwrap();
+    let (_fx, base, token) = ui(&sandbox);
+    let http = agent();
+    let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
+
+    let (status, error) = call("POST", "/api/issues/13/yolo");
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("#13 already has a change")
+    );
+    let (status, error) = call("POST", "/api/issues/145/yolo");
+    assert_eq!(status, 500);
+    assert!(
+        error["error"]
+            .as_str()
+            .unwrap()
+            .contains("#145 is a parent"),
+        "{error}"
+    );
+    assert_eq!(sandbox.events().len(), 1);
+
+    assert_eq!(call("POST", "/api/issues/12/yolo").0, 200);
+    let started = std::time::Instant::now();
+    while !sandbox
+        .events()
+        .iter()
+        .any(|e| e["issue"] == 12 && e["type"] == "started" && e["yolo"] == true)
+    {
+        assert!(started.elapsed().as_secs() < 60, "{:?}", sandbox.events());
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+
+    let (_, issues) = call("GET", "/api/issues");
+    let yolo = |number: u64| {
+        issues["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["number"] == number)
+            .unwrap()["yolo"]
+            .clone()
+    };
+    assert_eq!((yolo(12), yolo(13)), (json!(true), json!(false)));
+    let (_, runs) = call("GET", "/api/runs");
+    let run = |number: u64| {
+        runs["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["number"] == number)
+            .unwrap()["yolo"]
+            .clone()
+    };
+    assert_eq!((run(12), run(13)), (json!(true), json!(false)));
+}
+
+#[test]
 fn never_drives_a_parent_even_when_it_is_also_queued() {
     let sandbox = Sandbox::new(json!([
         { "number": 145, "title": "Explore", "labels": ["fx: parent", "fx: queued"] }

@@ -37,3 +37,4 @@
 {"at":1793394837401,"project":"o/a","issue":145,"type":"merge_started"}
 {"at":1793570000000,"project":"o/a","issue":0,"type":"attempt_started","attempt":1,"stage":"explore","role":"explorer","model":"claude/sonnet"}
 {"at":1793570000000,"project":"o/a","issue":0,"type":"attempt_ended","attempt":1,"outcome":"done","summary":"closed","usd":0.4211,"secs":312,"fx":"adc55ea","findings":[],"resolutions":[],"tokens":{"input":20,"output":5120,"cache_read":210345,"cache_write":40112},"model_id":"claude-sonnet-5-5"}
+{"at":1792840178025,"project":"o/a","issue":60,"type":"started","branch":"fx/60-b","base":"main","base_sha":"abc123","yolo":true}

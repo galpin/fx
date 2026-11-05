@@ -15,6 +15,7 @@ type Props = {
   selected: number | null
   onSelect: (n: number) => void
   onQueue: (n: number) => void
+  onYolo: (n: number) => void
   onUnqueue: (n: number) => void
   triaging: number[]
   onTriage: (n: number) => void
@@ -33,7 +34,7 @@ type Props = {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`)
 
-export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onBegin, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose, exploring }: Props) {
+export function Issues({ issues, runs, selected, onSelect, onQueue, onYolo, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onBegin, onEdit, onComment, onAnswer, onRemove, onCreate, composing, onCompose, exploring }: Props) {
   const queue = issues.filter(inQueue)
   const current = composing ? null : selected
   const issue = issues.find((i) => i.number === current) ?? null
@@ -79,8 +80,9 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
                 <span className="pt-[3px] font-mono text-xs text-muted-foreground">#{i.number}</span>
                 <span className="flex min-w-0 flex-col gap-2">
                   <span className="line-clamp-2 text-sm font-medium leading-[1.35]">{i.title}</span>
-                  {i.labels.length > 0 && (
+                  {(i.labels.length > 0 || i.yolo) && (
                     <span className="flex flex-wrap gap-1">
+                      {i.yolo && <Label name="yolo" />}
                       {i.labels.map((l) => (
                         <Label key={l.name} name={l.name} />
                       ))}
@@ -119,6 +121,7 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onUnqueue, t
             queuePosition={queue.findIndex((q) => q.number === issue.number)}
             queueLength={queue.length}
             onQueue={onQueue}
+            onYolo={onYolo}
             onUnqueue={onUnqueue}
             triaging={triaging.includes(issue.number)}
             onTriage={onTriage}
@@ -208,6 +211,7 @@ type ReaderProps = {
   queuePosition: number
   queueLength: number
   onQueue: (n: number) => void
+  onYolo: (n: number) => void
   onUnqueue: (n: number) => void
   triaging: boolean
   onTriage: (n: number) => void
@@ -219,7 +223,7 @@ type ReaderProps = {
   onRemove: Props['onRemove']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
+function Reader({ issue, run, queuePosition, queueLength, onQueue, onYolo, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
   const [editing, setEditing] = useState<'title' | 'body' | null>(null)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
@@ -277,7 +281,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
     }
   }
   const queued = queuePosition >= 0
-  const labels = issue.parent ? ['parent', ...issue.labels.map((l) => l.name).filter((n) => n !== 'fx: parent')] : issue.labels.map((l) => l.name)
+  const labels = [...(issue.yolo ? ['yolo'] : []), ...(issue.parent ? ['parent', ...issue.labels.map((l) => l.name).filter((n) => n !== 'fx: parent')] : issue.labels.map((l) => l.name))]
   const merged = issue.phase === 'merged'
   const where = issue.live ? 'running' : queued ? 'queued' : merged ? 'merged' : 'in backlog'
   const runText = run ? (run.step === 'failed' ? 'Failed' : run.driven || run.stop ? `Running · ${stateOf(run)}` : 'Stopped') : 'Running'
@@ -343,6 +347,9 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onUnqueue, tr
                   </Button>
                   <Button variant="outline" onClick={() => onTriage(issue.number)} className="border-input bg-transparent px-3 text-[13px]">
                     Triage
+                  </Button>
+                  <Button variant="outline" onClick={() => onYolo(issue.number)} title="Build now, skipping triage, the proposal and approval" className="border-input bg-transparent px-3 text-[13px]">
+                    Yolo
                   </Button>
                 </>
               ))}

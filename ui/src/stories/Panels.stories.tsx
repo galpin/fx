@@ -201,11 +201,12 @@ fx go 30
 export const IssueReader = () => (
   <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
     <Issues
-      issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31) }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true }))]}
+      issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31), yolo: true }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true, yolo: r.yolo }))]}
       runs={runs}
       selected={30}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
@@ -229,6 +230,7 @@ export const IssueBacklogParent = () => (
       selected={144}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
@@ -252,6 +254,7 @@ export const IssueReaderParent = () => (
       selected={140}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
@@ -275,6 +278,7 @@ export const IssueReaderNeedsInfo = () => (
       selected={30}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
@@ -298,6 +302,7 @@ export const IssueReaderTriaging = () => (
       selected={31}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[31]}
       onTriage={nothing}
@@ -321,6 +326,7 @@ export const IssueComposer = () => (
       selected={30}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
@@ -346,6 +352,7 @@ export const IssueComposerCreateFails = () => (
       selected={30}
       onSelect={nothing}
       onQueue={nothing}
+      onYolo={nothing}
       onUnqueue={nothing}
       triaging={[]}
       onTriage={nothing}
