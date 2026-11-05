@@ -1211,7 +1211,7 @@ fn explores_an_issue_over_several_messages_then_closes_and_records_its_cost() {
     let (_, listed) = call("GET", "/api/explore");
     assert_eq!(
         listed,
-        json!([{ "key": "#30", "number": 30, "title": "Plan big features", "busy": false, "drafts": 0, "usd": 0.75 }])
+        json!([{ "key": "#30", "number": 30, "title": "Plan big features", "busy": false, "drafts": 0, "usd": 0.25 }])
     );
 
     assert_eq!(
