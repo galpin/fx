@@ -2,10 +2,10 @@
 
 ### Requirement: Reload quickly while a stopped run is held
 
-The page SHALL reload the issues and runs every 60 seconds and on window focus. While any run is `driven` and has a `stop`, it SHALL reload every 3 seconds instead, and SHALL return to every 60 seconds once no run is. This lets the agent panel show its buttons soon after the process lets go of a stopped change.
+The page SHALL reload the issues and runs every 60 seconds and on window focus. While any run is `driven` and has a `stop`, it SHALL reload every second instead, and SHALL return to every 60 seconds once no run is. This lets the agent panel show its buttons soon after the process lets go of a stopped change.
 
 #### Scenario: Held at a stop
-- **WHEN** a run is `driven` with a `stop`, and 3 seconds pass
+- **WHEN** a run is `driven` with a `stop`, and 1 second passes
 - **THEN** the page has reloaded the runs again
 
 #### Scenario: Process lets go

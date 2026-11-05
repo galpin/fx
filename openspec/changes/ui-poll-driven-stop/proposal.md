@@ -4,7 +4,7 @@ When a change stops to ask, approve or merge, the page reloads while the process
 
 ## What Changes
 
-- In `ui/src/App.tsx`, while any run is `driven` and has a `stop`, the page reloads every 3 seconds instead of every 60. When no run is, it goes back to 60 seconds.
+- In `ui/src/App.tsx`, while any run is `driven` and has a `stop`, the page reloads every second instead of every 60. When no run is, it goes back to 60 seconds.
 - No server change.
 
 ## Impact

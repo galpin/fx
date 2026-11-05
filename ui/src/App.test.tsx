@@ -111,7 +111,7 @@ it("brings back Triage in the reader when the command bar's triage fails", async
   await waitFor(() => expect(screen.getByRole('button', { name: 'Triage' })).toBeTruthy())
 })
 
-it('reloads runs every 3 seconds while a stopped run is held, and every 60 once it is let go', async () => {
+it('reloads runs every second while a stopped run is held, and every 60 once it is let go', async () => {
   vi.useFakeTimers()
   const canvas: unknown = new Proxy(() => canvas, { get: () => canvas, set: () => true })
   HTMLCanvasElement.prototype.getContext = () => canvas as never
@@ -126,16 +126,16 @@ it('reloads runs every 3 seconds while a stopped run is held, and every 60 once 
   render(<App />)
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(runReads()).toBe(1)
-  await act(() => vi.advanceTimersByTimeAsync(3_000))
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
   expect(runReads()).toBe(2)
-  await act(() => vi.advanceTimersByTimeAsync(3_000))
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
   expect(runReads()).toBe(3)
   held = false
-  await act(() => vi.advanceTimersByTimeAsync(3_000))
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
   expect(runReads()).toBe(4)
-  await act(() => vi.advanceTimersByTimeAsync(3_000))
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
   expect(runReads()).toBe(4)
-  await act(() => vi.advanceTimersByTimeAsync(57_000))
+  await act(() => vi.advanceTimersByTimeAsync(59_000))
   expect(runReads()).toBe(5)
 })
 
