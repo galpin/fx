@@ -32,14 +32,21 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   const [confirming, setConfirming] = useState(false)
   const [ended, setEnded] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
-  const before = useRef<{ filed: Set<number>; messages: number } | null>(null)
-  const load = useCallback(
-    () =>
-      api<State>(route).then(setState, (e: Error) => {
+  const before = useRef<{ filed: Set<number>; messages: number; after: number } | null>(null)
+  const issued = useRef(0)
+  const loaded = useRef(0)
+  const load = useCallback(() => {
+    const id = ++issued.current
+    return api<State>(route).then(
+      (next) => {
+        loaded.current = id
+        setState(next)
+      },
+      (e: Error) => {
         if (e.message.endsWith(': 404')) setEnded(true)
-      }),
-    [route],
-  )
+      },
+    )
+  }, [route])
   const number = state?.number ?? null
   useEffect(() => {
     if (number !== null) onParent?.(number)
@@ -53,7 +60,7 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   }, [load, busy, ended])
 
   useEffect(() => {
-    if (!state || state.busy || !before.current) return
+    if (!state || state.busy || !before.current || loaded.current <= before.current.after) return
     const { filed, messages } = before.current
     before.current = null
     const stopped = state.messages
@@ -73,11 +80,20 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   const file = async () => {
     setSending(true)
     setStatus(null)
-    before.current = state && { filed: new Set(state.filed.map((f) => f.number)), messages: state.messages.length }
-    await api(`${route}/file`, 'POST').catch((e: Error) => {
-      before.current = null
-      setStatus({ failed: e.message })
-    })
+    before.current = state && {
+      filed: new Set(state.filed.map((f) => f.number)),
+      messages: state.messages.length,
+      after: Infinity,
+    }
+    await api(`${route}/file`, 'POST').then(
+      () => {
+        if (before.current) before.current.after = issued.current
+      },
+      (e: Error) => {
+        before.current = null
+        setStatus({ failed: e.message })
+      },
+    )
     await load()
     setSending(false)
   }
