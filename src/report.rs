@@ -95,12 +95,16 @@ pub struct Verdict {
     pub notes: String,
     #[serde(default)]
     pub body: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub reason: String,
     #[serde(default)]
     pub duplicate_of: Option<u64>,
     #[serde(default)]
     pub title: Option<String>,
+}
+
+fn null_as_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.unwrap_or_default())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -227,6 +231,13 @@ mod tests {
             r#"{"state":"ready","kind":"bug","summary":"s","body":"<!-- fx:issue v1 bug -->"}"#;
         let verdict: Verdict = serde_json::from_str(old).unwrap();
         assert_eq!(verdict.title, None);
+    }
+
+    #[test]
+    fn a_verdict_reads_a_null_reason_as_an_empty_one() {
+        let null_reason = r#"{"state":"ready","kind":"bug","summary":"s","reason":null}"#;
+        let verdict: Verdict = serde_json::from_str(null_reason).unwrap();
+        assert!(verdict.reason.is_empty());
     }
 
     #[test]

@@ -30,7 +30,7 @@ End your reply with one fenced json block, your report:
   "notes": "<for the proposer; see triage-issue>",
   "body": "<the issue in the issue format, starting with its marker line>" | null,
   "title": "<a clearer title>" | null,
-  "reason": "<why the issue is too big for one change; only for explore>",
+  "reason": "<why the issue is too big for one change; only for explore>" | null,
   "duplicate_of": <issue number> | null
 }
 ```

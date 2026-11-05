@@ -553,6 +553,19 @@ mod tests {
     }
 
     #[test]
+    fn a_null_reason_is_a_missing_one() {
+        let null_reason: Verdict =
+            serde_json::from_str(r#"{"state":"explore","kind":"bug","summary":"s","reason":null}"#)
+                .unwrap();
+        assert!(null_reason.check().is_err());
+        let not_planned: Verdict = serde_json::from_str(
+            r#"{"state":"not_planned","kind":"bug","summary":"s","reason":null}"#,
+        )
+        .unwrap();
+        assert!(not_planned.check().is_ok());
+    }
+
+    #[test]
     fn the_link_is_the_url_github_reports() {
         let issue: Issue = serde_json::from_str(
             r#"{"number": 9, "title": "t", "url": "https://ghe.example.com/acme/app/issues/9"}"#,
