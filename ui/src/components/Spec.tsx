@@ -6,6 +6,8 @@ import { useReadAloud } from '@/lib/speech'
 
 type File = { path: string; text: string }
 
+const speeds = [0.75, 1, 1.25, 1.5, 2]
+
 const order = (path: string) => ['proposal.md', 'design.md', 'tasks.md'].indexOf(path) + 1 || 9
 
 const tool = 'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-[background] hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5'
@@ -52,7 +54,21 @@ export function Spec({ number, version }: { number: number; version: number }) {
             <>
               <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-b border-border bg-popover px-4 py-1.5 font-mono text-xs text-muted-foreground">
                 <span className="truncate">{file.path}</span>
-                <div className="flex shrink-0 gap-1">
+                <div className="flex shrink-0 items-center gap-1">
+                  <select
+                    value={aloud.rate}
+                    onChange={(e) => aloud.setRate(Number(e.target.value))}
+                    disabled={!aloud.supported}
+                    aria-label="Speed"
+                    title="Speed"
+                    className="h-7 rounded-md bg-transparent px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {speeds.map((s) => (
+                      <option key={s} value={s}>
+                        {s}×
+                      </option>
+                    ))}
+                  </select>
                   {aloud.state === 'idle' ? (
                     <button type="button" onClick={aloud.read} disabled={!aloud.supported} aria-label="Read aloud" title="Read aloud" className={tool}>
                       <Play />

@@ -99,8 +99,27 @@ it('stops when leaving the tab', async () => {
   expect(synth.cancel).toHaveBeenCalled()
 })
 
+it('reads at the chosen speed', async () => {
+  render(<Spec number={1} version={0} />)
+  fireEvent.change(await screen.findByLabelText('Speed'), { target: { value: '1.5' } })
+  fireEvent.click(screen.getByLabelText('Read aloud'))
+  expect((spoken() as unknown as { rate: number }).rate).toBe(1.5)
+})
+
+it('continues from the current word at the new speed', async () => {
+  await start()
+  act(() => spoken().onboundary!({ charIndex: 6 }))
+  fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '2' } })
+  const next = spoken() as unknown as { text: string; rate: number }
+  expect(next.text).toBe('brave new world')
+  expect(next.rate).toBe(2)
+  act(() => spoken().onboundary!({ charIndex: 6 }))
+  expect(marked()).toBe('new')
+})
+
 it('disables the control when the browser cannot speak', async () => {
   Reflect.deleteProperty(window, 'speechSynthesis')
   render(<Spec number={1} version={0} />)
   expect((await screen.findByLabelText('Read aloud') as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByLabelText('Speed') as HTMLSelectElement).disabled).toBe(true)
 })

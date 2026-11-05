@@ -8,3 +8,7 @@
 - [x] 2.1 In `Spec.tsx`, add Read, Pause/Resume and Stop controls in the document header (disabled when unsupported), keyed on the file path and text. Load the `design-language` skill for icons, copy and motion.
 - [x] 2.2 Add `::highlight(speaking)` style with theme tokens for light and dark.
 - [x] 2.3 Tests in `Spec.test.ts`/component test: controls, highlight set on boundary and cleared on stop/finish/file switch, disabled when unsupported.
+
+## 3. Speed
+
+- [x] 3.1 Add a `rate` to `useReadAloud` and a Speed select in `Spec.tsx`; changing it while reading resumes from the last spoken word. Test the rate, the restart and the disabled state.

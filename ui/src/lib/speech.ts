@@ -40,7 +40,9 @@ const mark = (range: Range | null) => {
 
 export function useReadAloud(ref: RefObject<HTMLElement | null>, key: string) {
   const [state, setState] = useState<ReadState>('idle')
+  const [rate, setRate] = useState(1)
   const utterance = useRef<SpeechSynthesisUtterance | null>(null)
+  const spokenTo = useRef(0)
 
   const stop = useCallback(() => {
     const current = utterance.current
@@ -55,16 +57,27 @@ export function useReadAloud(ref: RefObject<HTMLElement | null>, key: string) {
 
   useEffect(() => stop, [key, stop])
 
-  const read = () => {
+  const speak = (from: number, speed: number) => {
     if (!ref.current) return
     stop()
     const { text, chunks } = spokenText(ref.current)
-    const next = new SpeechSynthesisUtterance(text)
-    next.onboundary = (e) => mark(wordAt(chunks, e.charIndex))
+    const next = new SpeechSynthesisUtterance(text.slice(from))
+    next.rate = speed
+    next.onboundary = (e) => {
+      spokenTo.current = from + e.charIndex
+      mark(wordAt(chunks, spokenTo.current))
+    }
     next.onend = next.onerror = stop
     utterance.current = next
     window.speechSynthesis.speak(next)
     setState('reading')
+  }
+
+  const read = () => speak(0, rate)
+
+  const changeRate = (next: number) => {
+    setRate(next)
+    if (utterance.current) speak(spokenTo.current, next)
   }
 
   const pause = () => {
@@ -77,5 +90,5 @@ export function useReadAloud(ref: RefObject<HTMLElement | null>, key: string) {
     setState('reading')
   }
 
-  return { state, supported: supported(), read, pause, resume, stop }
+  return { state, rate, setRate: changeRate, supported: supported(), read, pause, resume, stop }
 }
