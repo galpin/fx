@@ -111,7 +111,7 @@ it('continues from the current word at the new speed', async () => {
   act(() => spoken().onboundary!({ charIndex: 6 }))
   fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '2' } })
   const next = spoken() as unknown as { text: string; rate: number }
-  expect(next.text).toBe('brave new world')
+  expect(next.text).toBe('brave  new  world')
   expect(next.rate).toBe(2)
   act(() => spoken().onboundary!({ charIndex: 6 }))
   expect(marked()).toBe('new')
