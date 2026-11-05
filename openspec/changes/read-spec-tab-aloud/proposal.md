@@ -12,7 +12,7 @@ A person reviewing a proposal on the Spec tab has to read it all on screen. Read
 ## Capabilities
 
 ### Modified Capabilities
-- `ui`: the Spec tab reads the open document aloud and highlights the spoken word.
+- `ui`: the Spec tab reads the open document aloud at a chosen speed and highlights the spoken word.
 
 ## Impact
 
