@@ -30,9 +30,10 @@ const open = async (state: typeof explore) => {
   mocked.state = state
   const onClose = vi.fn(async () => true)
   const onSend = vi.fn(async () => true)
-  render(<Explore route="issues/140/explore" title="Plan big features" url="https://github.com/o/r/issues/140" onSend={onSend} onClose={onClose} />)
+  const onHide = vi.fn()
+  render(<Explore route="issues/140/explore" title="Plan big features" url="https://github.com/o/r/issues/140" onSend={onSend} onHide={onHide} onClose={onClose} />)
   await screen.findByText('explorer · claude/sonnet · $0.52')
-  return { onClose, onSend }
+  return { onClose, onSend, onHide }
 }
 
 it('counts the unfiled drafts on File and triage, which posts to /file', async () => {
@@ -150,7 +151,7 @@ it('keeps the reply when sending fails', async () => {
 
 it('says the chat has ended when the session is gone', async () => {
   mocked.gone = true
-  render(<Explore route="issues/140/explore" title="Plan big features" onSend={vi.fn(async () => true)} onClose={vi.fn(async () => true)} />)
+  render(<Explore route="issues/140/explore" title="Plan big features" onSend={vi.fn(async () => true)} onHide={vi.fn()} onClose={vi.fn(async () => true)} />)
   await screen.findByText(/This chat has ended/)
   expect(screen.queryByRole('textbox', { name: 'Reply' })).toBeNull()
 })
@@ -159,7 +160,7 @@ const openDraft = async (state: typeof exploreDraft) => {
   mocked.state = state
   const onClose = vi.fn(async () => true)
   const onParent = vi.fn()
-  const view = render(<Explore route="explore/d1" onSend={vi.fn(async () => true)} onClose={onClose} onParent={onParent} />)
+  const view = render(<Explore route="explore/d1" onSend={vi.fn(async () => true)} onHide={vi.fn()} onClose={onClose} onParent={onParent} />)
   await screen.findByText('explorer · claude/sonnet · $0.12')
   return { onClose, onParent, view }
 }
@@ -209,4 +210,15 @@ it('closes an exploration nobody has written in at once', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(onClose).toHaveBeenCalled()
   expect(screen.queryByText(/Discard this exploration/)).toBeNull()
+})
+
+it('hides on Hide and on Escape with drafts unfiled, asking nothing and never deleting', async () => {
+  const { onClose, onHide } = await open(explore)
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+  expect(onHide).toHaveBeenCalledTimes(1)
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Explore' }), { key: 'Escape' })
+  expect(onHide).toHaveBeenCalledTimes(2)
+  expect(screen.queryByText(/Close the chat/)).toBeNull()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(mocked.calls).not.toContain('DELETE issues/140/explore')
 })

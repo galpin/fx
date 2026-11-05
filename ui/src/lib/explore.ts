@@ -1,3 +1,6 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '@/lib/api'
+
 export type Action = {
   tool: 'add_issue' | 'remove_issue' | 'move_issue' | 'edit_issue' | 'set_outline' | 'set_title'
   id?: string
@@ -25,6 +28,17 @@ export type Explore = {
   next: Draft[]
   later: Draft[]
   filed: Filed[]
+}
+
+export type Summary = { key: string; number: number | null; title: string; busy: boolean; drafts: number; usd: number }
+
+export function useSessions() {
+  const [sessions, setSessions] = useState<Summary[]>([])
+  const reload = useCallback(() => api<Summary[]>('explore').then(setSessions, () => {}), [])
+  useEffect(() => {
+    reload()
+  }, [reload])
+  return { sessions, reload }
 }
 
 export type Line = { mark: '+' | '−' | '↓' | '✎'; title: string; detail?: string }

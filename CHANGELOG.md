@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- In the web UI, open Explore chats are listed under Exploring in the Issues view's right-hand panel, also after a refresh, and a row opens its chat. The Explore dialog has a Hide button, and Esc or a click on the dim does the same, closing the dialog and keeping the chat; Close still discards it. (#212)
 - In the web UI, each sub-issue in a parent's Sub-issues card that is in the backlog is a link that opens it in the Issues view; a merged sub-issue stays plain text. (#257)
 - `fx gate report` scores each recorded review gate decision against what you did afterwards (right, false safe or false unsafe) and prints the hit rate and false-safe count for `none`, `merge` and `full`. A revert commit or a `bug` issue that names the change's issue or pull request number within 14 days of the decision counts against it. (#243)
 - fx decides for each change whether it needs an OpenSpec proposal (`spec`) and how much human review it needs (`human`), records both with reasons in the event log, and shows them on the issue and in `fx ui`; it still stops for you exactly as before. New settings `limits.files` and `limits.lines` set when a change is at least `merge`. (#242)

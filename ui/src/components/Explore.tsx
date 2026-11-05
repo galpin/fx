@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Minus, X } from 'lucide-react'
 import { tool } from '@/components/Controls'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -20,11 +20,12 @@ type Props = {
   title?: string
   url?: string
   onSend: (text: string) => Promise<boolean>
+  onHide: () => void
   onClose: () => Promise<boolean>
   onParent?: (number: number) => void
 }
 
-export function Explore({ route, title, url, onSend, onClose, onParent }: Props) {
+export function Explore({ route, title, url, onSend, onHide, onClose, onParent }: Props) {
   const [state, setState] = useState<State | null>(null)
   const [sending, setSending] = useState(false)
   const [tab, setTab] = useState<Tab>('Chat')
@@ -100,7 +101,12 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   const discarding = number === null && (state?.messages.some((m) => m.from === 'you') ?? false)
   const close = () => (discarding || drafts > 0 ? setConfirming(true) : onClose())
   return (
-    <div role="dialog" aria-label="Explore" className="flex h-full w-full flex-col overflow-hidden">
+    <div
+      role="dialog"
+      aria-label="Explore"
+      onKeyDown={(e) => e.key === 'Escape' && tab !== 'Terminal' && onHide()}
+      className="flex h-full w-full flex-col overflow-hidden"
+    >
       <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border py-1 pl-4 pr-1.5">
         {number !== null && (
           <a
@@ -120,7 +126,10 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
             explorer · {state.model} · ${state.usd.toFixed(2)}
           </span>
         )}
-        <button type="button" onClick={close} aria-label="Close" title="Close" className={`${tool} ml-auto`}>
+        <button type="button" onClick={onHide} aria-label="Hide" title="Hide, keeping the chat" className={`${tool} ml-auto`}>
+          <Minus strokeWidth={2} />
+        </button>
+        <button type="button" onClick={close} aria-label="Close" title="Close and discard" className={tool}>
           <X strokeWidth={2} />
         </button>
       </div>

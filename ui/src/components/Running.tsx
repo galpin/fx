@@ -1,8 +1,10 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Exploring } from '@/components/Exploring'
 import { ReviewNeeded } from '@/components/ReviewNeeded'
 import { Label } from '@/components/Label'
+import type { Summary } from '@/lib/explore'
 import type { Issue } from '@/lib/issues'
 import { dot, LANES, stateOf, working as isWorking, type Run } from '@/lib/runs'
 
@@ -15,12 +17,14 @@ type Props = {
   running: number
   selected: number | null
   queueOpen: boolean
+  sessions: Summary[]
+  onOpenSession: (session: Summary) => void
   onSelect: (n: number) => void
   onLimit: (n: number) => void
   onResume: (n: number) => void
 }
 
-export function Running({ runs, queue, titles, partOf, limit, running, selected, queueOpen: open, onSelect, onLimit, onResume }: Props) {
+export function Running({ runs, queue, titles, partOf, limit, running, selected, queueOpen: open, sessions, onOpenSession, onSelect, onLimit, onResume }: Props) {
   const [queueOpen, setQueueOpen] = useState(open)
   return (
     <>
@@ -117,6 +121,8 @@ export function Running({ runs, queue, titles, partOf, limit, running, selected,
           </ol>
         )}
       </section>
+
+      <Exploring sessions={sessions} onOpen={onOpenSession} />
     </>
   )
 }

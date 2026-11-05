@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '@/App'
 import { api } from '@/lib/api'
-import { issue, questions, run } from '@/lib/fixtures'
+import { explore, exploreDraft, issue, questions, run, sessions } from '@/lib/fixtures'
 
 vi.hoisted(() => {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
@@ -32,6 +32,7 @@ function serve({ failAnswers = false }: { failAnswers?: boolean } = {}) {
     calls.push(`${method} ${path}`)
     if (path === 'issues') return { repo: 'galpin/factory', issues: [issue(7, { questions })] }
     if (path === 'runs') return { limit: 1, running: 0, runs: [] }
+    if (path === 'explore') return []
     if (path === 'issues/7/answers' && failAnswers) throw new Error('answers refused')
     if (path === 'issues/7/triage') await new Promise<void>((done) => (finishTriage = done))
     return {}
@@ -78,6 +79,7 @@ function serveIdea({ failTriage = false }: { failTriage?: boolean } = {}) {
     }
     if (path === 'issues') return { repo: 'galpin/factory', issues: filed ? [issue(8)] : [] }
     if (path === 'runs') return { limit: 1, running: 0, runs: [] }
+    if (path === 'explore') return []
     if (path === 'issues/8/triage' && failTriage) throw new Error('triage refused')
     if (path === 'issues/8/triage') await new Promise<void>((done) => (finishTriage = done))
     return {}
@@ -120,6 +122,7 @@ it('reloads runs every second while a stopped run is held, and every 60 once it 
   vi.mocked(api).mockImplementation(async (path) => {
     if (path === 'issues') return { repo: 'galpin/factory', issues: [] }
     if (path === 'runs') return { limit: 1, running: 0, runs: [run(7, { stop: 'ask', driven: held })] }
+    if (path === 'explore') return []
     return {}
   })
   const runReads = () => vi.mocked(api).mock.calls.filter(([path]) => path === 'runs').length
@@ -157,4 +160,32 @@ it('titles the tab with the project once it loads, and "fx" until then', async (
   render(<App />)
   expect(document.title).toBe('fx')
   await waitFor(() => expect(document.title).toBe('galpin/factory - fx'))
+})
+
+it('lists the open sessions, opens one from its row and keeps it listed when hidden', async () => {
+  const calls: string[] = []
+  vi.mocked(api).mockImplementation(async (path, method = 'GET') => {
+    calls.push(`${method} ${path}`)
+    if (path === 'issues') return { repo: 'galpin/factory', issues: [issue(140)] }
+    if (path === 'runs') return { limit: 1, running: 0, runs: [] }
+    if (path === 'explore') return sessions
+    if (path === 'issues/140/explore') return explore
+    if (path === 'explore/d2') return exploreDraft
+    return {}
+  })
+  render(<App />)
+  const rows = (await screen.findAllByRole('region', { name: 'Exploring' }))[1]
+  fireEvent.click(within(rows).getByRole('button', { name: /Plan big features/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'Explore' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Hide' }))
+  expect(screen.queryByRole('dialog', { name: 'Explore' })).toBeNull()
+  expect(within(rows).getAllByRole('listitem')).toHaveLength(2)
+  expect(calls).not.toContain('DELETE issues/140/explore')
+
+  fireEvent.click(within(rows).getByRole('button', { name: /New exploration/ }))
+  await screen.findByRole('dialog', { name: 'Explore' })
+  expect(calls).toContain('GET explore/d2')
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Explore' })).toBeNull()
+  expect(calls).not.toContain('DELETE explore/d2')
 })

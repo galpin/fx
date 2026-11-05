@@ -14,7 +14,7 @@ import { Running } from '@/components/Running'
 import { Spec } from '@/components/Spec'
 import { Workspace } from '@/components/Workspace'
 import parseDiff from 'parse-diff'
-import { explore, exploreBusy, exploreDraft, exploreFiled, exploreRefused, issue, parentIssues, queue, questions, runs, titles } from '@/lib/fixtures'
+import { explore, exploreBusy, exploreDraft, exploreFiled, exploreRefused, issue, parentIssues, queue, questions, runs, sessions, titles } from '@/lib/fixtures'
 
 export default { title: 'Views' } satisfies StoryDefault
 
@@ -22,7 +22,7 @@ const nothing = () => {}
 const ok = async () => true
 
 const panel = (queueOpen: boolean, live = runs, queued = queue) => (
-  <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
+  <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} sessions={sessions} onOpenSession={nothing} />
 )
 
 const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (

@@ -10,6 +10,7 @@ import { Dialog, dialogBox, Scrim, tool, Views } from '@/components/Controls'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
+import { useSessions, type Summary } from '@/lib/explore'
 import { useEvents } from '@/lib/events'
 import { inQueue, useIssues } from '@/lib/issues'
 import { useKeys } from '@/lib/keys'
@@ -27,10 +28,12 @@ export function App() {
   useEffect(() => {
     document.title = repo ? `${repo} - fx` : 'fx'
   }, [repo])
+  const { sessions, reload: reloadSessions } = useSessions()
   const refetch = useCallback(() => {
     reload()
     reloadRuns()
-  }, [reload, reloadRuns])
+    reloadSessions()
+  }, [reload, reloadRuns, reloadSessions])
   const holding = runs.some((r) => r.driven && r.stop !== null)
   useEffect(() => {
     const timer = setInterval(refetch, holding ? 1_000 : 60_000)
@@ -75,20 +78,35 @@ export function App() {
       return ok
     })
   const explore = (n: number) =>
-    act(`issues/${n}/explore`, 'POST').then((ok) => ok && setExploring({ id: `${n}`, route: `issues/${n}/explore`, number: n }))
+    act(`issues/${n}/explore`, 'POST').then((ok) => {
+      if (!ok) return
+      setExploring({ id: `${n}`, route: `issues/${n}/explore`, number: n })
+      reloadSessions()
+    })
   const beginExplore = (idea?: string) =>
-    begin(idea).then((key) => key && setExploring({ id: key, route: `explore/${key}`, number: null }))
+    begin(idea).then((key) => {
+      if (!key) return
+      setExploring({ id: key, route: `explore/${key}`, number: null })
+      reloadSessions()
+    })
+  const openSession = (s: Summary) =>
+    setExploring({ id: s.key, route: s.number === null ? `explore/${s.key}` : `issues/${s.number}/explore`, number: s.number })
+  const hideExplore = () => {
+    setExploring(null)
+    reloadSessions()
+  }
   const parentFound = useCallback(
     (n: number) => {
       if (!exploring || exploring.number !== null) return
       setExploring({ ...exploring, route: `issues/${n}/explore`, number: n })
       reload()
+      reloadSessions()
     },
-    [exploring, reload],
+    [exploring, reload, reloadSessions],
   )
   const closeExplore = async (route: string) => {
     const ok = await act(route, 'DELETE')
-    if (ok) setExploring(null)
+    if (ok) hideExplore()
     return ok
   }
   const resume = (n: number) => act(`runs/${n}/resume`, 'POST').then(reloadRuns)
@@ -190,7 +208,9 @@ export function App() {
           ? setAdding(false)
           : shellOpen
             ? toggleShell()
-            : expanded
+            : exploring && view === 'issues'
+              ? hideExplore()
+              : expanded
               ? toggleWorkspace()
               : focused
                 ? closeFocus()
@@ -210,6 +230,8 @@ export function App() {
       onSelect={setPicked}
       onLimit={setLimit}
       onResume={resume}
+      sessions={sessions}
+      onOpenSession={openSession}
     />
   )
 
@@ -267,13 +289,14 @@ export function App() {
         </section>
       </div>
       {exploring !== null && (
-        <Dialog hidden={view !== 'issues'}>
+        <Dialog hidden={view !== 'issues'} onClose={hideExplore}>
           <Explore
             key={exploring.id}
             route={exploring.route}
             title={exploring.number === null ? undefined : titles.get(exploring.number)}
             url={issues.find((i) => i.number === exploring.number)?.url}
             onSend={(text) => act(`${exploring.route}/messages`, 'POST', { text })}
+            onHide={hideExplore}
             onClose={() => closeExplore(exploring.route)}
             onParent={parentFound}
           />

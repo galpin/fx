@@ -1,4 +1,4 @@
-import type { Explore, Message } from '@/lib/explore'
+import type { Explore, Message, Summary } from '@/lib/explore'
 import type { Issue, Parent, Question } from '@/lib/issues'
 import type { Run } from '@/lib/runs'
 
@@ -182,3 +182,8 @@ export const exploreFiled: Explore = {
     { id: `#${152}`, number: 152, title: 'Count sub-issues in the header', state: 'waiting', readOnly: false, edited: false, removed: true },
   ],
 }
+
+export const sessions: Summary[] = [
+  { key: `#${140}`, number: 140, title: 'Plan big features', busy: true, drafts: 3, usd: 0.52 },
+  { key: 'd2', number: null, title: '', busy: false, drafts: 0, usd: 0.08 },
+]
