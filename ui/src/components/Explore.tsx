@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { tool } from '@/components/Controls'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Breakdown } from '@/components/Breakdown'
 import { ExploreChat } from '@/components/ExploreChat'
@@ -11,6 +11,8 @@ import type { Explore as State } from '@/lib/explore'
 
 const TABS = ['Chat', 'Outline', 'Terminal'] as const
 type Tab = (typeof TABS)[number]
+
+type Status = { failed: string } | { filed: number[] }
 
 type Props = {
   // `issues/{n}/explore`, or `explore/{key}` until the exploration has a parent.
@@ -29,6 +31,8 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   const [shellSeen, setShellSeen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [ended, setEnded] = useState(false)
+  const [status, setStatus] = useState<Status | null>(null)
+  const before = useRef<{ filed: Set<number>; messages: number } | null>(null)
   const load = useCallback(
     () =>
       api<State>(route).then(setState, (e: Error) => {
@@ -48,6 +52,16 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
     return () => clearInterval(timer)
   }, [load, busy, ended])
 
+  useEffect(() => {
+    if (!state || state.busy || !before.current) return
+    const { filed, messages } = before.current
+    before.current = null
+    const stopped = state.messages
+      .slice(messages)
+      .flatMap((m) => (m.from === 'factory' ? (m.text.match(/^Filing stopped: .*$/m) ?? []) : []))[0]
+    setStatus(stopped ? { failed: stopped } : { filed: state.filed.map((f) => f.number).filter((n) => !filed.has(n)) })
+  }, [state])
+
   const drafts = state?.next.length ?? 0
   const send = async (text: string) => {
     setSending(true)
@@ -58,7 +72,12 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
   }
   const file = async () => {
     setSending(true)
-    await api(`${route}/file`, 'POST').catch(() => {})
+    setStatus(null)
+    before.current = state && { filed: new Set(state.filed.map((f) => f.number)), messages: state.messages.length }
+    await api(`${route}/file`, 'POST').catch((e: Error) => {
+      before.current = null
+      setStatus({ failed: e.message })
+    })
     await load()
     setSending(false)
   }
@@ -119,7 +138,10 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
         {!ended && tab === 'Chat' &&
           (state ? (
             <>
-              <ExploreChat explore={{ ...state, busy: state.busy || sending }} onSend={send} />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <ExploreChat explore={{ ...state, busy: state.busy || sending }} onSend={send} />
+                {status && <FilingStatus status={status} url={url} />}
+              </div>
               <Breakdown explore={state}>
                 <Button disabled={busy || sending} onClick={file} className="w-full text-[13px]">
                   File and triage {drafts} {drafts === 1 ? 'issue' : 'issues'}
@@ -174,6 +196,42 @@ export function Explore({ route, title, url, onSend, onClose, onParent }: Props)
           </div>,
           document.body,
         )}
+    </div>
+  )
+}
+
+function FilingStatus({ status, url }: { status: Status; url?: string }) {
+  if ('failed' in status) {
+    return (
+      <p role="alert" className="m-0 border-t border-border px-4 py-3 text-[13px] text-destructive">
+        {status.failed}
+      </p>
+    )
+  }
+  const { filed } = status
+  return (
+    <div role="status" className="flex flex-col gap-1 border-t border-border px-4 py-3 text-[13px]">
+      <p className="m-0 font-medium">
+        {filed.length === 0 ? 'Filed changes' : `Filed ${filed.length} ${filed.length === 1 ? 'issue' : 'issues'}`}
+        {filed.map((n) => (
+          <span key={n}>
+            {' '}
+            {url ? (
+              <a
+                href={url.replace(/\d+$/, String(n))}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-xs font-normal text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground"
+              >
+                #{n}
+              </a>
+            ) : (
+              <span className="font-mono text-xs font-normal text-muted-foreground">#{n}</span>
+            )}
+          </span>
+        ))}
+      </p>
+      <p className="m-0 text-muted-foreground">You can carry on with the chat or close it.</p>
     </div>
   )
 }

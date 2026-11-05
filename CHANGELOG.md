@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- In the web UI, the Explore chat says when File and triage has finished, with "Filed N issues", a link to each and a note that the chat can carry on or be closed, and shows the reason when filing stops or is refused. (#216)
 - In the web UI, the Agents tab shows a small particle mark whenever agents are active, Teal for agents working and orange for changes that need you, in place of the count of changes that need you. (#198)
 - In the web UI, the issue number on an issue's reader links to the issue on GitHub and opens in a new tab. (#183)
 - The issue reader draws a horizontal line between the comment box and the Close button, on an issue that can be closed. (#184)
