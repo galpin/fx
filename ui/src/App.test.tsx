@@ -189,3 +189,25 @@ it('lists the open sessions, opens one from its row and keeps it listed when hid
   expect(screen.queryByRole('dialog', { name: 'Explore' })).toBeNull()
   expect(calls).not.toContain('DELETE explore/d2')
 })
+
+it('cancels the discard confirmation on Escape and keeps the dialog and session', async () => {
+  const calls: string[] = []
+  vi.mocked(api).mockImplementation(async (path, method = 'GET') => {
+    calls.push(`${method} ${path}`)
+    if (path === 'issues') return { repo: 'galpin/factory', issues: [issue(140)] }
+    if (path === 'runs') return { limit: 1, running: 0, runs: [] }
+    if (path === 'explore') return sessions
+    if (path === 'issues/140/explore') return explore
+    return {}
+  })
+  render(<App />)
+  const rows = (await screen.findAllByRole('region', { name: 'Exploring' }))[1]
+  fireEvent.click(within(rows).getByRole('button', { name: /Plan big features/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'Explore' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }))
+  await screen.findByText(/Close the chat/)
+  fireEvent.keyDown(screen.getByRole('button', { name: /Keep/ }), { key: 'Escape' })
+  expect(screen.queryByText(/Close the chat/)).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Explore' })).toBeTruthy()
+  expect(calls).not.toContain('DELETE issues/140/explore')
+})

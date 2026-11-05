@@ -104,7 +104,6 @@ export function Explore({ route, title, url, onSend, onHide, onClose, onParent }
     <div
       role="dialog"
       aria-label="Explore"
-      onKeyDown={(e) => e.key === 'Escape' && tab !== 'Terminal' && onHide()}
       className="flex h-full w-full flex-col overflow-hidden"
     >
       <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border py-1 pl-4 pr-1.5">

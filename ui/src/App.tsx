@@ -209,7 +209,7 @@ export function App() {
           : shellOpen
             ? toggleShell()
             : exploring && view === 'issues'
-              ? hideExplore()
+              ? document.querySelector('[aria-modal=true]') || hideExplore()
               : expanded
               ? toggleWorkspace()
               : focused

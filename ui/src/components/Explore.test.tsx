@@ -212,12 +212,10 @@ it('closes an exploration nobody has written in at once', async () => {
   expect(screen.queryByText(/Discard this exploration/)).toBeNull()
 })
 
-it('hides on Hide and on Escape with drafts unfiled, asking nothing and never deleting', async () => {
+it('hides on Hide with drafts unfiled, asking nothing and never deleting', async () => {
   const { onClose, onHide } = await open(explore)
   fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
   expect(onHide).toHaveBeenCalledTimes(1)
-  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Explore' }), { key: 'Escape' })
-  expect(onHide).toHaveBeenCalledTimes(2)
   expect(screen.queryByText(/Close the chat/)).toBeNull()
   expect(onClose).not.toHaveBeenCalled()
   expect(mocked.calls).not.toContain('DELETE issues/140/explore')
