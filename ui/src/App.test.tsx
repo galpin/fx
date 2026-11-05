@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '@/App'
 import { api } from '@/lib/api'
-import { issue, questions } from '@/lib/fixtures'
+import { issue, questions, run } from '@/lib/fixtures'
 
 vi.hoisted(() => {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
@@ -21,6 +21,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.mocked(api).mockReset()
 })
 
@@ -108,6 +109,34 @@ it("brings back Triage in the reader when the command bar's triage fails", async
   await addIdea('Work offline')
   await waitFor(() => expect(calls).toContain('POST issues/8/triage'))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Triage' })).toBeTruthy())
+})
+
+it('reloads runs every second while a stopped run is held, and every 60 once it is let go', async () => {
+  vi.useFakeTimers()
+  const canvas: unknown = new Proxy(() => canvas, { get: () => canvas, set: () => true })
+  HTMLCanvasElement.prototype.getContext = () => canvas as never
+  Element.prototype.getAnimations = () => []
+  let held = true
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path === 'issues') return { repo: 'galpin/factory', issues: [] }
+    if (path === 'runs') return { limit: 1, running: 0, runs: [run(7, { stop: 'ask', driven: held })] }
+    return {}
+  })
+  const runReads = () => vi.mocked(api).mock.calls.filter(([path]) => path === 'runs').length
+  render(<App />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(runReads()).toBe(1)
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  expect(runReads()).toBe(2)
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  expect(runReads()).toBe(3)
+  held = false
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  expect(runReads()).toBe(4)
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  expect(runReads()).toBe(4)
+  await act(() => vi.advanceTimersByTimeAsync(59_000))
+  expect(runReads()).toBe(5)
 })
 
 it('fades the Running card while the project menu is open on Agents', async () => {

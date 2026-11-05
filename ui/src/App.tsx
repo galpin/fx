@@ -31,14 +31,15 @@ export function App() {
     reload()
     reloadRuns()
   }, [reload, reloadRuns])
+  const holding = runs.some((r) => r.driven && r.stop !== null)
   useEffect(() => {
-    const timer = setInterval(refetch, 60_000)
+    const timer = setInterval(refetch, holding ? 1_000 : 60_000)
     window.addEventListener('focus', refetch)
     return () => {
       clearInterval(timer)
       window.removeEventListener('focus', refetch)
     }
-  }, [refetch])
+  }, [refetch, holding])
   const activity = useEvents(refetch)
   const [picked, setPicked] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
