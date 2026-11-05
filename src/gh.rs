@@ -1,5 +1,5 @@
 use crate::out;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs::{self, File};
@@ -484,7 +484,9 @@ impl Gh {
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map_or(Duration::from_secs(2), Duration::from_millis);
-        for factor in MERGE_BACKOFF {
+        let mut waits = MERGE_BACKOFF.iter();
+        let mut last_read = None;
+        loop {
             let err = match gh(args, None) {
                 Ok(_) => return Ok(None),
                 Err(err) => err,
@@ -495,24 +497,33 @@ impl Gh {
             }
             if message.contains("GraphQL:") {
                 let state = self.read_pull(n)?;
-                match (state.mergeable.as_str(), state.merge_state_status.as_str()) {
-                    ("UNKNOWN", _) | (_, "UNKNOWN" | "CLEAN" | "UNSTABLE" | "HAS_HOOKS") => {}
-                    (_, "BEHIND") => return Ok(Some(Merge::Behind)),
-                    (_, "DIRTY") => return Ok(Some(Merge::Conflict)),
-                    (_, "BLOCKED") => bail!(
+                match state.merge_state_status.as_str() {
+                    "BEHIND" => return Ok(Some(Merge::Behind)),
+                    "DIRTY" => return Ok(Some(Merge::Conflict)),
+                    "BLOCKED" => bail!(
                         "#{n} needs reviews or required checks before GitHub will merge it: {message}"
                     ),
-                    _ => return Err(err),
+                    _ => {}
                 }
+                last_read = Some(state);
             } else if !TRANSIENT_SIGNS.iter().any(|sign| message.contains(sign)) {
                 return Err(err);
             }
-            if factor == MERGE_BACKOFF[0] {
+            let Some(factor) = waits.next() else {
+                return Err(match last_read {
+                    Some(state) => anyhow!(
+                        "{message} (mergeable {}, mergeStateStatus {})",
+                        state.mergeable,
+                        state.merge_state_status
+                    ),
+                    None => err,
+                });
+            };
+            if factor == &MERGE_BACKOFF[0] {
                 out::waiting(&format!("waiting for GitHub to finish checking #{n}…"));
             }
-            thread::sleep(base * factor);
+            thread::sleep(base * *factor);
         }
-        gh(args, None).map(|_| None)
     }
 
     fn issue(&self, verb: &str, number: u64, extra: &[&str], input: Option<&str>) -> Result<()> {
