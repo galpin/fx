@@ -12,6 +12,7 @@ const run = (over: Partial<Run>): Run => ({
   stop: null,
   detail: null,
   driven: false,
+  yolo: false,
   attempts: [],
   usd: 0,
   ...over,

@@ -17,6 +17,7 @@ const asking: Run = {
   stop: 'ask',
   detail: { question: 'Which way?', options: ['Left', 'Right'], recommended: 'Right' },
   driven: false,
+  yolo: false,
   attempts: [],
   usd: 0,
 }

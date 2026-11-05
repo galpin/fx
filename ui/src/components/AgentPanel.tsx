@@ -1,5 +1,6 @@
 import { Maximize2, Minimize2, X } from 'lucide-react'
 import { tool } from '@/components/Controls'
+import { Label } from '@/components/Label'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Issue } from '@/lib/issues'
@@ -52,6 +53,7 @@ export function PanelHeader({ run, issue, expanded, onExpand, onClose, children 
       >
         #{run.number}
       </a>
+      {run.yolo && <Label name="yolo" />}
       {children}
       <span className="ml-auto flex items-center gap-2">
         <button type="button" onClick={onExpand} aria-label={expanded ? 'Back to panel' : 'Open workspace'} title={expanded ? 'Back to panel (E)' : 'Open workspace (E)'} className={tool}>

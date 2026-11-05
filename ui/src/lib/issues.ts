@@ -34,6 +34,7 @@ export type Issue = {
   standing: 'needs_you' | 'in_flight' | 'queued' | 'rest'
   phase: string | null
   live: boolean
+  yolo: boolean
   questions: Question[]
   parent?: Parent
   partOf?: number

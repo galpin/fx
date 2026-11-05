@@ -18,6 +18,7 @@ const run = (over: Partial<Run>): Run => ({
   stop: null,
   detail: null,
   driven: false,
+  yolo: false,
   attempts: [],
   usd: 0,
   ...over,
@@ -36,6 +37,14 @@ const open = (r: Run) => {
 afterEach(cleanup)
 
 describe('Workspace', () => {
+  it('marks a yolo change in its header and no other', () => {
+    open(run({ yolo: true }))
+    expect(screen.getByText('yolo')).toBeTruthy()
+    cleanup()
+    open(run({}))
+    expect(screen.queryByText('yolo')).toBeNull()
+  })
+
   it('opens on the question with the recommended option chosen', () => {
     const { onDecide } = open(asking)
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Question', 'Spec', 'Changes', 'Terminal'])

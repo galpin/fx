@@ -28,6 +28,7 @@ export type Run = {
   stop: Stop | null
   detail: unknown
   driven: boolean
+  yolo: boolean
   attempts: Attempt[]
   usd: number
 }

@@ -55,6 +55,17 @@ pub fn handle(
             driver.requeue(n);
             json!({})
         }
+        (Method::Post, ["issues", n, "yolo"]) => {
+            let n = number(n)?;
+            if log::live(&ctx.log.events(n)?) {
+                bail!("#{n} already has a change; `fx go {n}` continues it");
+            }
+            if ctx.gh.view(n)?.phase() == Some(Phase::Parent) {
+                return Err(parent::refusal(n, &[]));
+            }
+            driver.run(n, move |ctx| drive::go(ctx, n, false, true, false))?;
+            json!({})
+        }
         (Method::Post, ["issues", n, "triage"]) => {
             triage::triage(ctx, number(n)?)?;
             json!({})
@@ -302,6 +313,13 @@ fn number(text: &str) -> Result<u64> {
         .map_err(|_| anyhow::anyhow!("`{text}` is not an issue number"))
 }
 
+fn yolo(events: &[Event]) -> bool {
+    matches!(
+        log::current(events).first(),
+        Some(Event::Started { yolo: true, .. })
+    )
+}
+
 fn list(ctx: &Ctx) -> Result<Value> {
     let events = issues::events_by_issue(ctx)?;
     let mut open = ctx.gh.list("open")?;
@@ -316,6 +334,7 @@ fn list(ctx: &Ctx) -> Result<Value> {
         row["standing"] = json!(standing);
         row["phase"] = json!(issue.phase().map(Phase::name));
         row["live"] = json!(log::live(history));
+        row["yolo"] = json!(yolo(history));
         row["questions"] = json!(if issue.phase() == Some(Phase::NeedsInfo) {
             latest_questions(history)
         } else {
@@ -451,6 +470,7 @@ fn runs(driver: &Arc<Driver>) -> Result<Value> {
                 "stop": stop,
                 "detail": detail,
                 "driven": driver.driving(number),
+                "yolo": yolo(&events),
                 "attempts": attempts(&records[since..]),
                 "usd": usd,
             }),

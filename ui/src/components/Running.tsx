@@ -1,6 +1,7 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/Label'
 import type { Issue } from '@/lib/issues'
 import { dot, LANES, stateOf, working as isWorking, type Run } from '@/lib/runs'
 
@@ -57,6 +58,11 @@ export function Running({ runs, queue, titles, partOf, limit, running, selected,
                     <span aria-hidden="true" className={`size-2 rounded-full ${dot(r)}`} />
                     <span className="font-mono text-xs text-muted-foreground">#{r.number}</span>
                     <span className="truncate text-[13px]">{titles.get(r.number) ?? r.branch}</span>
+                    {r.yolo && (
+                      <span className="col-start-3">
+                        <Label name="yolo" />
+                      </span>
+                    )}
                     <PartOf parent={partOf.get(r.number)} className="col-start-3" />
                   </span>
                   <span className="grid w-full grid-cols-[repeat(5,minmax(0,1fr))_108px] items-center gap-1">
