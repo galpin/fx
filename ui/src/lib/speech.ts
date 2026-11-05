@@ -60,6 +60,7 @@ export function useReadAloud(ref: RefObject<HTMLElement | null>, key: string) {
   const speak = (from: number, speed: number) => {
     if (!ref.current) return
     stop()
+    spokenTo.current = from
     const { text, chunks } = spokenText(ref.current)
     const next = new SpeechSynthesisUtterance(text.slice(from))
     next.rate = speed

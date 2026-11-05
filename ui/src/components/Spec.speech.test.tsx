@@ -117,6 +117,15 @@ it('continues from the current word at the new speed', async () => {
   expect(marked()).toBe('new')
 })
 
+it('restarts from the beginning when speed changes before any word is spoken in a new reading', async () => {
+  await start()
+  act(() => spoken().onboundary!({ charIndex: 6 }))
+  fireEvent.click(screen.getByLabelText('Stop'))
+  fireEvent.click(screen.getByLabelText('Read aloud'))
+  fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '2' } })
+  expect(spoken().text).toBe('Hello brave  new  world')
+})
+
 it('disables the control when the browser cannot speak', async () => {
   Reflect.deleteProperty(window, 'speechSynthesis')
   render(<Spec number={1} version={0} />)
