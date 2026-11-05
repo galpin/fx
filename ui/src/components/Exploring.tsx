@@ -6,13 +6,13 @@ type Props = {
 }
 
 export function Exploring({ sessions, onOpen }: Props) {
-  if (sessions.length === 0) return null
   return (
     <section aria-label="Exploring" className="flex flex-col gap-1 border-t border-border pt-2">
       <div className="flex min-h-8 items-center gap-2 px-2">
         <h2 className="m-0 text-[13px] font-semibold">Exploring</h2>
         <span className="text-[13px] text-muted-foreground tabular-nums">{sessions.length}</span>
       </div>
+      {sessions.length === 0 && <p className="m-0 px-2 py-1 text-[13px] text-muted-foreground">Nothing exploring.</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {sessions.map((s) => (
           <li key={s.key}>

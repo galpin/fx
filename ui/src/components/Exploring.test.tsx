@@ -27,7 +27,8 @@ it('opens the session of the row chosen', () => {
   expect(onOpen).toHaveBeenCalledWith(sessions[1])
 })
 
-it('shows nothing without sessions', () => {
-  const { container } = render(<Exploring sessions={[]} onOpen={vi.fn()} />)
-  expect(container.textContent).toBe('')
+it('says nothing is exploring without sessions', () => {
+  render(<Exploring sessions={[]} onOpen={vi.fn()} />)
+  expect(screen.getByText('Nothing exploring.')).toBeTruthy()
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0)
 })
