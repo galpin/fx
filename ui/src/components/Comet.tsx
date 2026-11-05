@@ -5,6 +5,7 @@ const SIZE = 20
 const RING = 5
 const LANE = 0.75
 const GATHERED = 1.2
+const REST_DOT = 1.4
 const TAIL = 3
 const TAIL_STEP = 0.012
 const IN = 0.45
@@ -32,20 +33,31 @@ export function particles(working: number, needs: number): Kind[] {
   return Array.from({ length: Math.max(3, kinds.length) }, (_, i) => kinds[i % kinds.length])
 }
 
+export function rest(i: number, count: number) {
+  return { radius: RING * LANE, angle: -Math.PI / 2 + (2 * Math.PI * i) / count }
+}
+
 function paint(ctx: CanvasRenderingContext2D, kinds: Kind[], time: number, calm: boolean, reduced: boolean) {
   const s = getComputedStyle(document.documentElement)
   const colour = { working: s.getPropertyValue('--working').trim(), needs: s.getPropertyValue('--signal').trim() }
   ctx.clearRect(0, 0, SIZE, SIZE)
   const period = beat()
   kinds.forEach((kind, i) => {
-    const base = (2 * Math.PI * i) / kinds.length
     ctx.fillStyle = colour[kind]
-    const resting = calm || reduced
-    for (let k = resting ? 0 : TAIL - 1; k >= 0; k--) {
+    if (calm) {
+      const p = rest(i, kinds.length)
+      ctx.globalAlpha = reduced ? 1 : pulse(time)
+      ctx.beginPath()
+      ctx.arc(SIZE / 2 + Math.cos(p.angle) * p.radius, SIZE / 2 + Math.sin(p.angle) * p.radius, REST_DOT, 0, 2 * Math.PI)
+      ctx.fill()
+      return
+    }
+    const base = (2 * Math.PI * i) / kinds.length
+    for (let k = reduced ? 0 : TAIL - 1; k >= 0; k--) {
       const t = time / period - k * TAIL_STEP
-      const p = at(resting ? IN : t - Math.floor(t), kind)
+      const p = at(reduced ? IN : t - Math.floor(t), kind)
       const alpha = 1 - k / TAIL
-      ctx.globalAlpha = calm && !reduced ? pulse(time) : alpha
+      ctx.globalAlpha = alpha
       ctx.beginPath()
       ctx.arc(SIZE / 2 + Math.cos(base + p.angle) * p.radius, SIZE / 2 + Math.sin(base + p.angle) * p.radius, k === 0 ? 1.3 : 1.3 * alpha, 0, 2 * Math.PI)
       ctx.fill()
