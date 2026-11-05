@@ -2,7 +2,7 @@
 
 ### Requirement: Exploring section
 
-The right-hand panel of the Issues view SHALL show an Exploring section under Running and the queue when `GET /api/explore` lists any session, and nothing otherwise. It SHALL have a row per session with the issue number when there is one, the title or "New exploration" when empty, the count of unfiled drafts when above zero, a working mark while `busy`, and the cost. The page SHALL load the list on mount and after a session is begun, hidden, closed or gets its parent, so a browser refresh lists the open sessions again. Choosing a row SHALL open that session's Explore dialog, on `/api/issues/{n}/explore` when it has a number and `/api/explore/{key}` otherwise. Rows and labels SHALL follow `docs/design`.
+The right-hand panel of the Issues view SHALL show an Exploring section under Running and the queue in the Issues view only, not in the Agents view. It SHALL read "Nothing exploring." when `GET /api/explore` lists no session, and otherwise have a row per session with the issue number when there is one, the title or "New exploration" when empty, the count of unfiled drafts when above zero, a working mark while `busy`, and the cost. The page SHALL load the list on mount and after a session is begun, hidden, closed or gets its parent, so a browser refresh lists the open sessions again. Choosing a row SHALL open that session's Explore dialog, on `/api/issues/{n}/explore` when it has a number and `/api/explore/{key}` otherwise. Rows and labels SHALL follow `docs/design`.
 
 #### Scenario: Rows after a refresh
 - **WHEN** two sessions are open and the page is reloaded
@@ -14,7 +14,7 @@ The right-hand panel of the Issues view SHALL show an Exploring section under Ru
 
 #### Scenario: None open
 - **WHEN** no session is open
-- **THEN** the panel has no Exploring section
+- **THEN** the Exploring section reads "Nothing exploring."
 
 ### Requirement: Hiding the Explore dialog
 

@@ -174,7 +174,7 @@ it('lists the open sessions, opens one from its row and keeps it listed when hid
     return {}
   })
   render(<App />)
-  const rows = (await screen.findAllByRole('region', { name: 'Exploring' }))[1]
+  const rows = await screen.findByRole('region', { name: 'Exploring' })
   fireEvent.click(within(rows).getByRole('button', { name: /Plan big features/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Explore' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Hide' }))
@@ -201,7 +201,7 @@ it('cancels the discard confirmation on Escape and keeps the dialog and session'
     return {}
   })
   render(<App />)
-  const rows = (await screen.findAllByRole('region', { name: 'Exploring' }))[1]
+  const rows = await screen.findByRole('region', { name: 'Exploring' })
   fireEvent.click(within(rows).getByRole('button', { name: /Plan big features/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Explore' })
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }))

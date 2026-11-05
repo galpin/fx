@@ -10,6 +10,7 @@ import { Dialog, dialogBox, Scrim, tool, Views } from '@/components/Controls'
 import { Issues } from '@/components/Issues'
 import { Running } from '@/components/Running'
 import { Terminal } from '@/components/Terminal'
+import { Exploring } from '@/components/Exploring'
 import { useSessions, type Summary } from '@/lib/explore'
 import { useEvents } from '@/lib/events'
 import { inQueue, useIssues } from '@/lib/issues'
@@ -230,8 +231,6 @@ export function App() {
       onSelect={setPicked}
       onLimit={setLimit}
       onResume={resume}
-      sessions={sessions}
-      onOpenSession={openSession}
     />
   )
 
@@ -284,6 +283,7 @@ export function App() {
               className="box-border flex min-w-0 max-w-[340px] flex-[1_1_280px] flex-col gap-2 border-l border-input bg-muted px-3 pb-4 pt-4 @min-[1020px]:sticky @min-[1020px]:top-0 @min-[1020px]:h-[100cqh] @min-[1020px]:self-start @min-[1020px]:overflow-auto"
             >
               {panel(true)}
+              <Exploring sessions={sessions} onOpen={openSession} />
             </aside>
           </div>
         </section>

@@ -2,6 +2,7 @@ import { useLayoutEffect, type ReactNode } from 'react'
 import type { StoryDefault } from '@ladle/react'
 import { AddedList, CommandBar, type Added } from '@/components/CommandBar'
 import { Breakdown } from '@/components/Breakdown'
+import { Exploring } from '@/components/Exploring'
 import { ExploreChat } from '@/components/ExploreChat'
 import { Activity } from '@/components/Activity'
 import { AgentPanel } from '@/components/AgentPanel'
@@ -22,7 +23,7 @@ const nothing = () => {}
 const ok = async () => true
 
 const panel = (queueOpen: boolean, live = runs, queued = queue) => (
-  <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} sessions={sessions} onOpenSession={nothing} />
+  <Running runs={live} queue={queued} titles={titles} partOf={new Map([[15, 14]])} limit={2} running={live.length ? 1 : 0} selected={15} queueOpen={queueOpen} onSelect={nothing} onLimit={nothing} onResume={nothing} />
 )
 
 const controls = (shellUnseen: boolean, shellOpen = false, repo = 'galpin/factory') => (
@@ -172,7 +173,7 @@ export const SpecTab = () => specTab('w-full')
 
 export const SpecTabNarrow = () => specTab('w-[360px]')
 
-export const RunningAndQueue = () => <div className="flex w-[320px] flex-col gap-2 rounded-lg border border-input bg-muted px-3 py-4">{panel(true)}</div>
+export const RunningAndQueue = () => <div className="flex w-[320px] flex-col gap-2 rounded-lg border border-input bg-muted px-3 py-4">{panel(true)}<Exploring sessions={sessions} onOpen={nothing} /></div>
 
 export const AgentPanelAtEachStop = () => (
   <div className="flex flex-wrap items-start gap-4">
