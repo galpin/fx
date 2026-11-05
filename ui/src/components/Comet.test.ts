@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { at, beat, particles, pulse } from '@/components/Comet'
+import { at, beat, particles, pulse, rest } from '@/components/Comet'
 
 test('the beat is 4.8s', () => {
   expect(beat()).toBe(4800)
@@ -30,4 +30,11 @@ test('there are at least 3 particles, repeating the kinds with needs-you first',
   expect(particles(1, 0)).toEqual(['working', 'working', 'working'])
   expect(particles(1, 1)).toEqual(['needs', 'working', 'needs'])
   expect(particles(3, 2)).toEqual(['needs', 'needs', 'working', 'working', 'working'])
+})
+
+test('resting needs-you particles sit on the lane, evenly spaced and the first at the top', () => {
+  expect(rest(0, 3).radius).toBeCloseTo(5 * 0.75)
+  expect(rest(0, 3).angle).toBeCloseTo(-Math.PI / 2)
+  expect(rest(1, 3).angle - rest(0, 3).angle).toBeCloseTo((2 * Math.PI) / 3)
+  expect(rest(1, 4).angle).toBeCloseTo(0)
 })
