@@ -694,3 +694,15 @@ The reader SHALL show a Yolo action beside Queue and Triage on an open issue tha
 #### Scenario: A live change
 - **WHEN** #12 has a live change
 - **THEN** the reader shows no Yolo action
+
+### Requirement: The tab title names the project
+
+The UI SHALL set the browser tab title to the project's repo name followed by " - fx", using the same `repo` value the project button shows. While the repo name is not known, the title SHALL be "fx".
+
+#### Scenario: The project has loaded
+- **WHEN** the UI has loaded the project `galpin/factory`
+- **THEN** the tab title is "galpin/factory - fx"
+
+#### Scenario: The project has not loaded
+- **WHEN** the repo name is not yet known
+- **THEN** the tab title is "fx"
