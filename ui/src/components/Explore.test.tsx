@@ -8,16 +8,19 @@ import { explore, exploreDraft, exploreFiled } from '@/lib/fixtures'
 vi.mock('@/lib/api', () => ({
   api: (path: string, method?: string) => {
     mocked.calls.push(`${method ?? 'GET'} ${path}`)
+    if (method === 'POST') return mocked.refuse ? Promise.reject(new Error(mocked.refuse)) : (mocked.onFile?.(), Promise.resolve({}))
     return mocked.gone ? Promise.reject(new Error('issues/140/explore: 404')) : Promise.resolve(mocked.state)
   },
 }))
 vi.mock('@/components/Terminal', () => ({ Terminal: () => null }))
 
-const mocked = vi.hoisted(() => ({ state: null as unknown, gone: false, calls: [] as string[] }))
+const mocked = vi.hoisted(() => ({ state: null as unknown, gone: false, calls: [] as string[], refuse: '', onFile: null as null | (() => void) }))
 
 afterEach(() => {
   cleanup()
   mocked.gone = false
+  mocked.refuse = ''
+  mocked.onFile = null
   mocked.calls = []
 })
 
@@ -27,7 +30,7 @@ const open = async (state: typeof explore) => {
   mocked.state = state
   const onClose = vi.fn(async () => true)
   const onSend = vi.fn(async () => true)
-  render(<Explore route="issues/140/explore" title="Plan big features" onSend={onSend} onClose={onClose} />)
+  render(<Explore route="issues/140/explore" title="Plan big features" url="https://github.com/o/r/issues/140" onSend={onSend} onClose={onClose} />)
   await screen.findByText('explorer · claude/sonnet · $0.52')
   return { onClose, onSend }
 }
@@ -39,6 +42,40 @@ it('counts the unfiled drafts on File and triage, which posts to /file', async (
   expect(screen.getByText('3 drafts')).toBeTruthy()
   fireEvent.click(file)
   await waitFor(() => expect(mocked.calls).toContain('POST issues/140/explore/file'))
+})
+
+const file = (state: typeof explore, result: Partial<typeof explore>) => {
+  mocked.onFile = () => {
+    mocked.state = { ...state, ...result }
+  }
+}
+
+it('says how many issues were filed, links them and keeps the workspace open', async () => {
+  const { onClose } = await open(explore)
+  const filed = { id: '#160', number: 160, title: 'New one', state: 'waiting', readOnly: false, edited: false, removed: false }
+  file(explore, { next: [], filed: [...explore.filed, filed], messages: [...explore.messages, { from: 'factory', text: 'd1 is now #160.' }] })
+  fireEvent.click(screen.getByRole('button', { name: 'File and triage 3 issues' }))
+  const status = (await screen.findByText(/Filed 1 issue/)).closest('[role=status]') as HTMLElement
+  expect(status.textContent).toContain('Filed 1 issue')
+  expect(status.textContent).toContain('carry on with the chat or close it')
+  expect(within(status).getByRole('link', { name: '#160' }).getAttribute('href')).toBe('https://github.com/o/r/issues/160')
+  expect(screen.getByRole('dialog', { name: 'Explore' })).toBeTruthy()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+it('shows why a filing stopped', async () => {
+  await open(explore)
+  file(explore, { next: [], messages: [...explore.messages, { from: 'factory', text: 'Filing stopped: gh failed' }] })
+  fireEvent.click(screen.getByRole('button', { name: 'File and triage 3 issues' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Filing stopped: gh failed')
+  expect(screen.queryByText(/Filed/)).toBeNull()
+})
+
+it('shows the error when the file request is refused', async () => {
+  await open(explore)
+  mocked.refuse = 'the explorer is busy'
+  fireEvent.click(screen.getByRole('button', { name: 'File and triage 3 issues' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('the explorer is busy')
 })
 
 it('disables File and triage while the explorer is busy', async () => {
