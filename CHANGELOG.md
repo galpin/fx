@@ -41,6 +41,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Fixed
 
+- In the web UI, the agent panel shows its buttons again soon after a stopped change is let go by its process, in place of waiting up to a minute for the next reload. The page reloads every 3 seconds while a change is held at a stop. (#228)
 - Triage no longer stops when the triager writes `"reason": null` for a ready, needs-info or not-planned issue; a null reason is read as no reason. (#220)
 - `fx init` renames an old `fx: split` label to `fx: parent`, as it renames `fx: shaping`, so issues that carry it keep their stage, in place of creating an empty `fx: parent` beside it. (#210)
 - `fx merge` waits and retries when GitHub refuses a merge while the pull request is still a draft or otherwise not yet settled, so a pull request GitHub later accepts merges without a rerun. A refusal that never settles names the status GitHub last reported. (#191)
