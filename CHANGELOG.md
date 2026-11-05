@@ -26,6 +26,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Changed
 
+- In the web UI, the Agents tab particle mark, when no agent is working and a change needs you, rests one orange particle per change, at least three, evenly spaced on a ring instead of gathered into a smudge at the centre. (#218)
 - In the web UI, the Agents tab particle mark rests nearly still when no agent is working and only orange needs-you particles pulse every 2.2s, and it moves more gently while agents work, on a steady 4.8s beat. (#201)
 - In the web UI, the Issues backlog keeps queued and running issues, marked with their place in the queue or their stage, instead of hiding them until they finish. (#195)
 - In the web UI, the project mark no longer shows a dot for new events or unseen shell output. The project menu opens lower, over the Running card on Agents (which fades while it is open) and inside the Backlog column on Issues. (#193)

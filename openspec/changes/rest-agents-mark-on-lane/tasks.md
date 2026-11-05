@@ -6,6 +6,6 @@
 
 ## 2. Docs and story
 
-- [ ] 2.1 Update the Floating groups line in `docs/design/README.md` (calm and reduced-motion clauses).
-- [ ] 2.2 Update the `CometNeedsYou` caption in `ui/src/stories/Panels.stories.tsx`.
+- [x] 2.1 Update the Floating groups line in `docs/design/README.md` (calm and reduced-motion clauses).
+- [x] 2.2 Update the `CometNeedsYou` caption in `ui/src/stories/Panels.stories.tsx`.
 - [ ] 2.3 Run `openspec validate rest-agents-mark-on-lane --strict` and the ui tests.
