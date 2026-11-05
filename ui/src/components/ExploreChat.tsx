@@ -62,18 +62,23 @@ export function ExploreChat({ explore, onSend }: Props) {
           </p>
         )}
       </div>
-      <div className="flex gap-2 border-t border-border px-[max(12px,calc((100%-680px)/2))] py-3">
+      <div className="flex items-end gap-2 border-t border-border px-[max(12px,calc((100%-680px)/2))] py-3">
         <label htmlFor="explore-reply" className="sr-only">
           Reply
         </label>
-        <input
+        <textarea
           id="explore-reply"
+          rows={1}
           value={reply}
           disabled={explore.busy}
           placeholder="Reply"
           onChange={(e) => setReply(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && send()}
-          className="min-h-9 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 text-sm outline-none disabled:opacity-60"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            send()
+          }}
+          className="box-border min-h-9 max-h-40 min-w-0 flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-1.5 text-sm leading-5 outline-none [field-sizing:content] disabled:opacity-60"
         />
         <Button disabled={explore.busy || !reply.trim()} onClick={send} className="text-[13px]">
           Send
