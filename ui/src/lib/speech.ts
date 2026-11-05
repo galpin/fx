@@ -48,6 +48,7 @@ export function useReadAloud(ref: RefObject<HTMLElement | null>, key: string) {
     current.onboundary = current.onend = current.onerror = null
     utterance.current = null
     window.speechSynthesis.cancel()
+    window.speechSynthesis.resume()
     mark(null)
     setState('idle')
   }, [])

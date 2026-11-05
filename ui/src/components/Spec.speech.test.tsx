@@ -75,6 +75,14 @@ it('pauses, resumes and stops', async () => {
   expect(screen.getByLabelText('Read aloud')).toBeTruthy()
 })
 
+it('resumes the engine when stopped while paused', async () => {
+  await start()
+  fireEvent.click(screen.getByLabelText('Pause'))
+  synth.resume.mockClear()
+  fireEvent.click(screen.getByLabelText('Stop'))
+  expect(synth.resume).toHaveBeenCalled()
+})
+
 it('stops when another document is picked', async () => {
   await start()
   act(() => spoken().onboundary!({ charIndex: 0 }))
