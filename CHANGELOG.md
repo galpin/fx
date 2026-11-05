@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- In the web UI, a change that a terminal is driving and that has stopped to ask, approve or merge shows "Waiting for an answer in the terminal (fx go)" in place of its buttons, in the agent panel and the workspace, so it no longer looks broken. The buttons come back once the terminal lets go. (#224)
 - In the web UI, an issue with no live change has a Yolo button that builds it now, skipping triage, the proposal and approval, and a yolo change is marked in Issues, Running and the workspace, and its started line in the activity feed says so. (#205)
 - In the web UI, the Explore chat says when File and triage has finished, with "Filed N issues", a link to each and a note that the chat can carry on or be closed, and shows the reason when filing stops or is refused. (#216)
 - In the Explore chat, the reply box takes several lines: Shift+Enter starts a new line, Enter sends, and the box grows with what you write up to a limit, then scrolls. Pasted line breaks are kept. (#207)

@@ -70,3 +70,30 @@ it('offers no Drop while a command drives the change', () => {
   renderPanel({ ...asking, driven: true, stop: 'approve', detail: null, summary: 'Done' })
   expect(screen.queryByRole('button', { name: 'Drop' })).toBeNull()
 })
+
+const drivenNote = 'Waiting for an answer in the terminal (fx go)'
+
+it.each([
+  ['ask', { stop: 'ask' as const, detail: asking.detail }],
+  ['approve', { stop: 'approve' as const, detail: null, summary: 'Done' }],
+  ['merge', { stop: 'merge' as const, detail: 'feat: add drop' }],
+])('says why a driven %s stop has no buttons', (_, over) => {
+  renderPanel({ ...asking, driven: true, ...over })
+  expect(screen.getByText(drivenNote)).toBeTruthy()
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Open workspace', 'Close'])
+})
+
+it('shows no line for a driven change with no stop', () => {
+  renderPanel({ ...waiting({}), driven: true })
+  expect(screen.queryByText(drivenNote)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull()
+})
+
+it('brings the buttons back once nothing drives the change', () => {
+  const run = { ...asking, driven: true, stop: 'approve' as const, detail: null, summary: 'Done' }
+  const { rerender } = render(<AgentPanel run={run} issue={undefined} onExpand={() => {}} onClose={() => {}} onDecide={() => {}} onResume={() => {}} />)
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  rerender(<AgentPanel run={{ ...run, driven: false }} issue={undefined} onExpand={() => {}} onClose={() => {}} onDecide={() => {}} onResume={() => {}} />)
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+  expect(screen.queryByText(drivenNote)).toBeNull()
+})

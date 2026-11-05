@@ -103,8 +103,12 @@ export function AgentPanel({ run, issue, onExpand, onClose, onDecide, onResume }
 
 type ActionProps = { run: Run; onExpand: () => void; onDecide: Decide; onResume: () => void }
 
+export function DrivenNote() {
+  return <span className="text-[13px] text-muted-foreground">Waiting for an answer in the terminal (fx go)</span>
+}
+
 function Actions({ run, onExpand, onDecide, onResume }: ActionProps) {
-  if (run.driven) return null
+  if (run.driven) return run.stop ? <DrivenNote /> : null
   return <Choices run={run} onExpand={onExpand} onDecide={onDecide} onResume={onResume} />
 }
 

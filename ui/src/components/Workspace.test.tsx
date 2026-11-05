@@ -114,6 +114,25 @@ describe('Workspace', () => {
     expect(screen.queryByRole('tab', { name: 'Question' })).toBeNull()
   })
 
+  it('says why a driven stop has no action button', () => {
+    open(run({ driven: true, stop: 'approve', summary: 'Done' }))
+    expect(screen.getByText('Waiting for an answer in the terminal (fx go)')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  })
+
+  it('shows no line for a driven change with no stop', () => {
+    open(run({ driven: true }))
+    expect(screen.queryByText('Waiting for an answer in the terminal (fx go)')).toBeNull()
+  })
+
+  it('brings the action back once nothing drives the change', () => {
+    const driven = run({ driven: true, stop: 'approve', summary: 'Done' })
+    const { rerender } = render(<Workspace run={driven} issue={undefined} version={0} onCollapse={() => {}} onClose={() => {}} onDecide={() => {}} onResume={() => {}} />)
+    rerender(<Workspace run={{ ...driven, driven: false }} issue={undefined} version={0} onCollapse={() => {}} onClose={() => {}} onDecide={() => {}} onResume={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+    expect(screen.queryByText('Waiting for an answer in the terminal (fx go)')).toBeNull()
+  })
+
   it('shows Changes before anything has changed', () => {
     open(run({ driven: true }))
     fireEvent.click(screen.getByRole('tab', { name: 'Changes' }))

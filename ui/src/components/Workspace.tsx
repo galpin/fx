@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ask, PanelHeader, Status, mainAction, type Decide } from '@/components/AgentPanel'
+import { Ask, DrivenNote, PanelHeader, Status, mainAction, type Decide } from '@/components/AgentPanel'
 import { Changes, summarise, useDiff } from '@/components/Changes'
 import { Spec } from '@/components/Spec'
 import { Terminal } from '@/components/Terminal'
@@ -22,6 +22,7 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
   }
   // The shell starts the first time the tab shows, not for every workspace opened.
   const [shellSeen, setShellSeen] = useState(false)
+  const held = run.driven && run.stop !== null
   const action = run.driven || run.step === 'failed' || tab === 'Question' ? null : run.stop ? mainAction(run) : { label: 'Resume', action: 'resume' }
   const click = (a: string) => {
     if (a === 'approve') {
@@ -89,16 +90,22 @@ export function Workspace({ run, issue, version, onCollapse, onClose, onDecide, 
           </div>
         )}
       </div>
-      {action && (
+      {(action || held) && (
         <div className="flex items-center justify-end gap-4 border-t border-border px-4 py-3">
           {run.pull && (
             <a href={run.pull} target="_blank" rel="noreferrer" className="shrink-0 text-[13px] text-muted-foreground underline decoration-input underline-offset-[3px] hover:text-foreground">
               PR-{run.pull.split('/').pop()}
             </a>
           )}
-          <Button onClick={() => click(action.action)} className="text-[13px]">
-            {action.label}
-          </Button>
+          {held ? (
+            <DrivenNote />
+          ) : (
+            action && (
+              <Button onClick={() => click(action.action)} className="text-[13px]">
+                {action.label}
+              </Button>
+            )
+          )}
         </div>
       )}
     </div>
