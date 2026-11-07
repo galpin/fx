@@ -1,7 +1,7 @@
 use crate::bot::{self, Ended, Job, Report};
 use crate::gh::{self, Issue, Phase};
-use crate::log::{self, Event};
-use crate::report::{Kind, Outcome, Question, Role, Stage, Triage, Verdict};
+use crate::log::{self, Decision, Event};
+use crate::report::{self, Human, Kind, Outcome, Question, Role, Spec, Stage, Triage, Verdict};
 use crate::{Ctx, out, parent, roles};
 use anyhow::{Result, bail};
 use std::fs;
@@ -51,6 +51,9 @@ impl Report for Verdict {
             if title.trim().is_empty() {
                 return Err("`title` must not be blank".into());
             }
+        }
+        if rewrites {
+            report::decided(self.spec, &self.spec_reason, self.human, &self.human_reason)?;
         }
         if self.state == Triage::NeedsInfo && self.questions.is_empty() {
             return Err("needs_info needs at least one question".into());
@@ -323,6 +326,36 @@ fn comment(verdict: &Verdict) -> String {
     if let Some(original) = verdict.duplicate_of {
         lines.extend(["".into(), format!("Duplicate of #{original}.")]);
     }
+    if let (Some(spec), Some(human)) = (verdict.spec, verdict.human) {
+        lines.push(String::new());
+        lines.extend(decision_lines(
+            (spec, &verdict.spec_reason),
+            (human, &verdict.human_reason),
+        ));
+    }
+    lines.extend(["".into(), format!("<sub>factory</sub> {SIGNED}")]);
+    lines.join("\n")
+}
+
+fn decision_lines(
+    (spec, spec_reason): (Spec, &str),
+    (human, human_reason): (Human, &str),
+) -> [String; 2] {
+    [
+        format!("spec: {} ({})", spec.name(), spec_reason.trim()),
+        format!("human: {} ({})", human.name(), human_reason.trim()),
+    ]
+}
+
+pub fn judged_comment(decision: &Decision) -> String {
+    let mut lines = vec!["**Review needed**".to_string(), String::new()];
+    lines.extend(decision_lines(
+        (decision.spec, &decision.spec_reason),
+        (decision.human, &decision.human_reason),
+    ));
+    if !decision.floors.is_empty() {
+        lines.push(format!("floors: {}", decision.floors.join(", ")));
+    }
     lines.extend(["".into(), format!("<sub>factory</sub> {SIGNED}")]);
     lines.join("\n")
 }
@@ -539,6 +572,10 @@ mod tests {
             reason: String::new(),
             duplicate_of: None,
             title: None,
+            spec: Some(Spec::No),
+            spec_reason: "copy only".into(),
+            human: Some(Human::None),
+            human_reason: "a few lines".into(),
         }
     }
 
@@ -573,6 +610,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(link(&issue), "https://ghe.example.com/acme/app/issues/9");
+    }
+
+    #[test]
+    fn a_ready_verdict_needs_a_reason_for_each_decision() {
+        let formatted = "<!-- fx:issue v1 bug -->\n## Summary";
+        let mut ready = Verdict {
+            body: Some(formatted.into()),
+            ..blank_verdict(Triage::Ready)
+        };
+        assert!(ready.check().is_ok());
+        ready.human_reason = " ".into();
+        assert!(ready.check().is_err());
+        ready.human_reason = "tiny".into();
+        ready.spec = None;
+        assert!(ready.check().is_err());
+        assert!(blank_verdict(Triage::NotPlanned).check().is_ok());
     }
 
     #[test]

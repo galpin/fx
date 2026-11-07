@@ -1,5 +1,6 @@
 use crate::bot::{self, Ended, Job, Report};
 use crate::change::{self, Change, Next};
+use crate::gate;
 use crate::gh::{self, Issue, Phase};
 use crate::git::{self, git};
 use crate::log::{self, ESTIMATE_METHOD, Estimate, Event, Log};
@@ -54,7 +55,7 @@ impl Report for reports::Step {
 
 impl Report for reports::Review {
     fn check(&self) -> Result<(), String> {
-        Ok(())
+        reports::decided(self.spec, &self.spec_reason, self.human, &self.human_reason)
     }
 
     fn ended(&self) -> Ended {
@@ -974,8 +975,38 @@ impl Steps<'_> {
                 0 => out::done("review found nothing to change"),
                 n => out::waiting(&format!("review found {n} thing(s) to change")),
             }
+            self.judge(&review)?;
         }
         Ok(true)
+    }
+
+    // Records the decision for the log and the issue only; no step reads it.
+    fn judge(&self, review: &reports::Review) -> Result<()> {
+        if let Err(e) = self.record_judgement(review) {
+            out::failed(&format!(
+                "could not record the decision on #{}: {e:#}",
+                self.number
+            ));
+        }
+        Ok(())
+    }
+
+    fn record_judgement(&self, review: &reports::Review) -> Result<()> {
+        let range = format!("{}...HEAD", self.change.base);
+        let numstat = git(&self.worktree(), &["diff", "--numstat", &range])?;
+        let floors = gate::floors(&numstat, self.ctx.settings.settings.limits);
+        let prior = log::triaged(&self.ctx.log.events(self.number)?);
+        let Some(decision) = gate::settle(prior.as_ref(), review, floors) else {
+            return Ok(());
+        };
+        let comment = triage::judged_comment(&decision);
+        self.ctx
+            .log
+            .append(self.number, Event::Judged { decision })?;
+        if let Err(e) = self.ctx.gh.comment(self.number, &comment) {
+            out::failed(&format!("could not comment on #{}: {e:#}", self.number));
+        }
+        Ok(())
     }
 
     fn lead(&self, trouble: &str) -> Result<bool> {

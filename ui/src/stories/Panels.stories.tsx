@@ -201,7 +201,7 @@ fx go 30
 export const IssueReader = () => (
   <div className="flex h-[720px] overflow-auto rounded-lg border border-input [container-type:size]">
     <Issues
-      issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31), yolo: true }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true, yolo: r.yolo }))]}
+      issues={[issue(30, { title: titles.get(30), body, labels: [{ name: 'enhancement' }, { name: 'fx: needs info' }] }), issue(31, { title: titles.get(31), yolo: true, decision: { spec: 'no', spec_reason: 'Copy only.', human: 'merge', human_reason: 'It touches package.json.', floors: ['ui/package.json'] } }), ...runs.map((r) => issue(r.number, { title: titles.get(r.number), live: true, yolo: r.yolo }))]}
       runs={runs}
       selected={30}
       onSelect={nothing}

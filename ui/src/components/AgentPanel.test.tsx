@@ -18,6 +18,7 @@ const asking: Run = {
   detail: { question: 'Which way?', options: ['Left', 'Right'], recommended: 'Right' },
   driven: false,
   yolo: false,
+  decision: null,
   attempts: [],
   usd: 0,
 }

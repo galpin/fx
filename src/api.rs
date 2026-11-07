@@ -335,6 +335,7 @@ fn list(ctx: &Ctx) -> Result<Value> {
         row["phase"] = json!(issue.phase().map(Phase::name));
         row["live"] = json!(log::live(history));
         row["yolo"] = json!(yolo(history));
+        row["decision"] = json!(log::decision(history));
         row["questions"] = json!(if issue.phase() == Some(Phase::NeedsInfo) {
             latest_questions(history)
         } else {
@@ -471,6 +472,7 @@ fn runs(driver: &Arc<Driver>) -> Result<Value> {
                 "detail": detail,
                 "driven": driver.driving(number),
                 "yolo": yolo(&events),
+                "decision": log::decision(&events),
                 "attempts": attempts(&records[since..]),
                 "usd": usd,
             }),

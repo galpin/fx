@@ -604,7 +604,9 @@ Settings belong to the repository. Three files layer over factory's defaults, an
   },
   "limits": {
     "fixes": 2,                        // fix steps for a failing check, the last on strong
-    "lead_steps": 6                    // lead calls that may run a step
+    "lead_steps": 6,                   // lead calls that may run a step
+    "files": 20,                       // changed files above which a change needs at least a merge review
+    "lines": 600                       // changed lines (added plus removed) above which it does
   }
 }
 ```

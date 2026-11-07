@@ -63,6 +63,10 @@ Propose a new title only for a `ready` or `needs_info` issue whose title is uncl
 
 A new title says in plain words what the issue is about. It guesses no cause and doesn't state a verdict or the fix. factory keeps the reporter's title at the top of the Original issue section, so leave it out of the body.
 
+## Review needed
+
+For a `ready` or `needs_info` issue, report `spec`, `human` and a reason for each, as the `review-required` skill defines. You have no diff, so judge from the issue and the code it points at. factory applies its own floors later; don't apply them here.
+
 ## Notes for the proposer
 
 In `notes`, give the proposer a head start: the path you traced with file paths, related issues and commits, and facts and guesses kept apart. Plain text, short.

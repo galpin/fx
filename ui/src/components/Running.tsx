@@ -1,6 +1,7 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { ReviewNeeded } from '@/components/ReviewNeeded'
 import { Label } from '@/components/Label'
 import type { Issue } from '@/lib/issues'
 import { dot, LANES, stateOf, working as isWorking, type Run } from '@/lib/runs'
@@ -76,6 +77,7 @@ export function Running({ runs, queue, titles, partOf, limit, running, selected,
                     ))}
                     <span className="whitespace-nowrap text-right text-xs text-muted-foreground">{stateOf(r)}</span>
                   </span>
+                  <ReviewNeeded decision={r.decision} compact />
                 </button>
                 {!r.driven && !r.stop && r.step !== 'failed' && (
                   <div className="flex justify-end px-2 pb-2">

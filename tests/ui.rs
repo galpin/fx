@@ -155,13 +155,15 @@ fn lists_issues_in_standing_order_and_queues_them() {
     sandbox.script(json!([]));
     std::fs::write(
         sandbox.home.join("events.jsonl"),
-        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"judged\",\"spec\":\"no\",\"spec_reason\":\"copy\",\"human\":\"merge\",\"human_reason\":\"wide\",\"floors\":[\"Cargo.toml\"]}\n",
     )
     .unwrap();
     let (_fx, base, token) = ui(&sandbox);
     let http = agent();
     let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
 
+    let (_, runs) = call("GET", "/api/runs");
+    assert_eq!(runs["runs"][0]["decision"]["human"], "merge");
     let (_, issues) = call("GET", "/api/issues");
     assert_eq!(issues["repo"], "test/app");
     let numbers: Vec<u64> = issues["issues"]
@@ -174,6 +176,8 @@ fn lists_issues_in_standing_order_and_queues_them() {
     let twelve = &issues["issues"][3];
     assert_eq!(twelve["standing"], "in_flight");
     assert_eq!(twelve["live"], true);
+    assert_eq!(twelve["decision"]["floors"], json!(["Cargo.toml"]));
+    assert_eq!(issues["issues"][0]["decision"], json!(null));
     assert_eq!(issues["issues"][0]["phase"], "queued");
 
     let (status, _) = call("POST", "/api/issues/18/queue");
@@ -245,7 +249,7 @@ fn drives_a_queued_issue_to_its_approval_stop() {
         {
             "when": "You are factory's triager",
             "reply": report(json!({
-                "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+                "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "A retry sends twice.",
                 "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
             }))
         },
@@ -788,7 +792,7 @@ fn triages_an_issue_without_queuing_it() {
     sandbox.script(json!([{
         "when": "You are factory's triager",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "A retry sends twice.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
         }))
     }]));
@@ -841,7 +845,7 @@ fn lists_a_needs_info_issues_questions_and_posts_the_answers_as_one_comment() {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #12",
         "reply": report(json!({
-            "state": "needs_info", "kind": "bug", "summary": "Which page crashes?",
+            "state": "needs_info", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Which page crashes?",
             "questions": [
                 { "question": "Which page?", "options": ["login", "home"], "recommended": "login" },
                 { "question": "What did you see?" }
@@ -1303,7 +1307,7 @@ fn triaged_ready() -> serde_json::Value {
     json!({
         "when": "You are factory's triager",
         "reply": report(json!({
-            "state": "ready", "kind": "feature", "summary": "Clear.",
+            "state": "ready", "kind": "feature", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Clear.",
             "body": "<!-- fx:issue v1 feature -->\n## Summary\nClear."
         }))
     })

@@ -84,6 +84,56 @@ pub enum Triage {
     NotPlanned,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Spec {
+    Yes,
+    No,
+}
+
+impl Spec {
+    pub fn name(self) -> &'static str {
+        match self {
+            Spec::Yes => "yes",
+            Spec::No => "no",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum Human {
+    None,
+    Merge,
+    Full,
+}
+
+impl Human {
+    pub fn name(self) -> &'static str {
+        match self {
+            Human::None => "none",
+            Human::Merge => "merge",
+            Human::Full => "full",
+        }
+    }
+}
+
+// A bot's report must carry the whole decision: both values and a reason for each.
+pub fn decided(
+    spec: Option<Spec>,
+    spec_reason: &str,
+    human: Option<Human>,
+    human_reason: &str,
+) -> Result<(), String> {
+    if spec.is_none() || human.is_none() {
+        return Err("`spec` and `human` are required".into());
+    }
+    if spec_reason.trim().is_empty() || human_reason.trim().is_empty() {
+        return Err("`spec_reason` and `human_reason` must not be blank".into());
+    }
+    Ok(())
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Verdict {
     pub state: Triage,
@@ -101,6 +151,14 @@ pub struct Verdict {
     pub duplicate_of: Option<u64>,
     #[serde(default)]
     pub title: Option<String>,
+    #[serde(default)]
+    pub spec: Option<Spec>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub spec_reason: String,
+    #[serde(default)]
+    pub human: Option<Human>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub human_reason: String,
 }
 
 fn null_as_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
@@ -179,6 +237,14 @@ pub struct Review {
     pub summary: String,
     #[serde(default)]
     pub findings: Vec<Finding>,
+    #[serde(default)]
+    pub spec: Option<Spec>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub spec_reason: String,
+    #[serde(default)]
+    pub human: Option<Human>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub human_reason: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -238,6 +304,18 @@ mod tests {
         let null_reason = r#"{"state":"ready","kind":"bug","summary":"s","reason":null}"#;
         let verdict: Verdict = serde_json::from_str(null_reason).unwrap();
         assert!(verdict.reason.is_empty());
+    }
+
+    #[test]
+    fn a_decision_needs_both_values_and_both_reasons() {
+        assert!(decided(Some(Spec::No), "copy", Some(Human::None), "tiny").is_ok());
+        assert!(decided(None, "copy", Some(Human::None), "tiny").is_err());
+        assert!(decided(Some(Spec::No), "copy", Some(Human::None), " ").is_err());
+    }
+
+    #[test]
+    fn human_orders_none_merge_full() {
+        assert!(Human::None < Human::Merge && Human::Merge < Human::Full);
     }
 
     #[test]
