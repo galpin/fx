@@ -355,10 +355,9 @@ fn read_lines<T: for<'de> Deserialize<'de>>(
     Ok(out)
 }
 
-// The issue's current decision: the latest `judged` event, else its latest verdict's.
-pub fn decision(events: &[Event]) -> Option<Decision> {
+// The decision triage made: the issue's latest verdict that carries one.
+pub fn triaged(events: &[Event]) -> Option<Decision> {
     events.iter().rev().find_map(|e| match e {
-        Event::Judged { decision } => Some(decision.clone()),
         Event::Triaged { verdict, .. } => Some(Decision {
             spec: verdict.spec?,
             spec_reason: verdict.spec_reason.clone(),
@@ -368,6 +367,19 @@ pub fn decision(events: &[Event]) -> Option<Decision> {
         }),
         _ => None,
     })
+}
+
+// The issue's current decision: the latest `judged` event of its latest change, else triage's.
+pub fn decision(events: &[Event]) -> Option<Decision> {
+    let start = events
+        .iter()
+        .rposition(|e| matches!(e, Event::Started { .. }))
+        .unwrap_or(0);
+    let judged = events[start..].iter().rev().find_map(|e| match e {
+        Event::Judged { decision } => Some(decision.clone()),
+        _ => None,
+    });
+    judged.or_else(|| triaged(events))
 }
 
 // The events of the issue's latest change, from its `Started` on; empty when it has none.
@@ -443,8 +455,11 @@ mod tests {
         assert!(triaged.floors.is_empty());
         let events = [verdict(Some(Human::Merge)), judged.clone()];
         assert_eq!(decision(&events).unwrap().human, Human::Full);
-        let events = [judged, verdict(Some(Human::None))];
+        let events = [judged.clone(), verdict(Some(Human::None))];
         assert_eq!(decision(&events).unwrap().human, Human::None);
+        let events = [judged, started(), verdict(Some(Human::None))];
+        assert_eq!(decision(&events).unwrap().human, Human::None);
+        assert_eq!(triaged(&events).unwrap().human, Human::None);
     }
 
     #[test]

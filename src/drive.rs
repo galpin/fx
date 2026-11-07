@@ -982,10 +982,20 @@ impl Steps<'_> {
 
     // Records the decision for the log and the issue only; no step reads it.
     fn judge(&self, review: &reports::Review) -> Result<()> {
+        if let Err(e) = self.record_judgement(review) {
+            out::failed(&format!(
+                "could not record the decision on #{}: {e:#}",
+                self.number
+            ));
+        }
+        Ok(())
+    }
+
+    fn record_judgement(&self, review: &reports::Review) -> Result<()> {
         let range = format!("{}...HEAD", self.change.base);
         let numstat = git(&self.worktree(), &["diff", "--numstat", &range])?;
         let floors = gate::floors(&numstat, self.ctx.settings.settings.limits);
-        let prior = log::decision(&self.ctx.log.events(self.number)?);
+        let prior = log::triaged(&self.ctx.log.events(self.number)?);
         let Some(decision) = gate::settle(prior.as_ref(), review, floors) else {
             return Ok(());
         };
