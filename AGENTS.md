@@ -27,7 +27,7 @@ The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follo
 
 ## How we work
 
-- **OpenSpec for every change.** Propose under `openspec/changes/<name>/` (proposal, design when needed, tasks, spec deltas), implement, then archive with `openspec archive <name> -y` once merged.
+- **OpenSpec for every change**, unless the review gate decided the change needs no spec. Propose under `openspec/changes/<name>/` (proposal, design when needed, tasks, spec deltas), implement, then archive with `openspec archive <name> -y` once merged. The gate's decision is the `spec:` line in the issue's latest fx comment, the review's if there is one, else triage's. `fx show <n> --json` returns the comments. `spec: no` means no spec is needed. In shadow mode, fx does not act on the decision yet, so you follow it yourself.
 - **Conventional Commits** for every commit: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, with a scope when one fits.
 - **Changelog.** A user-visible `feat`, `fix` or `perf` change, and any breaking change, adds one line to `Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the same change that is merged. Put the line under Added, Changed, Fixed or Removed, write it for people who use `fx`, and end it with the issue number, such as `(#42)`. `docs`, `test`, `refactor` and `chore` changes need no entry unless they change behaviour.
 - **Before a change is committed,** run these pstack skills over its diff and act on what they find:
