@@ -80,6 +80,8 @@ pub enum Event {
         findings: Vec<Finding>,
         #[serde(default)]
         resolutions: Vec<Resolution>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        head: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tokens: Option<Tokens>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -686,6 +688,7 @@ mod tests {
             model_id: None,
             findings: Vec::new(),
             resolutions: Vec::new(),
+            head: String::new(),
         };
         log.end_attempt(ended, cost).unwrap();
         let text = fs::read_to_string(home.join("costs.jsonl")).unwrap();
@@ -693,6 +696,29 @@ mod tests {
         assert!(!FX.is_empty());
         assert_eq!(line["fx"], FX);
         fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn a_head_is_kept_only_when_there_is_one() {
+        let ended = |head: &str| Event::AttemptEnded {
+            attempt: 1,
+            outcome: Outcome::Done,
+            summary: "s".into(),
+            usd: 0.0,
+            secs: 1,
+            fx: String::new(),
+            findings: Vec::new(),
+            resolutions: Vec::new(),
+            head: head.into(),
+            tokens: None,
+            model_id: None,
+        };
+        let line = |e: &Event| serde_json::to_value(e).unwrap();
+        assert_eq!(line(&ended("abc"))["head"], "abc");
+        assert!(line(&ended(""))["head"].is_null());
+        let old = r#"{"type":"attempt_ended","attempt":1,"outcome":"done","summary":"s","usd":0.5,"secs":1}"#;
+        let event: Event = serde_json::from_str(old).unwrap();
+        assert!(matches!(event, Event::AttemptEnded { head, .. } if head.is_empty()));
     }
 
     #[test]

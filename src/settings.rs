@@ -17,6 +17,8 @@ pub struct Settings {
     pub verify: Option<String>,
     #[serde(rename = "fxSkill")]
     pub fx_skill: Option<String>,
+    #[serde(rename = "keepAttempts")]
+    pub keep_attempts: bool,
     pub roles: BTreeMap<Role, RoleSettings>,
     pub checkpoints: Checkpoints,
     pub agents: BTreeMap<String, Agent>,
@@ -138,6 +140,7 @@ fn defaults() -> Value {
         "checks": {},
         "verify": null,
         "fxSkill": null,
+        "keepAttempts": true,
         "roles": role_defaults(),
         "checkpoints": "none",
         "limit": 2,

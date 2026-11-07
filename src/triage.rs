@@ -101,6 +101,7 @@ pub fn triage(ctx: &Ctx, number: u64) -> Result<Verdict> {
         tier: bot::tier(ctx, Role::Triager),
         cwd: &ctx.project.root,
         prompt,
+        commit: None,
     };
     let verdict = bot::run::<Verdict>(ctx, job)?.map_err(anyhow::Error::msg)?;
     let new_title = retitle(&verdict, &issue.title);

@@ -865,6 +865,7 @@ fn run(
         tier,
         cwd: &ctx.project.root,
         prompt,
+        commit: None,
     };
     let attempt = bot::next_attempt(ctx, job.issue)?;
     bot::end_attempt(ctx, &job, attempt, model, started, ended, &spent)

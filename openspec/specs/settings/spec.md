@@ -15,7 +15,7 @@ Settings SHALL come from factory's defaults, then `.factory/settings.jsonc` in t
 
 ### Requirement: Known keys only
 
-The keys SHALL be `setup`, `checks`, `verify`, `fxSkill`, `roles`, `checkpoints`, `agents`, `tiers` and `limits`. An unknown key SHALL be an error naming its file.
+The keys SHALL be `setup`, `checks`, `verify`, `fxSkill`, `keepAttempts`, `roles`, `checkpoints`, `agents`, `tiers` and `limits`. An unknown key SHALL be an error naming its file.
 
 #### Scenario: A typo
 - **WHEN** a settings file holds the key `chekcs`
@@ -92,3 +92,11 @@ When settings load, each role's skills SHALL include every bundled skill its pro
 #### Scenario: A limit of zero
 - **WHEN** a file sets `limits.fixes` to 0
 - **THEN** every command fails, naming `limits.fixes`
+
+### Requirement: Keeping attempts
+
+`keepAttempts` SHALL be a boolean, `true` by default. When `true`, factory records and pins the commit of each propose, build and fix attempt; when `false` it does neither.
+
+#### Scenario: Default
+- **WHEN** no settings file sets `keepAttempts`
+- **THEN** `fx settings` shows `true`, marked as factory's

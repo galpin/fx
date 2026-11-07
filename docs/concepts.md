@@ -505,6 +505,7 @@ Everything that happens is an **event**, appended to one log: `~/.factory/events
 - **A person's decisions are events.** Approving, revising, going on, answering and resuming a failed change (`resumed`, with the person's notes) are each logged, so the state folds from the log alone.
 - **Labels are written from it.** Labels show a person's decisions on GitHub. When factory reads a label a person changed, it records that as an event, so the log stays complete.
 - **The cost ledger is a view of it.** Every cost is an event too. The ledger repeats them in a flat shape that suits analysis, and can be rebuilt from the log. The `attempt_ended` event carries the same `fx` build as its ledger line.
+- **Each committing attempt is kept.** When a propose, build or fix attempt makes a commit, its `attempt_ended` event records it as `head`, and fx pins it with the local ref `refs/fx/<n>/<attempt>`, so `git gc` keeps it after `drop` and `merge` delete the branch. Nothing is pushed. Any attempt's diff is `git diff <base_sha> <head>`. `keepAttempts: false` records no `head` and makes no ref. The ledger holds no diff text.
 - **A change records where it started.** The `started` event holds the base branch name and `base_sha`, the full commit the worktree was made from. The branch moves and the SHA does not. It is recorded once per change, not on cost lines, so the ledger joins back to the log for it. A change started before this was recorded has an empty `base_sha`.
 - **The pull request is in it.** The address of a change's draft pull request is an event, so any `fx` process can show it.
 - **Safe to share.** Several `fx` processes append to it at once, so each event is written as one line, under a file lock.
@@ -612,6 +613,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 // ~/.factory/settings.jsonc
 {
   "checkpoints": "none",
+  "keepAttempts": true,                // pin each propose, build and fix commit under refs/fx
   "limit": 2,                          // how many changes fx ui drives at once
   "agents": { "claude": { "command": "npx -y @agentclientprotocol/claude-agent-acp@0.89.1" } },
   "tiers": {
@@ -622,7 +624,7 @@ Settings belong to the repository. Three files layer over factory's defaults, an
 }
 ```
 
-- **Natural homes.** `setup`, `checks`, `verify` and `roles` belong to the repository. `agents`, `tiers`, `checkpoints` and `limit` are yours. `limits` can go in either.
+- **Natural homes.** `setup`, `checks`, `verify` and `roles` belong to the repository. `agents`, `tiers`, `checkpoints`, `keepAttempts` and `limit` are yours. `limits` can go in either.
 - **Overriding the team.** `fx settings` shows each value and its file, and flags any repository key you've overridden.
 - **Merging and errors.** Objects merge key by key, and anything else replaces what's beneath it. That includes `roles.<role>.skills`: a project that sets it drops the bundled skills it leaves out. factory's own layer holds each role's `tier` and `skills` from `roles/` and the `limits`; `roles.builder.tier` is an error, since the proposer picks it. An unknown key is an error.
 - **Seeing it.** `fx settings` goes one level deeper for `roles` and `limits`, showing each role's `tier` and `skills` and each limit with its file.

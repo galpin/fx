@@ -394,6 +394,7 @@ mod tests {
                 fx: String::new(),
                 findings,
                 resolutions: Vec::new(),
+                head: String::new(),
                 tokens: None,
                 model_id: None,
             },
