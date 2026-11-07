@@ -22,6 +22,14 @@ export type Parent = {
   usd: number
 }
 
+export type Decision = {
+  spec: 'yes' | 'no'
+  spec_reason: string
+  human: 'none' | 'merge' | 'full'
+  human_reason: string
+  floors: string[]
+}
+
 export type Issue = {
   number: number
   title: string
@@ -35,6 +43,7 @@ export type Issue = {
   phase: string | null
   live: boolean
   yolo: boolean
+  decision: Decision | null
   questions: Question[]
   parent?: Parent
   partOf?: number

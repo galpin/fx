@@ -72,6 +72,8 @@ export function describe(e: Event): { text: string; needsYou: boolean; merged: b
       return line('went on')
     case 'messaged':
       return line('ready for review', true)
+    case 'judged':
+      return line(`judged: spec ${s('spec')}, human ${s('human')}`)
     case 'pull_opened':
       return line('pull request opened')
     case 'merged':

@@ -155,13 +155,15 @@ fn lists_issues_in_standing_order_and_queues_them() {
     sandbox.script(json!([]));
     std::fs::write(
         sandbox.home.join("events.jsonl"),
-        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n",
+        "{\"at\":1,\"project\":\"test/app\",\"issue\":12,\"type\":\"started\",\"branch\":\"fx/12-x\",\"base\":\"main\",\"yolo\":false}\n{\"at\":2,\"project\":\"test/app\",\"issue\":12,\"type\":\"judged\",\"spec\":\"no\",\"spec_reason\":\"copy\",\"human\":\"merge\",\"human_reason\":\"wide\",\"floors\":[\"Cargo.toml\"]}\n",
     )
     .unwrap();
     let (_fx, base, token) = ui(&sandbox);
     let http = agent();
     let call = |method: &str, path: &str| call(&http, &base, &token, method, path);
 
+    let (_, runs) = call("GET", "/api/runs");
+    assert_eq!(runs["runs"][0]["decision"]["human"], "merge");
     let (_, issues) = call("GET", "/api/issues");
     assert_eq!(issues["repo"], "test/app");
     let numbers: Vec<u64> = issues["issues"]
@@ -174,6 +176,8 @@ fn lists_issues_in_standing_order_and_queues_them() {
     let twelve = &issues["issues"][3];
     assert_eq!(twelve["standing"], "in_flight");
     assert_eq!(twelve["live"], true);
+    assert_eq!(twelve["decision"]["floors"], json!(["Cargo.toml"]));
+    assert_eq!(issues["issues"][0]["decision"], json!(null));
     assert_eq!(issues["issues"][0]["phase"], "queued");
 
     let (status, _) = call("POST", "/api/issues/18/queue");

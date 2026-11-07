@@ -115,6 +115,7 @@ One timebase of 120ms.
 | File and triage | The button that files Next drafts as sub-issues and triages them. Reads "File and triage N issues" | Create, Submit |
 | Next | The drafts to file now, in order | Now, Sprint |
 | Later | Lines kept in the parent for after Next | Someday |
+| Review needed | The `spec` and `human` decision for a change, with a reason for each and any floors, in muted text in the Issues reader and under a Running row | Approval level, Risk |
 | Agent limit | How many run at once | Concurrency (in UI) |
 
 Copy is short, sentence case, no exclamation marks, never explains the UI to the user.

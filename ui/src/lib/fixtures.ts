@@ -14,6 +14,7 @@ export const run = (number: number, over: Partial<Run> = {}): Run => ({
   detail: null,
   driven: true,
   yolo: false,
+  decision: null,
   attempts: [],
   usd: 0,
   ...over,
@@ -32,6 +33,7 @@ export const issue = (number: number, over: Partial<Issue> = {}): Issue => ({
   phase: null,
   live: false,
   yolo: false,
+  decision: null,
   questions: [],
   ...over,
 })
@@ -39,7 +41,7 @@ export const issue = (number: number, over: Partial<Issue> = {}): Issue => ({
 export const runs: Run[] = [
   run(12, { step: 'ask', lane: 'build', stop: 'ask', detail: { question: 'Keep the old flag as an alias?', options: ['Yes, for one release', 'No, remove it'], recommended: 'Yes, for one release' } }),
   run(14, { step: 'merge', lane: 'merge', stop: 'merge', pull: 'https://github.com/galpin/factory/pull/14', detail: 'feat(cli): list closed issues with fx issues --closed' }),
-  run(15, { step: 'step', lane: 'build', yolo: true }),
+  run(15, { step: 'step', lane: 'build', yolo: true, decision: { spec: 'no', spec_reason: 'Copy only.', human: 'merge', human_reason: 'It touches package.json.', floors: ['ui/package.json'] } }),
   run(18, { step: 'approve', lane: 'propose', stop: 'approve' }),
   run(21, { step: 'checks', lane: 'check', driven: false }),
   run(23, { step: 'failed', lane: null, driven: false, detail: 'cargo test failed twice: tests/ui.rs serves_the_page' }),

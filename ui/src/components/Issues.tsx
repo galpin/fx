@@ -1,6 +1,7 @@
 import { Check, MessagesSquare, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ReviewNeeded } from '@/components/ReviewNeeded'
 import { Label } from '@/components/Label'
 import { ParentReader, progress } from '@/components/Parent'
 import { Markdown } from '@/components/Markdown'
@@ -394,6 +395,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onYolo, onUnq
             ))}
           </div>
         )}
+        <ReviewNeeded decision={issue.decision} />
       </div>
 
       {issue.parent && <ParentReader parent={issue.parent} />}

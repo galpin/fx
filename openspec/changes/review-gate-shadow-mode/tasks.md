@@ -18,7 +18,7 @@
 
 ## 4. Show
 
-- [ ] 4.1 Add the decision line to the triage comment in `src/triage.rs` and post the post-review comment from `src/drive.rs`
-- [ ] 4.2 Add `decision` to the issues and runs rows in `src/api.rs`
-- [ ] 4.3 Show it in the Issues reader and Running, and describe `judged` in `ui/src/lib/events.ts`, with tests and Ladle sample data; run `just design-check` and `just ui-test`
-- [ ] 4.4 Add a `CHANGELOG.md` line under Added, ending `(#242)`; run `cargo test`
+- [x] 4.1 Add the decision line to the triage comment in `src/triage.rs` and post the post-review comment from `src/drive.rs`
+- [x] 4.2 Add `decision` to the issues and runs rows in `src/api.rs`
+- [x] 4.3 Show it in the Issues reader and Running, and describe `judged` in `ui/src/lib/events.ts`, with tests and Ladle sample data; run `just design-check` and `just ui-test`
+- [x] 4.4 Add a `CHANGELOG.md` line under Added, ending `(#242)`; run `cargo test`

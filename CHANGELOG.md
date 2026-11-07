@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- fx decides for each change whether it needs an OpenSpec proposal (`spec`) and how much human review it needs (`human`), records both with reasons in the event log, and shows them on the issue and in `fx ui`; it still stops for you exactly as before. New settings `limits.files` and `limits.lines` set when a change is at least `merge`. (#242)
 - Each propose, build and fix attempt that makes a commit records it as `head` on its `attempt_ended` event and pins it with the local ref `refs/fx/<n>/<attempt>`, so the change can be replayed after `drop` or `merge`; `keepAttempts: false` turns it off. (#240)
 - `fx init` offers to write an fx skill to `.claude/skills/fx/` that teaches agents to build with fx, from `fx add` to `fx merge --yes`, and what to leave to you, and adds a two-line pointer to it in `AGENTS.md`. (#235)
 - `fx go 12 --approve`, `fx merge 12 --yes` and `fx drop 12 --yes` answer `Approve?`, `Merge?` and the drop question without a terminal, and without a terminal and the flag each command stops, says which flag answers and exits `0`, holding no lock, where `fx drop` used to fail. `fx issues --json` and `fx show 12 --json` print the issues' number, title, kind, phase, whether they need you, cost and pull request as JSON, and `fx show` adds the body and comments. (#234)

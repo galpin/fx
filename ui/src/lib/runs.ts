@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
+import type { Decision } from '@/lib/issues'
 
 export const LANES = ['propose', 'build', 'check', 'review', 'merge'] as const
 export type Lane = (typeof LANES)[number]
@@ -29,6 +30,7 @@ export type Run = {
   detail: unknown
   driven: boolean
   yolo: boolean
+  decision: Decision | null
   attempts: Attempt[]
   usd: number
 }
