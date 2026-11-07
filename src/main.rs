@@ -50,9 +50,17 @@ enum Command {
         /// List closed issues, newest first
         #[arg(long)]
         closed: bool,
+        /// Print the issues as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Print an issue's details and comments, e.g. `fx show 12`
-    Show { issue: u64 },
+    Show {
+        issue: u64,
+        /// Print the issue, its comments and where its change stands as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Check each issue is clear enough to work on, e.g. `fx triage 1 2 3`
     #[command(group(ArgGroup::new("target").required(true).args(["issues", "all"])))]
     Triage {
@@ -71,8 +79,11 @@ enum Command {
         #[arg(required = true)]
         issues: Vec<u64>,
         /// Don't stop for approval; your first stop is the merge
-        #[arg(long, conflicts_with = "yolo")]
+        #[arg(long, conflicts_with_all = ["yolo", "approve"])]
         skip_approval: bool,
+        /// Approve a proposal waiting for approval and carry on, without a terminal
+        #[arg(long, conflicts_with = "yolo")]
+        approve: bool,
         /// Start now, skipping triage, the proposal and approval
         #[arg(long)]
         yolo: bool,
@@ -84,9 +95,19 @@ enum Command {
     /// Show what bots spent on each attempt in this project, newest last
     Costs,
     /// Land the issue's change as one commit
-    Merge { issue: u64 },
+    Merge {
+        issue: u64,
+        /// Merge without asking
+        #[arg(long)]
+        yes: bool,
+    },
     /// Throw the issue's change away
-    Drop { issue: u64 },
+    Drop {
+        issue: u64,
+        /// Drop without asking
+        #[arg(long)]
+        yes: bool,
+    },
     /// Close the issue on GitHub as not planned
     Close { issue: u64 },
     /// Open the issue on GitHub in your browser
@@ -131,7 +152,10 @@ impl Ctx {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     out::catch_interrupts();
-    match run(cli.command.unwrap_or(Command::Issues { closed: false })) {
+    match run(cli.command.unwrap_or(Command::Issues {
+        closed: false,
+        json: false,
+    })) {
         Ok(()) if out::interrupted() => ExitCode::from(130),
         Ok(()) => ExitCode::SUCCESS,
         Err(_) if out::interrupted() => ExitCode::from(130),
@@ -146,8 +170,8 @@ fn run(command: Command) -> Result<()> {
     let ctx = Ctx::load()?;
     match command {
         Command::Init => init::init(&ctx),
-        Command::Issues { closed } => issues::list(&ctx, closed),
-        Command::Show { issue } => show::show(&ctx, issue),
+        Command::Issues { closed, json } => issues::list(&ctx, closed, json),
+        Command::Show { issue, json } => show::show(&ctx, issue, json),
         Command::Triage { issues, all: false } => triage_all(&ctx, issues, true),
         Command::Triage { all: true, .. } => {
             let issues = issues::untriaged(&ctx)?;
@@ -162,13 +186,14 @@ fn run(command: Command) -> Result<()> {
         Command::Go {
             issues,
             skip_approval,
+            approve,
             yolo,
-        } => go_all(&ctx, issues, skip_approval, yolo),
+        } => go_all(&ctx, issues, skip_approval, approve, yolo),
         Command::Diff { issue } => drive::diff(&ctx, issue),
         Command::Path { issue } => drive::path(&ctx, issue),
         Command::Costs => costs::show(&ctx),
-        Command::Merge { issue } => drive::merge(&ctx, issue),
-        Command::Drop { issue } => drive::drop(&ctx, issue),
+        Command::Merge { issue, yes } => drive::merge(&ctx, issue, yes),
+        Command::Drop { issue, yes } => drive::drop(&ctx, issue, yes),
         Command::Close { issue } => drive::confirm_close(&ctx, issue),
         Command::Open { issue } => ctx.gh.browse(issue),
         Command::Settings => {
@@ -180,7 +205,13 @@ fn run(command: Command) -> Result<()> {
     }
 }
 
-fn go_all(ctx: &Ctx, mut issues: Vec<u64>, skip_approval: bool, yolo: bool) -> Result<()> {
+fn go_all(
+    ctx: &Ctx,
+    mut issues: Vec<u64>,
+    skip_approval: bool,
+    approve: bool,
+    yolo: bool,
+) -> Result<()> {
     let mut seen = HashSet::new();
     issues.retain(|issue| seen.insert(*issue));
     for &issue in &issues {
@@ -190,14 +221,16 @@ fn go_all(ctx: &Ctx, mut issues: Vec<u64>, skip_approval: bool, yolo: bool) -> R
         }
     }
     if let [issue] = issues[..] {
-        return drive::go(ctx, issue, skip_approval, yolo, true);
+        return drive::go(ctx, issue, skip_approval, approve, yolo, true);
     }
     let results: Vec<(u64, Result<()>)> = std::thread::scope(|scope| {
         let threads: Vec<_> = issues
             .iter()
             .map(|&issue| {
                 let thread = scope.spawn(move || {
-                    out::with_issue(issue, || drive::go(ctx, issue, skip_approval, yolo, false))
+                    out::with_issue(issue, || {
+                        drive::go(ctx, issue, skip_approval, approve, yolo, false)
+                    })
                 });
                 (issue, thread)
             })
@@ -300,7 +333,7 @@ fn offer_start(ctx: &Ctx, issue: u64, verdict: &report::Verdict, offer: bool) ->
         && verdict.state == report::Triage::Ready
         && out::choose("Start it now?", &["yes", "no"]) == Some('y')
     {
-        return drive::go(ctx, issue, false, false, false);
+        return drive::go(ctx, issue, false, false, false, false);
     }
     Ok(())
 }

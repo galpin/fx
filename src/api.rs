@@ -63,7 +63,7 @@ pub fn handle(
             if ctx.gh.view(n)?.phase() == Some(Phase::Parent) {
                 return Err(parent::refusal(n, &[]));
             }
-            driver.run(n, move |ctx| drive::go(ctx, n, false, true, false))?;
+            driver.run(n, move |ctx| drive::go(ctx, n, false, false, true, false))?;
             json!({})
         }
         (Method::Post, ["issues", n, "triage"]) => {

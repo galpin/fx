@@ -413,9 +413,10 @@ factory checks the format before the merge and sends a message that breaks it ba
 | `fx go 12` | starts #12's change, or carries it on from where it stands, until it needs you |
 | `fx go 1 2 3` | drives each issue's change at the same time; every line and prompt starts with its issue, `#N` |
 | `fx go 12 --skip-approval` | the same, without stopping at the proposal: the first stop is the merge |
+| `fx go 12 --approve` | approves #12's proposal without a terminal and carries on to the next stop |
 | `fx go 12 --yolo` | builds #12 now, skipping triage, the proposal and approval |
-| `fx merge 12` | merges #12's ready change through a pull request, as one commit |
-| `fx drop 12` | drops #12's change. The only command that throws work away |
+| `fx merge 12` | merges #12's ready change through a pull request, as one commit. `--yes` answers `Merge?` without a terminal |
+| `fx drop 12` | drops #12's change. `--yes` skips the question. The only command that throws work away |
 | `fx settings` | each setting and the file it comes from |
 | `fx roles` | every role in the order it runs, with its stage, tier, models and skills. `fx roles builder` prints one role's definition |
 

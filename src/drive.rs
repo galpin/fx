@@ -136,7 +136,25 @@ fn describe(call: &LeadCall) -> String {
     }
 }
 
-pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool, ask: bool) -> Result<()> {
+// What the flags on this command answer yes to, so a prompt it reaches needs no terminal.
+#[derive(Clone, Copy, Default)]
+pub struct Answers {
+    pub approve: bool,
+    pub merge: bool,
+}
+
+pub fn go(
+    ctx: &Ctx,
+    number: u64,
+    skip_approval: bool,
+    approve: bool,
+    yolo: bool,
+    ask: bool,
+) -> Result<()> {
+    let answers = Answers {
+        approve,
+        merge: false,
+    };
     let live = log::live(&ctx.log.events(number)?);
     if live && yolo {
         bail!("#{number} already has a change; run `fx go {number}` to continue it");
@@ -149,12 +167,18 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool, ask: bool) ->
         {
             return Ok(());
         }
-        return drive(ctx, number, skip_approval, ctx.project.lock(number)?);
+        return drive(
+            ctx,
+            number,
+            skip_approval,
+            answers,
+            ctx.project.lock(number)?,
+        );
     }
     if yolo {
         let lock = ctx.project.lock(number)?;
         start(ctx, &ctx.gh.view(number)?, true)?;
-        return drive(ctx, number, false, lock);
+        return drive(ctx, number, false, answers, lock);
     }
     let issue = ctx.gh.view(number)?;
     let fresh = verdict(ctx, number)?.filter(|(_, basis)| *basis == triage::basis(&issue));
@@ -171,7 +195,7 @@ pub fn go(ctx: &Ctx, number: u64, skip_approval: bool, yolo: bool, ask: bool) ->
     }
     let lock = ctx.project.lock(number)?;
     start(ctx, &ctx.gh.view(number)?, false)?;
-    drive(ctx, number, skip_approval, lock)
+    drive(ctx, number, skip_approval, answers, lock)
 }
 
 // Asks what to do with a failed change. True when it was resumed and should be driven.
@@ -224,11 +248,17 @@ pub(crate) fn live_worktree(
     Ok((base.clone(), worktree))
 }
 
-pub fn merge(ctx: &Ctx, number: u64) -> Result<()> {
+pub fn merge(ctx: &Ctx, number: u64, yes: bool) -> Result<()> {
     let lock = ctx.project.lock(number)?;
     let events = ctx.log.events(number)?;
     match current(ctx, &events).map(|c| c.next) {
-        Some(Next::Merge | Next::Merging) => drive(ctx, number, false, lock),
+        Some(Next::Merge | Next::Merging) => {
+            let answers = Answers {
+                approve: false,
+                merge: yes,
+            };
+            drive(ctx, number, false, answers, lock)
+        }
         Some(Next::Gone) | None => bail!("#{number} has no change to merge"),
         Some(_) => bail!("#{number} is not ready to merge; run `fx go {number}` to continue it"),
     }
@@ -277,6 +307,7 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
         issue: &issue,
         change: &change,
         events: log::current(&events),
+        answers: Answers::default(),
     };
     match (decision, &change.next) {
         (Decision::Approve, Next::Approve) => at.approve_now(),
@@ -296,7 +327,7 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
                 .clone()
                 .expect("a change ready to merge has its message");
             if at.land(&message)? {
-                drive(ctx, number, false, lock)?;
+                drive(ctx, number, false, Answers::default(), lock)?;
             }
             Ok(())
         }
@@ -311,16 +342,21 @@ pub fn decide(ctx: &Ctx, number: u64, decision: Decision) -> Result<()> {
     }
 }
 
-pub fn drop(ctx: &Ctx, number: u64) -> Result<()> {
+pub fn drop(ctx: &Ctx, number: u64, yes: bool) -> Result<()> {
     let events = ctx.log.events(number)?;
     if !log::live(&events) {
         bail!("#{number} has no change to drop");
     }
-    if !out::can_ask() {
-        bail!("dropping throws work away, so it needs you at a terminal");
-    }
-    if out::choose(&format!("Drop #{number}'s change?"), &["yes", "no"]) != Some('y') {
-        return Ok(());
+    if !yes {
+        if !out::can_ask() {
+            out::waiting(&format!(
+                "dropping #{number}'s change needs --yes without a terminal: fx drop {number} --yes"
+            ));
+            return Ok(());
+        }
+        if out::choose(&format!("Drop #{number}'s change?"), &["yes", "no"]) != Some('y') {
+            return Ok(());
+        }
     }
     let _lock = ctx.project.lock(number)?;
     drop_now(ctx, number, log::current(&events))
@@ -455,7 +491,13 @@ fn start(ctx: &Ctx, issue: &Issue, yolo: bool) -> Result<()> {
     Ok(())
 }
 
-fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> Result<()> {
+fn drive(
+    ctx: &Ctx,
+    number: u64,
+    skip_approval: bool,
+    answers: Answers,
+    _lock: std::fs::File,
+) -> Result<()> {
     loop {
         if out::interrupted() {
             bail!("interrupted");
@@ -471,6 +513,7 @@ fn drive(ctx: &Ctx, number: u64, skip_approval: bool, _lock: std::fs::File) -> R
             issue: &issue,
             change: &change,
             events: log::current(&events),
+            answers,
         };
         let next = change.next.clone();
         let carry_on = match next.clone() {
@@ -521,6 +564,7 @@ pub(crate) struct Steps<'a> {
     pub(crate) issue: &'a Issue,
     pub(crate) change: &'a Change,
     pub(crate) events: &'a [Event],
+    pub(crate) answers: Answers,
 }
 
 impl Steps<'_> {
@@ -723,11 +767,19 @@ impl Steps<'_> {
             out::waiting(&format!("#{other} is also changing {}", files.join(", ")));
         }
         self.label(Phase::Proposed, true)?;
-        match self.confirm("Approve?", &["yes", "revise", "drop", "later"]) {
+        let answer = if self.answers.approve {
+            Some('y')
+        } else {
+            self.confirm("Approve?", &["yes", "revise", "drop", "later"])
+        };
+        match answer {
             Some('y') => self.approve_now().map(|_| true),
             Some('r') => self.revise(),
             Some('d') => self.drop_now().map(|_| false),
-            _ => self.later("its proposal waits for your approval"),
+            _ => self.stop(&format!(
+                "its proposal waits for your approval; `fx go {0} --approve` approves it",
+                self.number
+            )),
         }
     }
 
@@ -787,10 +839,11 @@ impl Steps<'_> {
     }
 
     pub(crate) fn later(&self, why: &str) -> Result<bool> {
-        out::waiting(&format!(
-            "#{} {why}; `fx go {}` picks it up",
-            self.number, self.number
-        ));
+        self.stop(&format!("{why}; `fx go {}` picks it up", self.number))
+    }
+
+    pub(crate) fn stop(&self, text: &str) -> Result<bool> {
+        out::waiting(&format!("#{} {text}", self.number));
         Ok(false)
     }
 
