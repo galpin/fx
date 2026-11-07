@@ -450,9 +450,9 @@ mod tests {
             },
         };
         assert_eq!(decision(&[verdict(None)]), None);
-        let triaged = decision(&[verdict(Some(Human::Merge))]).unwrap();
-        assert_eq!(triaged.human, Human::Merge);
-        assert!(triaged.floors.is_empty());
+        let first = decision(&[verdict(Some(Human::Merge))]).unwrap();
+        assert_eq!(first.human, Human::Merge);
+        assert!(first.floors.is_empty());
         let events = [verdict(Some(Human::Merge)), judged.clone()];
         assert_eq!(decision(&events).unwrap().human, Human::Full);
         let events = [judged.clone(), verdict(Some(Human::None))];
