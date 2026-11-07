@@ -350,6 +350,31 @@ fn triage_answering(ctx: &Ctx, issue: u64, answer: bool) -> Result<report::Verdi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn the_fx_skill_names_only_commands_and_flags_that_exist() {
+        let skill = include_str!("../skills/fx/SKILL.md");
+        let cli = Cli::command();
+        for span in skill.split('`').skip(1).step_by(2) {
+            let mut words = span.split_whitespace();
+            if words.next() != Some("fx") {
+                continue;
+            }
+            let Some(name) = words.next().filter(|w| !w.starts_with(['<', '-'])) else {
+                continue;
+            };
+            let command = cli
+                .find_subcommand(name)
+                .unwrap_or_else(|| panic!("`{span}`: fx has no command `{name}`"));
+            for flag in words.filter_map(|w| w.strip_prefix("--")) {
+                assert!(
+                    command.get_arguments().any(|a| a.get_long() == Some(flag)),
+                    "`{span}`: `fx {name}` has no flag `--{flag}`"
+                );
+            }
+        }
+    }
 
     #[test]
     fn fold_succeeds_when_every_change_does() {

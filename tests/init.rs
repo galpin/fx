@@ -84,7 +84,7 @@ fn set_up_but_verify(sandbox: &Sandbox) {
     commit(
         sandbox,
         ".factory/settings.jsonc",
-        r#"{ "checks": { "readme": "test -f README.md" } }"#,
+        r#"{ "checks": { "readme": "test -f README.md" }, "fxSkill": "fx" }"#,
     );
 }
 
@@ -160,12 +160,15 @@ fn lands_the_confirmed_setup_and_then_says_everything_is_set_up() {
     let settings: Value = serde_json::from_str(&settings).unwrap();
     assert_eq!(
         settings,
-        json!({ "setup": "true", "checks": { "readme": "test -f README.md" }, "verify": "verify" })
+        json!({ "setup": "true", "checks": { "readme": "test -f README.md" }, "verify": "verify", "fxSkill": "fx" })
     );
     let files = git(&sandbox.repo, &["show", "--name-only", "--format=", "HEAD"]);
     assert!(
         files.contains("openspec/config.yaml") && files.contains(".claude/skills/verify/SKILL.md")
     );
+    assert!(files.contains(".claude/skills/fx/SKILL.md") && files.contains("AGENTS.md"));
+    let agents = git(&sandbox.repo, &["show", "HEAD:AGENTS.md"]);
+    assert!(agents.contains(".claude/skills/fx/SKILL.md"), "{agents}");
     assert!(git(&sandbox.repo, &["status", "--porcelain"]).is_empty());
     assert!(git(&sandbox.repo, &["branch", "--list", "fx/setup"]).is_empty());
     let costs = fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap();
@@ -327,8 +330,10 @@ fn commits_only_what_was_accepted() {
     assert_eq!(
         files,
         [
+            ".claude/skills/fx/SKILL.md",
             ".claude/skills/verify/SKILL.md",
             ".factory/settings.jsonc",
+            "AGENTS.md",
             "openspec/config.yaml"
         ]
     );
@@ -357,7 +362,7 @@ fn an_existing_label_is_matched_ignoring_case() {
     commit(
         &sandbox,
         ".factory/settings.jsonc",
-        r#"{ "checks": { "readme": "test -f README.md" }, "verify": "verify" }"#,
+        r#"{ "checks": { "readme": "test -f README.md" }, "verify": "verify", "fxSkill": "fx" }"#,
     );
     let store: Value = serde_json::from_str(&fs::read_to_string(&sandbox.store).unwrap()).unwrap();
     let labels: Vec<String> = store["labels"]
@@ -386,7 +391,7 @@ fn a_declined_verify_skill_is_not_offered_again() {
     let settings: Value = serde_json::from_str(&settings).unwrap();
     assert_eq!(
         settings,
-        json!({ "checks": { "readme": "test -f README.md" }, "verify": null })
+        json!({ "checks": { "readme": "test -f README.md" }, "verify": null, "fxSkill": "fx" })
     );
 
     let again = sandbox.fx(&["init"]);
@@ -419,19 +424,19 @@ fn an_edited_check_runs_again() {
 }
 
 #[test]
-fn a_dash_drops_the_setup_command_and_a_no_records_the_verify_skill_declined() {
+fn a_dash_drops_the_setup_command_and_a_no_records_both_skills_declined() {
     let sandbox = sandbox(json!([passing(), skiller()]));
     commit(
         &sandbox,
         ".factory/settings.jsonc",
         r#"{ "setup": "make deps" }"#,
     );
-    let out = sandbox.fx_typing(&["init"], "e\n-\ntest -e README.md\ny\ny\nn\ny\n");
+    let out = sandbox.fx_typing(&["init"], "e\n-\ntest -e README.md\ny\ny\nn\nn\ny\n");
     assert!(out.status.success(), "{}", text(&out));
     let settings = git(&sandbox.repo, &["show", "HEAD:.factory/settings.jsonc"]);
     let settings: Value = serde_json::from_str(&settings).unwrap();
     assert_eq!(
         settings,
-        json!({ "checks": { "readme": "test -e README.md" }, "verify": null })
+        json!({ "checks": { "readme": "test -e README.md" }, "verify": null, "fxSkill": null })
     );
 }

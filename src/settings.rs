@@ -15,6 +15,8 @@ pub struct Settings {
     pub setup: String,
     pub checks: Map<String, Value>,
     pub verify: Option<String>,
+    #[serde(rename = "fxSkill")]
+    pub fx_skill: Option<String>,
     pub roles: BTreeMap<Role, RoleSettings>,
     pub checkpoints: Checkpoints,
     pub agents: BTreeMap<String, Agent>,
@@ -135,6 +137,7 @@ fn defaults() -> Value {
         "setup": "",
         "checks": {},
         "verify": null,
+        "fxSkill": null,
         "roles": role_defaults(),
         "checkpoints": "none",
         "limit": 2,
