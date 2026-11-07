@@ -369,17 +369,20 @@ pub fn triaged(events: &[Event]) -> Option<Decision> {
     })
 }
 
-// The issue's current decision: the latest `judged` event of its latest change, else triage's.
+// The issue's current decision: the latest verdict's, or a later `judged` event of its latest change.
 pub fn decision(events: &[Event]) -> Option<Decision> {
     let start = events
         .iter()
         .rposition(|e| matches!(e, Event::Started { .. }))
         .unwrap_or(0);
-    let judged = events[start..].iter().rev().find_map(|e| match e {
-        Event::Judged { decision } => Some(decision.clone()),
-        _ => None,
-    });
-    judged.or_else(|| triaged(events))
+    for (i, e) in events.iter().enumerate().rev() {
+        match e {
+            Event::Judged { decision } if i >= start => return Some(decision.clone()),
+            Event::Triaged { .. } => return triaged(&events[..=i]),
+            _ => {}
+        }
+    }
+    None
 }
 
 // The events of the issue's latest change, from its `Started` on; empty when it has none.
