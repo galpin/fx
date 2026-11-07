@@ -336,7 +336,7 @@ pub fn fold(events: &[Event], verify: bool, checkpoint: bool, limits: Limits) ->
             Event::MergeStarted => change.next = Next::Merging,
             Event::PullOpened { url } => change.pull = Some(url.clone()),
             Event::Merged { .. } | Event::Dropped => change.next = Next::Gone,
-            Event::Started { .. } | Event::Triaged { .. } => {}
+            Event::Started { .. } | Event::Triaged { .. } | Event::Judged { .. } => {}
         }
         if let Next::Lead { trouble: now } = &change.next {
             trouble = now.clone();
@@ -437,6 +437,8 @@ mod tests {
     const LIMITS: Limits = Limits {
         fixes: 2,
         lead_steps: 6,
+        files: 20,
+        lines: 600,
     };
 
     fn next(events: &[Event]) -> Next {
@@ -482,6 +484,33 @@ mod tests {
         }
         assert_eq!(Next::Merge.name(), ("merge", Some("merge"), Some("merge")));
         assert_eq!(Next::Gone.name(), ("gone", None, None));
+    }
+
+    #[test]
+    fn a_judged_event_changes_no_next_step() {
+        let mut events = vec![started(false), proposed()];
+        let judged = Event::Judged {
+            decision: crate::log::Decision {
+                spec: crate::report::Spec::No,
+                spec_reason: "copy".into(),
+                human: crate::report::Human::None,
+                human_reason: "tiny".into(),
+                floors: Vec::new(),
+            },
+        };
+        let mut with = events.clone();
+        let steps = [
+            vec![Event::Approved { automatic: false }],
+            attempt(1, Stage::Build, Outcome::Done, vec![]).to_vec(),
+            vec![passed()],
+            attempt(2, Stage::Review, Outcome::Done, vec![]).to_vec(),
+        ];
+        for step in steps {
+            events.extend(step.clone());
+            with.extend(step);
+            with.push(judged.clone());
+            assert_eq!(next(&events), next(&with));
+        }
     }
 
     #[test]
@@ -812,6 +841,8 @@ mod tests {
         let one = Limits {
             fixes: 1,
             lead_steps: 6,
+            files: 20,
+            lines: 600,
         };
         let mut events = vec![
             started(false),

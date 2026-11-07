@@ -1,4 +1,4 @@
-use crate::report::{Finding, LeadCall, Outcome, Resolution, Role, Stage, Verdict};
+use crate::report::{Finding, Human, LeadCall, Outcome, Resolution, Role, Spec, Stage, Verdict};
 use crate::settings::Tier;
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,16 @@ pub struct Record {
     pub event: Event,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Decision {
+    pub spec: Spec,
+    pub spec_reason: String,
+    pub human: Human,
+    pub human_reason: String,
+    #[serde(default)]
+    pub floors: Vec<String>,
+}
+
 pub const ESTIMATE_METHOD: &str = "median of last 10 merged";
 
 // What proposing estimated. A `proposed` event with no estimate at all predates the record.
@@ -37,6 +47,11 @@ pub enum Event {
         #[serde(deserialize_with = "read_verdict")]
         verdict: Verdict,
         basis: String,
+    },
+    // The review's decision, with the floors that held it up. Nothing that steers a run reads it.
+    Judged {
+        #[serde(flatten)]
+        decision: Decision,
     },
     // A change begins. Every event after it, until the next, belongs to this change.
     Started {
@@ -340,6 +355,21 @@ fn read_lines<T: for<'de> Deserialize<'de>>(
     Ok(out)
 }
 
+// The issue's current decision: the latest `judged` event, else its latest verdict's.
+pub fn decision(events: &[Event]) -> Option<Decision> {
+    events.iter().rev().find_map(|e| match e {
+        Event::Judged { decision } => Some(decision.clone()),
+        Event::Triaged { verdict, .. } => Some(Decision {
+            spec: verdict.spec?,
+            spec_reason: verdict.spec_reason.clone(),
+            human: verdict.human?,
+            human_reason: verdict.human_reason.clone(),
+            floors: Vec::new(),
+        }),
+        _ => None,
+    })
+}
+
 // The events of the issue's latest change, from its `Started` on; empty when it has none.
 pub fn current(events: &[Event]) -> &[Event] {
     let start = events
@@ -376,6 +406,45 @@ mod tests {
         let home = std::env::temp_dir().join(format!("fx-log-{name}-{}", std::process::id()));
         fs::create_dir_all(&home).unwrap();
         home
+    }
+
+    #[test]
+    fn the_current_decision_is_the_latest_judged_else_the_latest_verdicts() {
+        let verdict = |human| Event::Triaged {
+            verdict: Verdict {
+                state: Triage::Ready,
+                kind: crate::report::Kind::Bug,
+                summary: "s".into(),
+                questions: Vec::new(),
+                notes: String::new(),
+                body: None,
+                reason: String::new(),
+                duplicate_of: None,
+                title: None,
+                spec: Some(Spec::No),
+                spec_reason: "copy".into(),
+                human,
+                human_reason: "small".into(),
+            },
+            basis: String::new(),
+        };
+        let judged = Event::Judged {
+            decision: Decision {
+                spec: Spec::Yes,
+                spec_reason: "new behaviour".into(),
+                human: Human::Full,
+                human_reason: "wide".into(),
+                floors: vec!["Cargo.toml".into()],
+            },
+        };
+        assert_eq!(decision(&[verdict(None)]), None);
+        let triaged = decision(&[verdict(Some(Human::Merge))]).unwrap();
+        assert_eq!(triaged.human, Human::Merge);
+        assert!(triaged.floors.is_empty());
+        let events = [verdict(Some(Human::Merge)), judged.clone()];
+        assert_eq!(decision(&events).unwrap().human, Human::Full);
+        let events = [judged, verdict(Some(Human::None))];
+        assert_eq!(decision(&events).unwrap().human, Human::None);
     }
 
     #[test]

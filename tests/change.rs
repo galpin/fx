@@ -11,7 +11,7 @@ fn ready_bug() -> Value {
     json!({
         "when": "You are factory's triager",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "A retry sends twice.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
         }))
     })
@@ -46,7 +46,10 @@ fn builder() -> Value {
 fn reviewer(findings: Value) -> Value {
     json!({
         "when": "You are factory's reviewer",
-        "reply": report(json!({ "summary": "Looks right.", "findings": findings }))
+        "reply": report(json!({
+            "summary": "Looks right.", "findings": findings,
+            "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines"
+        }))
     })
 }
 
@@ -318,6 +321,7 @@ fn skip_approval_carries_a_change_through_to_the_merge_prompt() {
             "pull_opened",
             "approved",
             "checked",
+            "judged",
             "messaged"
         ]
     );
@@ -404,6 +408,7 @@ fn a_finding_is_fixed_and_checked_again() {
             "pull_opened",
             "approved",
             "checked",
+            "judged",
             "checked",
             "messaged"
         ]
@@ -442,6 +447,7 @@ fn a_failing_check_gets_a_fix_before_review() {
             "approved",
             "checked",
             "checked",
+            "judged",
             "messaged"
         ]
     );
@@ -668,7 +674,10 @@ fn yolo_builds_without_triage_or_a_proposal() {
     let sandbox = sandbox(json!([builder(), reviewer(json!([])), scribe()]));
     let out = sandbox.fx(&["go", "12", "--yolo"]);
     assert!(out.status.success(), "{}", text(&out));
-    assert_eq!(types(&sandbox), ["started", "checked", "messaged"]);
+    assert_eq!(
+        types(&sandbox),
+        ["started", "checked", "judged", "messaged"]
+    );
 }
 
 fn proposed_change() -> Sandbox {
@@ -1107,6 +1116,34 @@ fn a_commit_that_lands_on_the_base_before_the_merge_survives_it() {
 }
 
 #[test]
+fn a_dependency_file_holds_human_at_merge_whatever_the_reviewer_says() {
+    let manifest = json!({
+        "when": "You are factory's builder",
+        "writes": [
+            { "path": "src/send.js", "content": "export const send = () => 1;\n" },
+            { "path": "Cargo.toml", "content": "[package]\nname = \"x\"\n" }
+        ],
+        "commit": "chore: add a manifest",
+        "reply": report(json!({ "outcome": "done", "summary": "Added." }))
+    });
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        proposer(),
+        manifest,
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx(&["go", "12", "--skip-approval"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let events = sandbox.events();
+    let judged = events.iter().find(|e| e["type"] == "judged").unwrap();
+    assert_eq!(judged["human"], "merge");
+    assert_eq!(judged["floors"], json!(["Cargo.toml"]));
+    let comments = sandbox.issue(12)["comments"].to_string();
+    assert!(comments.contains("human: merge"), "{comments}");
+}
+
+#[test]
 fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
     let sandbox = sandbox(json!([
         ready_bug(),
@@ -1131,9 +1168,11 @@ fn a_revision_at_the_merge_stop_is_reviewed_and_messaged_again() {
             "pull_opened",
             "approved",
             "checked",
+            "judged",
             "messaged",
             "revised",
             "checked",
+            "judged",
             "messaged"
         ]
     );

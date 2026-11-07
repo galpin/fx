@@ -39,6 +39,8 @@ pub struct RoleSettings {
 pub struct Limits {
     pub fixes: u32,
     pub lead_steps: u32,
+    pub files: u32,
+    pub lines: u32,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -144,7 +146,7 @@ fn defaults() -> Value {
         "roles": role_defaults(),
         "checkpoints": "none",
         "limit": 2,
-        "limits": { "fixes": 2, "lead_steps": 6 },
+        "limits": { "fixes": 2, "lead_steps": 6, "files": 20, "lines": 600 },
         "agents": {
             "claude": {
                 "command": "npx -y @agentclientprotocol/claude-agent-acp@0.89.1",
@@ -212,6 +214,12 @@ pub fn load(project: &Project) -> Result<Loaded> {
     }
     if settings.limits.lead_steps == 0 {
         bail!("`limits.lead_steps` must be at least 1");
+    }
+    if settings.limits.files == 0 {
+        bail!("`limits.files` must be at least 1");
+    }
+    if settings.limits.lines == 0 {
+        bail!("`limits.lines` must be at least 1");
     }
     check_roles(project, &settings)?;
     for tier in [Tier::Cheap, Tier::Standard, Tier::Strong] {
@@ -472,6 +480,8 @@ mod tests {
         assert_eq!(triager.tier, Some(Tier::Standard));
         assert_eq!(loaded.settings.limits.fixes, 2);
         assert_eq!(loaded.settings.limits.lead_steps, 6);
+        assert_eq!(loaded.settings.limits.files, 20);
+        assert_eq!(loaded.settings.limits.lines, 600);
     }
 
     #[test]
@@ -486,6 +496,10 @@ mod tests {
             .err()
             .unwrap();
         assert!(error.to_string().contains("limits.lead_steps"));
+        let error = load_with(r#"{ "limits": { "files": 0 } }"#).err().unwrap();
+        assert!(error.to_string().contains("limits.files"));
+        let error = load_with(r#"{ "limits": { "lines": 0 } }"#).err().unwrap();
+        assert!(error.to_string().contains("limits.lines"));
         let error = load_with(r#"{ "roles": { "builder": { "skills": ["nope"] } } }"#)
             .err()
             .unwrap();

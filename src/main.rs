@@ -5,6 +5,7 @@ mod change;
 mod costs;
 mod drive;
 mod explore;
+mod gate;
 mod gh;
 mod git;
 mod idea;

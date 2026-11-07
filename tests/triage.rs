@@ -15,7 +15,7 @@ fn a_clear_bug_is_rewritten_labelled_and_commented() {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #12",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "A retry sends the reminder again.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "A retry sends the reminder again.",
             "notes": "deliver in src/send.js pushes twice",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends the reminder again."
         }))
@@ -63,11 +63,11 @@ fn several_issues_are_each_triaged_in_one_command() {
     ]));
     sandbox.script(json!([
         { "when": "Triage GitHub issue #1", "reply": report(json!({
-            "state": "ready", "kind": "docs", "summary": "Fix a typo.",
+            "state": "ready", "kind": "docs", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Fix a typo.",
             "body": "<!-- fx:issue v1 docs -->\n## Summary\nFix a typo."
         })) },
         { "when": "Triage GitHub issue #2", "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "It crashes.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "It crashes.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nIt crashes."
         })) }
     ]));
@@ -105,7 +105,7 @@ fn a_repeated_number_is_triaged_once() {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #1",
         "reply": report(json!({
-            "state": "ready", "kind": "docs", "summary": "Fix a typo.",
+            "state": "ready", "kind": "docs", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Fix a typo.",
             "body": "<!-- fx:issue v1 docs -->\n## Summary\nFix a typo."
         }))
     }]));
@@ -134,7 +134,7 @@ fn a_failing_issue_does_not_stop_the_rest() {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #2",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "It crashes.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "It crashes.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nIt crashes."
         }))
     }]));
@@ -154,9 +154,9 @@ fn a_bad_report_is_sent_back_once() {
     let sandbox = Sandbox::new(json!([{ "number": 3, "title": "Crash", "body": "it crashes" }]));
     let questions = json!([{ "question": "Which page?", "options": ["login", "home"], "recommended": "login" }]);
     sandbox.script(json!([
-        { "when": "Triage GitHub issue #3", "reply": report(json!({ "state": "needs_info", "kind": "bug", "summary": "s" })) },
+        { "when": "Triage GitHub issue #3", "reply": report(json!({ "state": "needs_info", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "s" })) },
         { "when": "not accepted", "reply": report(json!({
-            "state": "needs_info", "kind": "bug", "summary": "Which page crashes?",
+            "state": "needs_info", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Which page crashes?",
             "questions": questions,
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nA crash.\n\n## Steps to reproduce\nMissing: which page."
         })) }
@@ -190,7 +190,7 @@ fn a_model_the_agent_lacks_falls_through_to_the_next() {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #5",
         "reply": report(json!({
-            "state": "ready", "kind": "docs", "summary": "Fix a typo.",
+            "state": "ready", "kind": "docs", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Fix a typo.",
             "body": "<!-- fx:issue v1 docs -->\n## Summary\nFix a typo."
         }))
     }]));
@@ -210,7 +210,7 @@ fn a_model_the_agent_lacks_falls_through_to_the_next() {
 
 fn ready(kind: &str) -> String {
     report(json!({
-        "state": "ready", "kind": kind, "summary": "Clear.",
+        "state": "ready", "kind": kind, "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Clear.",
         "body": format!("<!-- fx:issue v1 {kind} -->\n## Summary\nClear.")
     }))
 }
@@ -403,7 +403,7 @@ fn an_agent_that_reports_no_usage_leaves_tokens_out() {
 
 fn needs_info(questions: Value) -> String {
     report(json!({
-        "state": "needs_info", "kind": "bug", "summary": "Which page crashes?",
+        "state": "needs_info", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Which page crashes?",
         "questions": questions,
         "body": "<!-- fx:issue v1 bug -->\n## Summary\nA crash."
     }))
@@ -536,7 +536,7 @@ fn add_files_and_triages_each_idea_and_reports_a_failure() {
     sandbox.script(json!([{
         "when": "#2: b",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "It is b.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "It is b.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nb."
         }))
     }]));
@@ -725,7 +725,7 @@ fn triage_with_screenshot(body: &str) -> (Sandbox, String) {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #12",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "The layout breaks.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "The layout breaks.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nThe layout breaks."
         }))
     }]));

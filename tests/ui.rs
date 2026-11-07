@@ -245,7 +245,7 @@ fn drives_a_queued_issue_to_its_approval_stop() {
         {
             "when": "You are factory's triager",
             "reply": report(json!({
-                "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+                "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "A retry sends twice.",
                 "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
             }))
         },
@@ -788,7 +788,7 @@ fn triages_an_issue_without_queuing_it() {
     sandbox.script(json!([{
         "when": "You are factory's triager",
         "reply": report(json!({
-            "state": "ready", "kind": "bug", "summary": "A retry sends twice.",
+            "state": "ready", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "A retry sends twice.",
             "body": "<!-- fx:issue v1 bug -->\n## Summary\nA retry sends twice."
         }))
     }]));
@@ -841,7 +841,7 @@ fn lists_a_needs_info_issues_questions_and_posts_the_answers_as_one_comment() {
     sandbox.script(json!([{
         "when": "Triage GitHub issue #12",
         "reply": report(json!({
-            "state": "needs_info", "kind": "bug", "summary": "Which page crashes?",
+            "state": "needs_info", "kind": "bug", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Which page crashes?",
             "questions": [
                 { "question": "Which page?", "options": ["login", "home"], "recommended": "login" },
                 { "question": "What did you see?" }
@@ -1303,7 +1303,7 @@ fn triaged_ready() -> serde_json::Value {
     json!({
         "when": "You are factory's triager",
         "reply": report(json!({
-            "state": "ready", "kind": "feature", "summary": "Clear.",
+            "state": "ready", "kind": "feature", "spec": "no", "spec_reason": "copy only", "human": "none", "human_reason": "a few lines", "summary": "Clear.",
             "body": "<!-- fx:issue v1 feature -->\n## Summary\nClear."
         }))
     })
