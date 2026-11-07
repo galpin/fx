@@ -138,16 +138,16 @@ fx go 12         # start or continue #12 until it needs you
 | Command | What it does |
 | --- | --- |
 | [`fx init`](#fx-init) | sets factory up in this repository |
-| [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same. `--closed` lists closed issues instead |
-| [`fx show 12`](#fx-show) | print #12's details and comments in your terminal |
+| [`fx issues`](#fx-issues) | your issues and where each stands. Bare `fx` does the same. `--closed` lists closed issues instead, and `--json` prints them as JSON |
+| [`fx show 12`](#fx-show) | print #12's details and comments in your terminal, or as JSON with `--json` |
 | [`fx triage 12`](#fx-triage) | is #12 clear enough to work on? `--all` does every untriaged issue |
 | [`fx add "idea"`](#fx-add) | file an idea as an issue and triage it |
 | [`fx go 12`](#fx-go) | start or continue #12 until it needs you |
 | [`fx diff 12`](#fx-diff) | show #12's change so far as a git diff |
 | [`fx path 12`](#fx-path) | print the path of #12's change worktree |
 | [`fx costs`](#fx-costs) | what bots spent on each attempt in this project, with each issue's total under its attempts and the project total |
-| [`fx merge 12`](#fx-merge) | land #12's change as one commit |
-| [`fx drop 12`](#fx-drop) | throw #12's change away |
+| [`fx merge 12`](#fx-merge) | land #12's change as one commit. `--yes` doesn't ask first |
+| [`fx drop 12`](#fx-drop) | throw #12's change away. `--yes` doesn't ask first |
 | [`fx close 12`](#fx-close) | close #12 on GitHub as not planned |
 | [`fx open 12`](#fx-open) | open #12 on GitHub in your browser |
 | [`fx settings`](#fx-settings) | each setting and where it comes from |
@@ -188,9 +188,12 @@ Sets factory up in this repository. Run it again at any time; it offers only wha
 ```
 fx issues
 fx issues --closed
+fx issues --json
 ```
 
 Lists the repository's open issues and where each stands. It writes nothing. Running `fx` with no command does the same. `--closed` lists the closed issues instead, newest first, in the same table; it shows no action for them, and like the open list it stops at 200.
+
+`--json` prints one JSON array instead of the table, in the same order, and nothing else on stdout. Each issue is `{number, title, kind, phase, needs_you, cost, pull_request}`: `kind` and `phase` are the names the table shows, or `null`; `needs_you` is true when the table says `needs you`; `cost` is the issue's total in US dollars, `0` when it has none; `pull_request` is the address of the change's pull request, or `null`. It combines with `--closed`.
 
 ```
  #   KIND         STAGE            TITLE                              COST
@@ -208,6 +211,7 @@ It lists the open issues as one flat list by issue number, newest first, whateve
 
 ```
 fx show 12
+fx show 12 --json
 ```
 
 Prints #12 in the terminal, so you can read it without opening GitHub.
@@ -216,6 +220,8 @@ Prints #12 in the terminal, so you can read it without opening GitHub.
 - **Body, then comments.** The issue's body, then each comment in order, with its author and date.
 - **Plain.** Colour only marks the state, and it is left out when the output is piped or `NO_COLOR` is set.
 - **No such issue.** `#999 does not exist on GitHub` and exit `1`.
+
+`--json` prints one JSON object instead: the fields `fx issues --json` gives for the issue, plus `body` and `comments`, a list of `{author, created_at, body}` in order. A missing issue still exits `1`.
 
 It reads GitHub on every run and writes nothing.
 
@@ -257,6 +263,7 @@ In `fx ui`, the command bar at the top of the page, opened with `⌘K` or `N`, d
 ```
 fx go 12
 fx go 12 --skip-approval
+fx go 12 --approve
 fx go 12 --yolo
 fx go 1 2 3
 ```
@@ -275,6 +282,8 @@ Starts or continues #12's change until it needs you, asking you at each stop. Wi
 When the proposer finds one ask too big for one change, it proposes a split instead. factory labels the issue `fx: split`, comments with the sub-issues in the order to build them, and drops the change.
 
 **`--skip-approval`** doesn't stop at the proposal: the first stop is the merge. factory records the approval as automatic and still prints the proposal's summary and estimate. On a change already waiting for approval, it approves it and carries on. It can't be combined with `--yolo`.
+
+**`--approve`** answers `Approve?` with yes, for an agent or script with no terminal. It still prints the proposal and records a person's approval, not an automatic one, then carries on to the next stop. On a change not waiting for approval it does nothing. It applies to every issue named, and can't be combined with `--skip-approval` or `--yolo`. Without a terminal and without it, `fx go 12` stops at `Approve?`, says to run `fx go 12 --approve` and exits `0`, holding no lock.
 
 The rest of the process, in order:
 1. **Build**, labelled `fx: building`. One builder works through the proposal's tasks in the change's worktree.
@@ -331,9 +340,12 @@ Prints what bots spent on each attempt in this project, read from `~/.factory/co
 
 ```
 fx merge 12
+fx merge 12 --yes
 ```
 
 Lands #12's change, once it's ready.
+
+`--yes` answers `Merge?` with yes, for an agent or script with no terminal; it never edits the message and changes nothing else below. Without a terminal and without it, `fx merge 12` stops at `Merge?`, says to run `fx merge 12 --yes` and exits `0`, holding no lock.
 
 1. **Shows the commit message** and asks `Merge? [y]es / [o]pen / [e]dit message / [r]evise / [l]ater`. **Open** opens the pull request in your browser and asks again. An edited message must still be a Conventional Commit, and is kept. **Revise** asks for your notes, turns the pull request back into a draft and makes them as a builder step, then runs verify, review and the message again before it asks you once more. A revision here is never merged under the old message.
 2. **Rebases** the change onto the base branch's current tip on `origin`. A conflict gets a builder step that resolves it, and the change goes through its checks again; one the builder can't resolve waits for you.
@@ -346,11 +358,12 @@ Lands #12's change, once it's ready.
 
 ```
 fx drop 12
+fx drop 12 --yes
 ```
 
 Throws #12's change away: its worktree, its branch and its partial work.
 
-- Asks `Drop #12's change? [y]es / [n]o` first. Without a terminal, it refuses.
+- Asks `Drop #12's change? [y]es / [n]o` first. `--yes` skips the question. Without a terminal and without `--yes`, it says to run `fx drop 12 --yes` and exits `0`, dropping nothing.
 - Removes factory's stage labels and `fx: queued`, and leaves the issue open, with its triage.
 - The costs stay in the log and the ledger.
 - A merged change can't be dropped.

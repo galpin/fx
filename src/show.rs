@@ -1,9 +1,26 @@
+use crate::issues::{self, Record};
 use crate::{Ctx, out};
 use anyhow::{Result, bail};
+use serde::Serialize;
 
 const MISSING: &str = "Could not resolve to an Issue";
 
-pub fn show(ctx: &Ctx, number: u64) -> Result<()> {
+#[derive(Serialize)]
+struct Detail<'a> {
+    #[serde(flatten)]
+    record: Record,
+    body: &'a str,
+    comments: Vec<CommentOut<'a>>,
+}
+
+#[derive(Serialize)]
+struct CommentOut<'a> {
+    author: &'a str,
+    created_at: &'a str,
+    body: &'a str,
+}
+
+pub fn show(ctx: &Ctx, number: u64, json: bool) -> Result<()> {
     let issue = match ctx.gh.view(number) {
         Ok(issue) => issue,
         Err(e) if format!("{e:#}").contains(MISSING) => {
@@ -11,6 +28,26 @@ pub fn show(ctx: &Ctx, number: u64) -> Result<()> {
         }
         Err(e) => return Err(e),
     };
+    if json {
+        let events = ctx.log.events(number)?;
+        let cost = issues::spent_by_issue(ctx)?
+            .remove(&number)
+            .unwrap_or_default();
+        let (record, ..) = Record::new(ctx, &issue, &events, cost);
+        return out::json(&Detail {
+            record,
+            body: &issue.body,
+            comments: issue
+                .comments
+                .iter()
+                .map(|c| CommentOut {
+                    author: &c.author.login,
+                    created_at: &c.created_at,
+                    body: &c.body,
+                })
+                .collect(),
+        });
+    }
     out::heading(&format!("#{} {}", issue.number, issue.title));
     out::line(&format!(
         "{}, opened by {} on {}",

@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- `fx go 12 --approve`, `fx merge 12 --yes` and `fx drop 12 --yes` answer `Approve?`, `Merge?` and the drop question without a terminal, and without a terminal and the flag each command stops, says which flag answers and exits `0`, holding no lock, where `fx drop` used to fail. `fx issues --json` and `fx show 12 --json` print the issues' number, title, kind, phase, whether they need you, cost and pull request as JSON, and `fx show` adds the body and comments. (#234)
 - In the web UI, the Spec tab can read the open document aloud with the browser's speech, with Read, Pause, Resume, Stop and Speed controls, and highlights the word being spoken. (#230)
 - In the web UI, the browser tab title names the project, as `owner/name - fx`, and stays `fx` until the project loads. (#223)
 - In the web UI, an issue with no live change has a Yolo button that builds it now, skipping triage, the proposal and approval, and a yolo change is marked in Issues, Running and the workspace, and its started line in the activity feed says so. (#205)

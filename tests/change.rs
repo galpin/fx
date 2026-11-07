@@ -455,13 +455,21 @@ fn a_failing_check_gets_a_fix_before_review() {
 }
 
 #[test]
-fn dropping_needs_a_terminal() {
+fn dropping_without_a_terminal_says_to_pass_yes_and_changes_nothing() {
     let sandbox = sandbox(json!([ready_bug(), proposer()]));
     sandbox.fx(&["go", "12"]);
     let out = sandbox.fx(&["drop", "12"]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(text(&out).contains("needs you at a terminal"));
-    let out = sandbox.fx_with(&["drop", "12"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("fx drop 12 --yes"), "{}", text(&out));
+    assert!(sandbox.home.join("test__app/worktrees/12").exists());
+    assert!(!sandbox.home.join("test__app/locks/12").exists());
+}
+
+#[test]
+fn drop_yes_drops_without_a_terminal() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    sandbox.fx(&["go", "12"]);
+    let out = sandbox.fx(&["drop", "12", "--yes"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(!sandbox.home.join("test__app/worktrees/12").exists());
     assert!(
@@ -469,6 +477,75 @@ fn dropping_needs_a_terminal() {
         "{:?}",
         sandbox.labels(12)
     );
+}
+
+#[test]
+fn approve_approves_a_proposal_without_a_terminal_and_carries_on() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        proposer(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx(&["go", "12", "--approve"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("proposal:"), "{}", text(&out));
+    let approved: Vec<Value> = sandbox
+        .events()
+        .into_iter()
+        .filter(|e| e["type"] == "approved")
+        .collect();
+    assert_eq!(approved.len(), 1);
+    assert_eq!(approved[0]["automatic"], false);
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
+    assert!(text(&out).contains("fx merge 12 --yes"), "{}", text(&out));
+}
+
+#[test]
+fn approve_approves_a_change_already_waiting_for_approval() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        proposer(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let waiting = sandbox.fx(&["go", "12"]);
+    assert!(
+        text(&waiting).contains("fx go 12 --approve"),
+        "{}",
+        text(&waiting)
+    );
+    assert!(!sandbox.home.join("test__app/locks/12").exists());
+    let out = sandbox.fx(&["go", "12", "--approve"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
+}
+
+#[test]
+fn approve_has_no_effect_on_a_change_that_is_not_waiting() {
+    let sandbox = proposed_change();
+    let out = sandbox.fx(&["go", "12", "--approve"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        sandbox
+            .events()
+            .iter()
+            .filter(|e| e["type"] == "approved")
+            .count(),
+        1
+    );
+    assert!(sandbox.labels(12).contains(&"fx: ready to merge".into()));
+}
+
+#[test]
+fn approve_does_not_combine_with_skip_approval_or_yolo() {
+    let sandbox = sandbox(json!([ready_bug()]));
+    for other in ["--skip-approval", "--yolo"] {
+        let out = sandbox.fx(&["go", "12", "--approve", other]);
+        assert!(!out.status.success(), "{}", text(&out));
+    }
 }
 
 // A change whose worktree was pruned: the log has its start, and the directory is gone.
@@ -1428,4 +1505,23 @@ fn an_issue_with_open_sub_issues_is_not_proposed_with_or_without_the_label() {
         assert!(!sandbox.labels(12).contains(&"fx: proposing".into()));
         assert!(sandbox.events().iter().all(|e| e["stage"] != "propose"));
     }
+}
+
+#[test]
+fn merging_without_a_terminal_and_without_yes_says_how_to_answer_and_holds_no_lock() {
+    let sandbox = proposed_change();
+    let out = sandbox.fx(&["merge", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("fx merge 12 --yes"), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 0);
+    assert!(!sandbox.home.join("test__app/locks/12").exists());
+}
+
+#[test]
+fn merge_yes_merges_without_a_terminal() {
+    let sandbox = proposed_change();
+    let out = sandbox.fx(&["merge", "12", "--yes"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(calls(&sandbox, "pr merge"), 1);
+    assert!(sandbox.events().iter().any(|e| e["type"] == "merged"));
 }

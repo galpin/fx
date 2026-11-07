@@ -78,6 +78,11 @@ pub fn heading(text: &str) {
     println!("{}", tag(&format!("{BOLD}{text}{BOLD:#}")));
 }
 
+pub fn json(value: &impl serde::Serialize) -> anyhow::Result<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
 pub fn line(text: &str) {
     println!("{text}");
 }

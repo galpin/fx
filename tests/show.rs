@@ -69,3 +69,42 @@ fn show_says_when_the_issue_does_not_exist() {
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert!(text(&out).contains("#999 does not exist"), "{}", text(&out));
 }
+
+#[test]
+fn show_json_adds_the_body_and_comments() {
+    let sandbox = Sandbox::new(json!([{
+        "number": 12,
+        "title": "Reminders send twice",
+        "body": "after a retry it sends again",
+        "labels": ["bug", "fx: ready"],
+        "comments": [
+            { "author": { "login": "bob" }, "body": "seen it too", "createdAt": "2026-10-21T10:00:00Z" }
+        ]
+    }]));
+    let out = sandbox.fx(&["show", "12", "--json"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let shown: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        shown,
+        json!({
+            "number": 12,
+            "title": "Reminders send twice",
+            "kind": "bug",
+            "phase": "ready",
+            "needs_you": false,
+            "cost": 0.0,
+            "pull_request": null,
+            "body": "after a retry it sends again",
+            "comments": [
+                { "author": "bob", "created_at": "2026-10-21T10:00:00Z", "body": "seen it too" }
+            ]
+        })
+    );
+}
+
+#[test]
+fn show_json_still_fails_for_a_missing_issue() {
+    let sandbox = Sandbox::new(json!([{ "number": 12, "title": "Reminders send twice" }]));
+    let out = sandbox.fx(&["show", "999", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+}

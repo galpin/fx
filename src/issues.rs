@@ -1,6 +1,6 @@
 use crate::gh::{Issue, NEEDS_YOU, Phase};
 use crate::log::{self, Event};
-use crate::{Ctx, out, triage};
+use crate::{Ctx, drive, out, triage};
 use anyhow::Result;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -14,31 +14,76 @@ pub enum Standing {
     Rest,
 }
 
+#[derive(Serialize)]
+pub struct Record {
+    pub number: u64,
+    pub title: String,
+    pub kind: Option<&'static str>,
+    pub phase: Option<&'static str>,
+    pub needs_you: bool,
+    pub cost: f64,
+    pub pull_request: Option<String>,
+}
+
 struct Row {
+    record: Record,
     standing: Standing,
-    cells: [String; 5],
     status: String,
 }
 
 const HEADER: [&str; 5] = ["#", "KIND", "STAGE", "TITLE", "COST"];
 const WIDTHS: [usize; 5] = [5, 12, 15, 40, 7];
 
-pub fn list(ctx: &Ctx, closed: bool) -> Result<()> {
+pub fn list(ctx: &Ctx, closed: bool, json: bool) -> Result<()> {
     let rows = if closed {
         closed_rows(ctx)?
     } else {
         open_rows(ctx)?
     };
+    if json {
+        let records: Vec<&Record> = rows.iter().map(|row| &row.record).collect();
+        return out::json(&records);
+    }
     out::row(&HEADER.map(String::from), &WIDTHS, "", false);
     for row in &rows {
         out::row(
-            &row.cells,
+            &row.record.cells(),
             &WIDTHS,
             &row.status,
             row.standing == Standing::NeedsYou,
         );
     }
     Ok(())
+}
+
+impl Record {
+    pub fn new(ctx: &Ctx, issue: &Issue, events: &[Event], cost: f64) -> (Self, Standing, String) {
+        let (standing, status) = standing(ctx, issue, events);
+        let record = Record {
+            number: issue.number,
+            title: issue.title.clone(),
+            kind: issue.kind(),
+            phase: issue.phase().map(Phase::name),
+            needs_you: standing == Standing::NeedsYou,
+            cost,
+            pull_request: drive::current(ctx, events).and_then(|change| change.pull),
+        };
+        (record, standing, status)
+    }
+
+    fn cells(&self) -> [String; 5] {
+        [
+            self.number.to_string(),
+            self.kind.unwrap_or_default().to_string(),
+            self.phase.unwrap_or_default().to_string(),
+            self.title.clone(),
+            if self.cost > 0.0 {
+                format!("${:.2}", self.cost)
+            } else {
+                String::new()
+            },
+        ]
+    }
 }
 
 pub fn newest_first(issues: &mut [Issue]) {
@@ -51,11 +96,16 @@ fn open_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let mut issues = ctx.gh.list("open")?;
     newest_first(&mut issues);
     Ok(issues
-        .into_iter()
+        .iter()
         .map(|issue| {
             let history = events.get(&issue.number).map_or(&[][..], Vec::as_slice);
-            let standing = standing(ctx, &issue, history);
-            row(issue, &spent, standing)
+            let cost = spent.get(&issue.number).copied().unwrap_or_default();
+            let (record, standing, status) = Record::new(ctx, issue, history, cost);
+            Row {
+                record,
+                standing,
+                status,
+            }
         })
         .collect())
 }
@@ -66,29 +116,23 @@ fn closed_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     newest_first(&mut issues);
     Ok(issues
         .into_iter()
-        .map(|issue| row(issue, &spent, (Standing::Rest, String::new())))
+        .map(|issue| Row {
+            record: Record {
+                number: issue.number,
+                kind: issue.kind(),
+                phase: issue.phase().map(Phase::name),
+                needs_you: false,
+                cost: spent.get(&issue.number).copied().unwrap_or_default(),
+                pull_request: None,
+                title: issue.title,
+            },
+            standing: Standing::Rest,
+            status: String::new(),
+        })
         .collect())
 }
 
-fn row(issue: Issue, spent: &HashMap<u64, f64>, (standing, status): (Standing, String)) -> Row {
-    let kind = issue.kind();
-    let cost = spent
-        .get(&issue.number)
-        .map_or(String::new(), |usd| format!("${usd:.2}"));
-    Row {
-        standing,
-        cells: [
-            issue.number.to_string(),
-            kind.unwrap_or_default().to_string(),
-            issue.phase().map_or("", Phase::name).to_string(),
-            issue.title,
-            cost,
-        ],
-        status,
-    }
-}
-
-fn spent_by_issue(ctx: &Ctx) -> Result<HashMap<u64, f64>> {
+pub fn spent_by_issue(ctx: &Ctx) -> Result<HashMap<u64, f64>> {
     let mut spent: HashMap<u64, f64> = HashMap::new();
     for cost in ctx.log.costs()? {
         *spent.entry(cost.issue).or_default() += cost.usd;

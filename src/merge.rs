@@ -26,7 +26,12 @@ impl Steps<'_> {
         loop {
             out::step(message.lines().next().unwrap_or_default());
             self.show_pull();
-            match self.confirm("Merge?", &["yes", "edit message", "revise", "later"]) {
+            let answer = if self.answers.merge {
+                Some('y')
+            } else {
+                self.confirm("Merge?", &["yes", "edit message", "revise", "later"])
+            };
+            match answer {
                 Some('y') => return self.land(&message),
                 Some('e') => match out::exclusive(|| edit(self.number, &message))? {
                     Some(edited) => match self.set_message(edited) {
@@ -42,7 +47,12 @@ impl Steps<'_> {
                     }
                     return Ok(carry_on);
                 }
-                _ => return self.later("is ready to merge; `fx merge` lands it"),
+                _ => {
+                    return self.stop(&format!(
+                        "is ready to merge; `fx merge {0} --yes` lands it",
+                        self.number
+                    ));
+                }
             }
         }
     }

@@ -352,3 +352,28 @@ fn roles_refuses_an_unknown_role() {
         "{shown}"
     );
 }
+
+fn json_of(out: &std::process::Output) -> serde_json::Value {
+    assert!(out.status.success(), "{}", text(out));
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+#[test]
+fn issues_json_prints_each_issue_newest_first() {
+    let sandbox = Sandbox::new(json!([
+        { "number": 18, "title": "Rate limits", "labels": ["bug", "fx: proposed", "fx: needs you"] },
+        { "number": 23, "title": "Dark mode" },
+        { "number": 5, "title": "Shipped", "state": "closed", "closedAt": "2026-10-17T09:00:00Z" },
+    ]));
+    let open = json_of(&sandbox.fx(&["issues", "--json"]));
+    assert_eq!(
+        open,
+        json!([
+            { "number": 23, "title": "Dark mode", "kind": null, "phase": null, "needs_you": false, "cost": 0.0, "pull_request": null },
+            { "number": 18, "title": "Rate limits", "kind": "bug", "phase": "proposed", "needs_you": true, "cost": 0.0, "pull_request": null },
+        ])
+    );
+    let closed = json_of(&sandbox.fx(&["issues", "--closed", "--json"]));
+    assert_eq!(closed[0]["number"], 5);
+    assert_eq!(closed.as_array().unwrap().len(), 1);
+}
