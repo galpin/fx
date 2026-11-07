@@ -417,6 +417,7 @@ factory checks the format before the merge and sends a message that breaks it ba
 | `fx go 12 --yolo` | builds #12 now, skipping triage, the proposal and approval |
 | `fx merge 12` | merges #12's ready change through a pull request, as one commit. `--yes` answers `Merge?` without a terminal |
 | `fx drop 12` | drops #12's change. `--yes` skips the question. The only command that throws work away |
+| `fx gate report` | how the review gate did: each recorded decision scored against what you did, with hit rate and false safes per level |
 | `fx settings` | each setting and the file it comes from |
 | `fx roles` | every role in the order it runs, with its stage, tier, models and skills. `fx roles builder` prints one role's definition |
 
@@ -494,6 +495,21 @@ The **estimate** is the range worked out at proposing. It goes on the `proposed`
 - **Tokens** are what the agent reported for each turn of the attempt, summed. A line has no `tokens` when the agent reported none, rather than zeros. Unlike `usd`, they stay comparable after a price change.
 - **The model** is the alias factory asked for, such as `opus`. `model_id` is the exact model the agent ran, recorded only when the agent reports it: `claude-agent-acp` does, on its usage updates. Lines written before `tokens` and `model_id` existed have neither, and still read.
 - **One file, across projects,** so it is easy to copy and to analyse with `jq`, DuckDB or a spreadsheet, without factory. It also gives a new project a history to estimate from.
+
+### Gate score
+
+`fx gate report` scores each change's current `human` decision, `none`, `merge` or `full`, from the event log. Nothing is recorded and no run reads the score.
+
+| You did | `none` or `merge` | `full` |
+| --- | --- | --- |
+| dropped, revised or resumed | false safe | right |
+| approved unchanged, merged | right | false unsafe |
+| approved unchanged, not merged yet | unscored | false unsafe |
+| nothing yet, or only an automatic approval | unscored | unscored |
+
+A revert commit on the base branch, or a `bug` issue other than the change's own, that names the change's issue number or pull request number as `#<number>` within 14 days after the decision turns a right `none` or `merge` into a false safe. `#2510` does not name `#25`. Reverts come from `git log` and issues from `gh` when the report runs; if either cannot be read, the report says so and scores without it.
+
+The report has one row for each level: decisions, right, false safe, false unsafe, unscored, and the hit rate, right over everything scored.
 
 ### Event log
 

@@ -19,6 +19,7 @@ mod parent;
 mod project;
 mod report;
 mod roles;
+mod score;
 mod settings;
 mod shell;
 mod show;
@@ -113,6 +114,11 @@ enum Command {
     Close { issue: u64 },
     /// Open the issue on GitHub in your browser
     Open { issue: u64 },
+    /// Report how the review gate did
+    Gate {
+        #[command(subcommand)]
+        command: GateCommand,
+    },
     /// Show each setting and the file it comes from
     Settings,
     /// List the roles in the order they run, or print one role's definition, e.g. `fx roles builder`
@@ -126,6 +132,12 @@ enum Command {
         #[arg(long)]
         no_open: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum GateCommand {
+    /// Score each recorded gate decision against what you did and print hit rates and false safes per level
+    Report,
 }
 
 pub struct Ctx {
@@ -197,6 +209,9 @@ fn run(command: Command) -> Result<()> {
         Command::Drop { issue, yes } => drive::drop(&ctx, issue, yes),
         Command::Close { issue } => drive::confirm_close(&ctx, issue),
         Command::Open { issue } => ctx.gh.browse(issue),
+        Command::Gate {
+            command: GateCommand::Report,
+        } => score::report(&ctx),
         Command::Settings => {
             settings::show(&ctx.settings);
             Ok(())

@@ -6,6 +6,7 @@ Notable changes to `fx`, newest first. The layout follows [Keep a Changelog](htt
 
 ### Added
 
+- `fx gate report` scores each recorded review gate decision against what you did afterwards (right, false safe or false unsafe) and prints the hit rate and false-safe count for `none`, `merge` and `full`. A revert commit or a `bug` issue that names the change's issue or pull request number within 14 days of the decision counts against it. (#243)
 - fx decides for each change whether it needs an OpenSpec proposal (`spec`) and how much human review it needs (`human`), records both with reasons in the event log, and shows them on the issue and in `fx ui`; it still stops for you exactly as before. New settings `limits.files` and `limits.lines` set when a change is at least `merge`. (#242)
 - Each propose, build and fix attempt that makes a commit records it as `head` on its `attempt_ended` event and pins it with the local ref `refs/fx/<n>/<attempt>`, so the change can be replayed after `drop` or `merge`; `keepAttempts: false` turns it off. (#240)
 - `fx init` offers to write an fx skill to `.claude/skills/fx/` that teaches agents to build with fx, from `fx add` to `fx merge --yes`, and what to leave to you, and adds a two-line pointer to it in `AGENTS.md`. (#235)
