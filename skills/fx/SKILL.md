@@ -30,7 +30,8 @@ Never hold a prompt open. Every step below has a flag or a command that answers 
 ## Rules
 
 - Never approve, merge, drop or close without the person saying so. `fx go --approve`, `fx merge --yes`, `fx drop` and `fx close` are theirs to ask for.
-- Never use `--yolo` or `--skip-approval` unless the person asks.
+- Never use `--skip-approval` unless the person asks.
+- Use `--yolo` when the person asks, or when the review gate decided the change needs no spec. The decision is the `spec:` line in the issue's latest fx comment. That is the review's line if there is one, else triage's. `fx show <n> --json` returns the comments. `spec: no` means no spec is needed. In shadow mode fx does not act on this decision yet, so you read it and follow it yourself.
 - Never edit `~/.factory` by hand. Edit code only through fx.
 - If the person is driving the change in the UI (`fx ui`), leave it alone.
 
