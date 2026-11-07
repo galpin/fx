@@ -47,6 +47,7 @@ impl Report for reports::Step {
             summary: self.summary.clone(),
             findings: self.findings.clone(),
             resolutions: self.resolutions.clone(),
+            head: String::new(),
         }
     }
 }
@@ -66,6 +67,7 @@ impl Report for reports::Review {
             summary: self.summary.clone(),
             findings: self.findings.clone(),
             resolutions: Vec::new(),
+            head: String::new(),
         }
     }
 }
@@ -617,6 +619,13 @@ impl Steps<'_> {
             tier.name()
         ));
         let worktree = self.worktree();
+        let commit = match stage {
+            Stage::Propose => Some(format!("docs(openspec): propose #{}", self.number)),
+            Stage::Build | Stage::Fix => {
+                Some(format!("chore: work in progress on #{}", self.number))
+            }
+            _ => None,
+        };
         let job = Job {
             issue: self.number,
             role,
@@ -624,6 +633,7 @@ impl Steps<'_> {
             tier,
             cwd: &worktree,
             prompt,
+            commit,
         };
         match bot::run::<T>(self.ctx, job)? {
             Ok(report) => Ok(Some(report)),
@@ -717,10 +727,6 @@ impl Steps<'_> {
                 return Ok(true);
             }
         }
-        commit(
-            &worktree,
-            &format!("docs(openspec): propose {}", propose.proposal),
-        )?;
         self.ctx.log.propose(
             self.number,
             Event::Proposed {
@@ -900,10 +906,6 @@ impl Steps<'_> {
             Stage::Build
         };
         self.run::<reports::Step>(Role::Builder, stage, tier, prompt)?;
-        commit(
-            &self.worktree(),
-            &format!("chore: work in progress on #{}", self.number),
-        )?;
         Ok(true)
     }
 

@@ -145,7 +145,7 @@ fn proposes_then_waits_for_approval_without_a_terminal() {
     let worktree = sandbox.home.join("test__app/worktrees/12");
     assert_eq!(
         git(&worktree, &["log", "-1", "--format=%s"]),
-        "docs(openspec): propose send-once"
+        "docs(openspec): propose #12"
     );
     assert_eq!(
         types(&sandbox),
@@ -1524,4 +1524,85 @@ fn merge_yes_merges_without_a_terminal() {
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(calls(&sandbox, "pr merge"), 1);
     assert!(sandbox.events().iter().any(|e| e["type"] == "merged"));
+}
+
+fn attempt_heads(sandbox: &Sandbox) -> Vec<(u64, String)> {
+    sandbox
+        .events()
+        .iter()
+        .filter(|e| e["type"] == "attempt_ended")
+        .filter_map(|e| Some((e["attempt"].as_u64()?, e["head"].as_str()?.to_string())))
+        .collect()
+}
+
+#[test]
+fn each_committing_attempt_records_its_head_and_a_ref_that_outlives_a_merge() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        proposer(),
+        builder(),
+        reviewer(json!([])),
+        scribe()
+    ]));
+    let out = sandbox.fx_with(&["go", "12", "--skip-approval"], &[("FACTORY_YES", "1")]);
+    assert!(out.status.success(), "{}", text(&out));
+    let heads = attempt_heads(&sandbox);
+    assert_eq!(heads.len(), 2, "{heads:?}");
+    for (attempt, head) in &heads {
+        assert_eq!(
+            git(
+                &sandbox.repo,
+                &["rev-parse", &format!("refs/fx/12/{attempt}")]
+            ),
+            *head
+        );
+    }
+    let base = sandbox
+        .events()
+        .iter()
+        .find(|e| e["type"] == "started")
+        .unwrap()["base_sha"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let diff = git(&sandbox.repo, &["diff", "--name-only", &base, &heads[1].1]);
+    assert!(diff.contains("src/send.js"), "{diff}");
+    let costs = std::fs::read_to_string(sandbox.home.join("costs.jsonl")).unwrap();
+    assert!(!costs.contains("head"), "{costs}");
+}
+
+#[test]
+fn a_dropped_change_keeps_its_attempt_refs() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    sandbox.fx(&["go", "12"]);
+    let heads = attempt_heads(&sandbox);
+    assert_eq!(heads.len(), 1, "{heads:?}");
+    let out = sandbox.fx(&["drop", "12", "--yes"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        git(&sandbox.repo, &["rev-parse", "refs/fx/12/2"]),
+        heads[0].1
+    );
+}
+
+#[test]
+fn keep_attempts_off_records_no_head_and_makes_no_ref() {
+    let sandbox = sandbox(json!([ready_bug(), proposer()]));
+    sandbox.settings(json!({ "keepAttempts": false }));
+    let out = sandbox.fx(&["go", "12"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(attempt_heads(&sandbox).is_empty());
+    assert_eq!(git(&sandbox.repo, &["for-each-ref", "refs/fx"]), "");
+}
+
+#[test]
+fn a_stuck_attempt_records_no_head() {
+    let sandbox = sandbox(json!([
+        ready_bug(),
+        { "when": "You are factory's proposer", "reply": "no report" },
+        { "when": "You are factory's proposer", "reply": "no report" }
+    ]));
+    sandbox.fx(&["go", "12"]);
+    assert!(attempt_heads(&sandbox).is_empty());
+    assert_eq!(git(&sandbox.repo, &["for-each-ref", "refs/fx"]), "");
 }

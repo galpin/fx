@@ -455,6 +455,7 @@ fn find_checks(ctx: &Ctx, worktree: &mut Worktree) -> Result<(String, Vec<Found>
             &roles::get(Role::InitChecks).prompt,
             &[("repo", ctx.project.repo.as_str()), ("skills", &skills)],
         ),
+        commit: None,
     };
     let found = match bot::run::<reports::Checks>(ctx, job)? {
         Ok(found) => found,
@@ -603,6 +604,7 @@ fn write_skill(ctx: &Ctx, dir: &Path) -> Result<bool> {
             &roles::get(Role::InitVerifySkill).prompt,
             &[("repo", ctx.project.repo.as_str()), ("skills", &skills)],
         ),
+        commit: None,
     };
     match bot::run::<reports::Step>(ctx, job)? {
         Ok(step)

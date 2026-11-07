@@ -1,4 +1,6 @@
 use crate::acp::{self, Reply, Unavailable};
+use crate::drive::commit;
+use crate::git::git;
 use crate::log::{Cost, Event, FX, now};
 use crate::report::{Finding, Outcome, Resolution, Role, Stage};
 use crate::settings::{Agent, Tier};
@@ -14,6 +16,7 @@ pub struct Ended {
     pub summary: String,
     pub findings: Vec<Finding>,
     pub resolutions: Vec<Resolution>,
+    pub head: String,
 }
 
 impl Ended {
@@ -23,6 +26,7 @@ impl Ended {
             summary: summary.into(),
             findings: Vec::new(),
             resolutions: Vec::new(),
+            head: String::new(),
         }
     }
 }
@@ -39,6 +43,7 @@ pub struct Job<'a> {
     pub tier: Tier,
     pub cwd: &'a Path,
     pub prompt: String,
+    pub commit: Option<String>,
 }
 
 pub fn tier(ctx: &Ctx, role: Role) -> Tier {
@@ -77,6 +82,7 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
         .transcript(job.issue, &format!("{attempt}-{stage}"))?;
     out::detail(&transcript.display().to_string());
     let started = Instant::now();
+    let before = job.commit.as_ref().map(|_| head(job.cwd)).transpose()?;
     let (model, reply) = first_model(ctx, job.tier, |agent, model, _| {
         let mut retried = false;
         acp::converse(
@@ -129,7 +135,12 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
     }
     match accept::<T>(&reply.text) {
         Ok(report) => {
-            end(report.ended(), &reply)?;
+            let mut ended = report.ended();
+            if let (Some(message), Some(before)) = (&job.commit, before) {
+                commit(job.cwd, message)?;
+                ended.head = kept_head(ctx, &job, attempt, &before)?;
+            }
+            end(ended, &reply)?;
             Ok(Ok(report))
         }
         Err(error) => {
@@ -138,6 +149,28 @@ pub fn run<T: Report>(ctx: &Ctx, job: Job) -> Result<Result<T, String>> {
             Ok(stuck(reason))
         }
     }
+}
+
+// The commit the attempt made, pinned under refs/fx/<issue>/<attempt> so it outlives the branch.
+// Empty when the attempt made none or `keepAttempts` is off.
+fn kept_head(ctx: &Ctx, job: &Job, attempt: u32, before: &str) -> Result<String> {
+    let after = head(job.cwd)?;
+    if after == before || !ctx.settings.settings.keep_attempts {
+        return Ok(String::new());
+    }
+    git(
+        job.cwd,
+        &[
+            "update-ref",
+            &format!("refs/fx/{}/{attempt}", job.issue),
+            &after,
+        ],
+    )?;
+    Ok(after)
+}
+
+fn head(dir: &Path) -> Result<String> {
+    git(dir, &["rev-parse", "HEAD"])
 }
 
 // Writes the attempt to the log and the ledger once it is over. `model` is `agent/model`.
@@ -172,6 +205,7 @@ pub fn end_attempt(
             fx: FX.to_string(),
             findings: ended.findings,
             resolutions: ended.resolutions,
+            head: ended.head,
             tokens: spent.tokens,
             model_id: spent.model_id.clone(),
         },

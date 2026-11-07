@@ -217,6 +217,7 @@ fn shows_each_setting_and_where_it_comes_from() {
     assert!(shown.contains("checkpoints \"none\""), "{shown}");
     assert!(shown.contains("overrides the repository"), "{shown}");
     assert!(shown.contains("factory's default"), "{shown}");
+    assert!(shown.contains("keepAttempts true"), "{shown}");
 }
 
 #[test]
