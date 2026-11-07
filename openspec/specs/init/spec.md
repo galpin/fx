@@ -85,9 +85,25 @@ The verifier SHALL read `AGENTS.md`, `CLAUDE.md`, the README, `.github/workflows
 - **WHEN** the settings have `"verify": null` and nothing else is missing
 - **THEN** init prints that factory is set up
 
+### Requirement: An optional fx skill
+
+`fx init` SHALL offer to write the fx skill, which teaches agents to build with fx, to `.claude/skills/fx/SKILL.md`, copied from the binary without running a bot, and set `fxSkill` to it. Accepting SHALL also add a two-line pointer to the skill to `AGENTS.md`, creating the file when it is absent, and SHALL NOT add it when `AGENTS.md` already holds it. Declining SHALL NOT stop init, SHALL be recorded as `"fxSkill": null`, and a `null` SHALL count as declined.
+
+#### Scenario: Accepted
+- **WHEN** the person accepts the fx skill
+- **THEN** `.claude/skills/fx/SKILL.md` exists, `AGENTS.md` points to it, and the settings have `fxSkill`
+
+#### Scenario: Pointer already there
+- **WHEN** `AGENTS.md` already holds the pointer and the person accepts
+- **THEN** `AGENTS.md` is unchanged
+
+#### Scenario: Declined
+- **WHEN** the person declines the fx skill
+- **THEN** init goes on, nothing is written for it, and the settings have `"fxSkill": null`
+
 ### Requirement: The setup lands as one commit
 
-`fx init` SHALL write `.factory/settings.jsonc` with the confirmed checks and whatever was accepted in a worktree on the branch `fx/setup`, and ask `Merge? [y]es / [l]ater`. It SHALL commit only `.factory/settings.jsonc`, `openspec/`, and `.claude/skills/verify` when the skill was accepted, and SHALL land only when something was accepted. Yes SHALL land one commit, `chore: set up factory`, directly on the current branch without a pull request, and never push. The setup SHALL NOT be a change in the event log.
+`fx init` SHALL write `.factory/settings.jsonc` with the confirmed checks and whatever was accepted in a worktree on the branch `fx/setup`, and ask `Merge? [y]es / [l]ater`. It SHALL commit only `.factory/settings.jsonc`, `openspec/`, `.claude/skills/verify` when the verify skill was accepted, and `.claude/skills/fx` and `AGENTS.md` when the fx skill was accepted, and SHALL land only when something was accepted. Yes SHALL land one commit, `chore: set up factory`, directly on the current branch without a pull request, and never push. The setup SHALL NOT be a change in the event log.
 
 #### Scenario: Merged
 - **WHEN** the person answers `y`
@@ -110,12 +126,12 @@ The verifier SHALL read `AGENTS.md`, `CLAUDE.md`, the README, `.github/workflows
 `fx init` SHALL offer only what is still missing, and SHALL say so when everything is set up.
 
 #### Scenario: Nothing missing
-- **WHEN** the repository has settings with checks, `openspec/`, every label and a `verify` setting
+- **WHEN** the repository has settings with checks, `openspec/`, every label, and `verify` and `fxSkill` settings
 - **THEN** init prints that everything is set up and changes nothing
 
 #### Scenario: Only the optional skill is missing
-- **WHEN** everything is set up except the verify skill
-- **THEN** init offers the verify skill alone, and a refusal ends init without error
+- **WHEN** everything is set up except the verify skill or the fx skill
+- **THEN** init offers only the missing skills, and a refusal ends init without error
 
 ### Requirement: Init starts only from a repository it can set up
 

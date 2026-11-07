@@ -15,6 +15,11 @@ use std::path::{Path, PathBuf};
 const BRANCH: &str = "fx/setup";
 const SKILL: &str = "verify";
 const SKILL_DIR: &str = ".claude/skills/verify";
+const FX_SKILL: &str = "fx";
+const FX_SKILL_DIR: &str = ".claude/skills/fx";
+const AGENTS: &str = "AGENTS.md";
+const AGENTS_POINTER: &str =
+    "This repository builds with fx.\nBefore changing code, read `.claude/skills/fx/SKILL.md`.\n";
 const MESSAGE: &str = "chore: set up factory";
 const SETTINGS: &str = ".factory/settings.jsonc";
 const FAILURE_OUTPUT: usize = 2000;
@@ -47,6 +52,7 @@ struct Missing {
     labels: Vec<(String, &'static str)>,
     rename: Vec<(&'static str, &'static str)>,
     verify: bool,
+    fx_skill: bool,
 }
 
 const RENAMED_LABELS: [(&str, &str); 2] = [
@@ -85,6 +91,7 @@ impl Missing {
                 .collect(),
             rename,
             verify: has("verify").is_none(),
+            fx_skill: has("fxSkill").is_none(),
         }
     }
 
@@ -94,6 +101,7 @@ impl Missing {
             && self.labels.is_empty()
             && self.rename.is_empty()
             && !self.verify
+            && !self.fx_skill
     }
 }
 
@@ -114,11 +122,12 @@ struct Accepted {
     openspec: bool,
     // Some(false) when the person declined the verify skill, None when it wasn't written.
     verify: Option<bool>,
+    fx_skill: Option<bool>,
 }
 
 impl Accepted {
     fn anything(&self) -> bool {
-        self.checks.is_some() || self.openspec || self.verify.is_some()
+        self.checks.is_some() || self.openspec || self.verify.is_some() || self.fx_skill.is_some()
     }
 }
 
@@ -397,6 +406,19 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<Setup>
             Some(false)
         };
     }
+    if missing.fx_skill {
+        out::detail("The fx skill teaches agents to build with fx, and what to leave to you.");
+        accepted.fx_skill =
+            if out::choose("Write the fx skill to .claude/skills/fx?", &["yes", "no"]) == Some('y')
+            {
+                let dir = worktree.get(ctx, &setup_command)?.to_path_buf();
+                write_fx_skill(&dir)?;
+                out::done("wrote the fx skill");
+                Some(true)
+            } else {
+                Some(false)
+            };
+    }
 
     if !accepted.anything() {
         out::done("factory is set up");
@@ -411,6 +433,9 @@ fn setup(ctx: &Ctx, missing: &Missing, worktree: &mut Worktree) -> Result<Setup>
     }
     if accepted.verify == Some(true) {
         paths.push(SKILL_DIR);
+    }
+    if accepted.fx_skill == Some(true) {
+        paths.extend([FX_SKILL_DIR, AGENTS]);
     }
     commit_paths(&dir, MESSAGE, &paths)?;
     worktree.committed = true;
@@ -545,6 +570,26 @@ fn edit(setup: &mut String, checks: &mut Vec<Found>, ask: &mut dyn FnMut(&str) -
         .collect();
 }
 
+fn write_fx_skill(dir: &Path) -> Result<()> {
+    let skill = crate::skills::bundled(FX_SKILL).context("the fx skill is not bundled")?;
+    let target = dir.join(FX_SKILL_DIR);
+    fs::create_dir_all(&target)?;
+    fs::write(target.join("SKILL.md"), skill)?;
+    let agents = dir.join(AGENTS);
+    let text = fs::read_to_string(&agents).unwrap_or_default();
+    if text.contains(AGENTS_POINTER) {
+        return Ok(());
+    }
+    let gap = match text.as_str() {
+        "" => "",
+        t if t.ends_with("\n\n") => "",
+        t if t.ends_with('\n') => "\n",
+        _ => "\n\n",
+    };
+    fs::write(agents, format!("{text}{gap}{AGENTS_POINTER}"))?;
+    Ok(())
+}
+
 fn write_skill(ctx: &Ctx, dir: &Path) -> Result<bool> {
     out::step("having the verifier write the verify skill");
     let skills = bot::skill_list(ctx, Role::InitVerifySkill)?;
@@ -605,6 +650,11 @@ fn write_settings(path: &Path, accepted: &Accepted) -> Result<()> {
     match accepted.verify {
         Some(true) => set(&file, "verify", SKILL.into()),
         Some(false) => set(&file, "verify", CstInputValue::Null),
+        None => {}
+    }
+    match accepted.fx_skill {
+        Some(true) => set(&file, "fxSkill", FX_SKILL.into()),
+        Some(false) => set(&file, "fxSkill", CstInputValue::Null),
         None => {}
     }
     if let Some(parent) = path.parent() {
@@ -771,7 +821,8 @@ mod tests {
     fn renames_the_old_label_instead_of_creating_the_new_one() {
         let root = std::env::temp_dir().join(format!("fx-init-rename-{}", std::process::id()));
         fs::create_dir_all(root.join("openspec")).unwrap();
-        let configured = json!({ "checks": { "test": "make" }, "verify": "verify" });
+        let configured =
+            json!({ "checks": { "test": "make" }, "verify": "verify", "fxSkill": "fx" });
         let others: Vec<String> = wanted_labels()
             .into_iter()
             .map(|(n, _)| n)
@@ -825,11 +876,14 @@ mod tests {
         let all: Vec<String> = wanted_labels().into_iter().map(|(n, _)| n).collect();
 
         let bare = Missing::of(&root, None, &all);
-        assert!(bare.checks && bare.verify && !bare.openspec && bare.labels.is_empty());
+        assert!(
+            bare.checks && bare.verify && bare.fx_skill && !bare.openspec && bare.labels.is_empty()
+        );
 
-        let configured = json!({ "checks": { "test": "make" }, "verify": "verify" });
+        let configured =
+            json!({ "checks": { "test": "make" }, "verify": "verify", "fxSkill": "fx" });
         assert!(Missing::of(&root, Some(&configured), &all).none());
-        let declined = json!({ "checks": { "test": "make" }, "verify": null });
+        let declined = json!({ "checks": { "test": "make" }, "verify": null, "fxSkill": null });
         assert!(Missing::of(&root, Some(&declined), &all).none());
         let shouted: Vec<String> = all.iter().map(|l| l.to_uppercase()).collect();
         assert!(Missing::of(&root, Some(&configured), &shouted).none());
@@ -856,6 +910,7 @@ mod tests {
             setup: Some("npm ci".into()),
             checks: Some(vec![found("types", "tsc"), found("lint", "eslint")]),
             verify: Some(true),
+            fx_skill: Some(true),
             ..Accepted::default()
         };
         write_settings(&path, &accepted).unwrap();
@@ -864,7 +919,7 @@ mod tests {
         let value: Value = jsonc_parser::parse_to_serde_value(&text, &JSONC).unwrap();
         assert_eq!(
             value.to_string(),
-            r#"{"checkpoints":"after build","checks":{"types":"tsc","lint":"eslint"},"setup":"npm ci","verify":"verify"}"#
+            r#"{"checkpoints":"after build","checks":{"types":"tsc","lint":"eslint"},"setup":"npm ci","verify":"verify","fxSkill":"fx"}"#
         );
 
         let before = text.clone();
@@ -874,6 +929,7 @@ mod tests {
         let dropped = Accepted {
             setup: Some(String::new()),
             verify: Some(false),
+            fx_skill: Some(false),
             ..Accepted::default()
         };
         write_settings(&path, &dropped).unwrap();
@@ -881,7 +937,47 @@ mod tests {
         let value: Value = jsonc_parser::parse_to_serde_value(&text, &JSONC).unwrap();
         assert_eq!(
             value.to_string(),
-            r#"{"checkpoints":"after build","checks":{"types":"tsc","lint":"eslint"},"verify":null}"#
+            r#"{"checkpoints":"after build","checks":{"types":"tsc","lint":"eslint"},"verify":null,"fxSkill":null}"#
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_fx_skill_setting_is_offered() {
+        let root = std::env::temp_dir().join(format!("fx-init-fxskill-{}", std::process::id()));
+        fs::create_dir_all(root.join("openspec")).unwrap();
+        let all: Vec<String> = wanted_labels().into_iter().map(|(n, _)| n).collect();
+        let without = json!({ "checks": { "test": "make" }, "verify": "verify" });
+        let missing = Missing::of(&root, Some(&without), &all);
+        assert!(missing.fx_skill && !missing.none());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn writes_the_fx_skill_and_points_to_it_once() {
+        let dir = std::env::temp_dir().join(format!("fx-init-pointer-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        write_fx_skill(&dir).unwrap();
+        assert!(
+            fs::read_to_string(dir.join(".claude/skills/fx/SKILL.md"))
+                .unwrap()
+                .contains("name: fx")
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join(AGENTS)).unwrap(),
+            AGENTS_POINTER
+        );
+        write_fx_skill(&dir).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.join(AGENTS)).unwrap(),
+            AGENTS_POINTER
+        );
+
+        fs::write(dir.join(AGENTS), "# Agents\n\nBe kind.\n").unwrap();
+        write_fx_skill(&dir).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.join(AGENTS)).unwrap(),
+            format!("# Agents\n\nBe kind.\n\n{AGENTS_POINTER}")
         );
         fs::remove_dir_all(dir).unwrap();
     }

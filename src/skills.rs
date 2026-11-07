@@ -63,6 +63,10 @@ pub fn is_bundled(name: &str) -> bool {
     Bundled::get(&format!("{name}/SKILL.md")).is_some()
 }
 
+pub fn bundled(name: &str) -> Option<Vec<u8>> {
+    Bundled::get(&format!("{name}/SKILL.md")).map(|f| f.data.into_owned())
+}
+
 fn in_project(project: &Project, name: &str) -> Option<PathBuf> {
     PROJECT_DIRS
         .iter()
