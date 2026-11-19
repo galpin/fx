@@ -115,6 +115,8 @@ export function Issues({ issues, runs, selected, onSelect, onQueue, onYolo, onUn
             key={issue.number}
             issue={issue}
             run={runs.find((r) => r.number === issue.number) ?? null}
+            listed={new Set(issues.map((i) => i.number))}
+            onSelect={onSelect}
             onEdit={onEdit}
             onComment={onComment}
             onAnswer={onAnswer}
@@ -209,6 +211,8 @@ function Composer({ onCancel, onCreate }: { onCancel: () => void; onCreate: (fie
 type ReaderProps = {
   issue: Issue
   run: Run | null
+  listed: Set<number>
+  onSelect: Props['onSelect']
   queuePosition: number
   queueLength: number
   onQueue: (n: number) => void
@@ -224,7 +228,7 @@ type ReaderProps = {
   onRemove: Props['onRemove']
 }
 
-function Reader({ issue, run, queuePosition, queueLength, onQueue, onYolo, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
+function Reader({ issue, run, listed, onSelect, queuePosition, queueLength, onQueue, onYolo, onUnqueue, triaging, onTriage, onOpenAgents, onExplore, onEdit, onComment, onAnswer, onRemove }: ReaderProps) {
   const [editing, setEditing] = useState<'title' | 'body' | null>(null)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState('')
@@ -398,7 +402,7 @@ function Reader({ issue, run, queuePosition, queueLength, onQueue, onYolo, onUnq
         <ReviewNeeded decision={issue.decision} />
       </div>
 
-      {issue.parent && <ParentReader parent={issue.parent} />}
+      {issue.parent && <ParentReader parent={issue.parent} listed={listed} onSelect={onSelect} />}
 
       <section aria-label="Description and comments" className="flex flex-col gap-3">
         <Post
