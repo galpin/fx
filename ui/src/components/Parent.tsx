@@ -13,7 +13,18 @@ const segment = (state: SubIssue['state'] | 'later') =>
     later: 'border border-dashed border-input',
   })[state]
 
-export function ParentReader({ parent }: { parent: Parent }) {
+const row = (s: SubIssue) => (
+  <>
+    <span className="font-mono text-xs text-muted-foreground">#{s.number}</span>
+    <span className="min-w-0 flex-1 truncate">{s.title}</span>
+    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+      {s.state === 'running' && <span aria-hidden="true" className="size-2 rounded-full bg-working" />}
+      {stage(s)}
+    </span>
+  </>
+)
+
+export function ParentReader({ parent, listed, onSelect }: { parent: Parent; listed: Set<number>; onSelect: (n: number) => void }) {
   const segments = [...parent.subIssues.map((s) => s.state), ...parent.later.map(() => 'later' as const)]
   return (
     <section aria-label="Parent" className="flex flex-col gap-4">
@@ -43,13 +54,18 @@ export function ParentReader({ parent }: { parent: Parent }) {
         <Card title="Sub-issues">
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
             {parent.subIssues.map((s) => (
-              <li key={s.number} className="flex items-baseline gap-2">
-                <span className="font-mono text-xs text-muted-foreground">#{s.number}</span>
-                <span className="min-w-0 flex-1 truncate">{s.title}</span>
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  {s.state === 'running' && <span aria-hidden="true" className="size-2 rounded-full bg-working" />}
-                  {stage(s)}
-                </span>
+              <li key={s.number}>
+                {listed.has(s.number) ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelect(s.number)}
+                    className="flex w-full items-baseline gap-2 text-left outline-none hover:underline decoration-input underline-offset-[3px] focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {row(s)}
+                  </button>
+                ) : (
+                  <div className="flex items-baseline gap-2">{row(s)}</div>
+                )}
               </li>
             ))}
           </ul>

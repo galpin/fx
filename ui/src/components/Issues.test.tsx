@@ -12,13 +12,13 @@ Element.prototype.scrollIntoView = () => {}
 const nothing = () => {}
 const ok = async () => true
 
-const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing, runList: Run[] = [], onYolo = nothing) =>
+const show = (item: ReturnType<typeof issue>, onRemove = ok, triaging: number[] = [], all = [item], onExplore = nothing, onBegin = nothing, runList: Run[] = [], onYolo = nothing, onSelect = nothing) =>
   render(
     <Issues
       issues={all}
       runs={runList}
       selected={item.number}
-      onSelect={nothing}
+      onSelect={onSelect}
       onQueue={nothing}
       onYolo={onYolo}
       onUnqueue={nothing}
@@ -163,6 +163,16 @@ it('counts every open issue in the backlog header', () => {
   show(all[0], ok, [], all)
   const backlog = screen.getByRole('navigation', { name: 'Backlog' })
   expect(within(backlog).getByText('4 open')).toBeTruthy()
+})
+
+it('opens a listed sub-issue from its row in the parent, and leaves a merged one as plain text', () => {
+  const onSelect = vi.fn()
+  show(parentIssues[0], ok, [], parentIssues, nothing, nothing, [], nothing, onSelect)
+  const reader = screen.getByRole('article', { name: 'Issue' })
+  fireEvent.click(within(reader).getByRole('button', { name: /#142/ }))
+  expect(onSelect).toHaveBeenCalledWith(142)
+  expect(within(reader).queryByRole('button', { name: /#141/ })).toBeNull()
+  expect(within(reader).getByText('#141')).toBeTruthy()
 })
 
 it('starts an issue with no live change as a yolo change', () => {
