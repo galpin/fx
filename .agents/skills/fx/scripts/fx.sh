@@ -128,6 +128,7 @@ launch_template() {
         case "$agent" in
         claude) template='claude -n {name} {prompt}' ;;
         codex) template='codex {prompt}' ;;
+        opencode) template='opencode --prompt {prompt}' ;;
         *) die "no command is set for starting '$agent'; set one with: git config fx.agents.$agent '<command> {prompt}'" ;;
         esac
     fi

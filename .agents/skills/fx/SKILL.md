@@ -41,10 +41,10 @@ git config fx.herdrSpace <id>
 
 ### Which agent
 
-Without `--agent`, `go` starts the agent named by `git config fx.agent`, or Claude Code. It knows how to start `claude` and `codex`. For any other agent, or to change how one starts, the person sets its command once, with `{prompt}` where the issue goes and, optionally, `{name}` for a session or tab name:
+Without `--agent`, `go` starts the agent named by `git config fx.agent`, or Claude Code. It knows how to start `claude`, `codex` and `opencode`. For any other agent, or to change how one starts, the person sets its command once, with `{prompt}` where the issue goes and, optionally, `{name}` for a session or tab name:
 
 ```bash
-git config --global fx.agents.opencode 'opencode --prompt {prompt}'
+git config --global fx.agents.<agent> '<command> {prompt}'
 ```
 
 Each placeholder stays one argument, whatever it holds. The command has no other quoting, so it can't contain arguments with spaces of its own. Only `claude` names its tab `fx #<issue>: <title>`; another agent's tab shows whatever title that agent sets.
