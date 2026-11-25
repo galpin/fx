@@ -21,6 +21,7 @@ just ui                     # build the page into ui/dist, which fx embeds; carg
 just ui-dev                 # Vite with hot reload against a running `fx ui --no-open --port 7777`
 just ui-test                # the page's unit tests (vitest)
 just ui-gallery             # Ladle on localhost:61000, showing the tokens, controls and views with sample data in light and dark
+just skills-test            # fx-skills' tests: the package in python/ that installs .agents/skills/fx in other repositories
 ```
 
 The page lives under `ui/` (Vite, React, TypeScript, Tailwind, shadcn) and follows `docs/design/`. Its build, `ui/dist/`, is not committed. `build.rs` runs `npm ci` when `ui/node_modules` is missing or older than the lock file and `vite build` when the page's source is newer than `ui/dist` (type errors are left to `just check`), so building `fx` needs Node.js. The first build installs every dev dependency, Ladle's gallery included, since `vite build` needs them too. Cargo rebuilds a deleted `ui/dist` only after the next commit or stage; `just ui` puts it back now.

@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop <issue> | label <issue> <stage|none> [kind label] | link"
+    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop <issue> | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -19,29 +19,6 @@ KINDS=(bug enhancement performance documentation chore question)
 find_root() {
     root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)") &&
         [[ $root != . ]] || die "run this inside a git repository"
-}
-
-# Claude Code reads skills only from .claude/skills, so this links the skill there from its
-# .agents/skills folder, in a project or in your home directory. A link committed to git would
-# check out as a plain file on Windows, so each machine makes its own: a junction on Windows,
-# which needs no admin rights, else a symlink.
-link() {
-    local skill agents link
-    skill=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-    agents=$(dirname "$(dirname "$skill")")
-    [[ $(basename "$agents") == .agents ]] || die "the fx skill must be in a .agents/skills folder to link it; it is in $skill"
-    link="$(dirname "$agents")/.claude/skills/fx"
-    if [[ -L $link || -d $link ]] && [[ $(cd "$link" && pwd -P) == $(cd "$skill" && pwd -P) ]]; then
-        printf '%s already links to %s\n' "$link" "$skill"
-        return
-    fi
-    [[ ! -e $link ]] || die "$link already exists and is not a link to $skill; move it away first"
-    mkdir -p "$(dirname "$link")"
-    case "$(uname -s)" in
-    MINGW* | MSYS* | CYGWIN*) cmd //c mklink /J "$(cygpath -w "$link")" "$(cygpath -w "$skill")" >/dev/null ;;
-    *) ln -s "../../.agents/skills/fx" "$link" ;;
-    esac
-    printf 'linked %s to %s\n' "$link" "$skill"
 }
 
 repo_name() {
@@ -349,10 +326,6 @@ issues() {
 }
 
 case "${1:-}" in
-link)
-    [[ $# -eq 1 ]] || usage
-    link
-    ;;
 issues)
     [[ $# -eq 1 ]] || usage
     find_root

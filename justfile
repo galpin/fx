@@ -64,3 +64,7 @@ fx *args:
 # Check changed front-end files against the design language (docs/design); `--all` for everything
 design-check *args="--changed":
     node .claude/skills/design-language/scripts/check.mjs {{args}}
+
+# fx-skills, the package that puts the agent skills in a repository
+skills-test:
+    cd python && PYTHONPATH=src python3 -m unittest discover -s tests

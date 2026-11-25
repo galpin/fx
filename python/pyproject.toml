@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fx-skills"
+version = "0.1.0"
+description = "Puts fx's agent skills in a repository and creates the GitHub labels they use"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+
+[project.scripts]
+fx-skills = "fx_skills.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fx_skills"]
+
+# The skills live once, in the repository's .agents/skills, and are copied into the wheel when it
+# is built, so the wheel must be built from a checkout of the whole repository.
+[tool.hatch.build.targets.wheel.force-include]
+"../.agents/skills/fx" = "fx_skills/skills/fx"
+"../.agents/skills/create-verification-skill" = "fx_skills/skills/create-verification-skill"

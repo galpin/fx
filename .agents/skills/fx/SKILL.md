@@ -87,8 +87,8 @@ It stops the issue's agent, closes its open pull request, deletes the branch on 
 
 ## Setting up
 
-Codex and OpenCode find this skill in `.agents/skills`. Claude Code reads only `.claude/skills`, so on each machine, link it there once:
+`fx-skills init` puts this skill in a repository, links it for Claude Code and creates the labels it uses:
 
 ```bash
-bash .agents/skills/fx/scripts/fx.sh link
+uvx --from "git+https://github.com/galpin/factory#subdirectory=python" fx-skills init
 ```
