@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The steps behind /fx:go, /fx:drop and /fx:triage that are the same every time.
-# Needs git, gh and, for go and drop, herdr-core's hc. Runs in Git Bash on Windows.
+# The steps behind /fx:go, /fx:drop, /fx:issues and /fx:triage that are the same every time.
+# Needs git, gh and, for go, drop and issues, herdr-core's hc. issues reads hc's JSON with jq.
+# Runs in Git Bash on Windows.
 set -euo pipefail
 
 die() {
@@ -9,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh go <issue> | drop <issue> | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh issues | go <issue> | drop <issue> | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -204,7 +205,99 @@ drop() {
     printf 'dropped #%s\n' "$n"
 }
 
+# Each of this repository's agents as `<issue> TAB <state>`: blocked, working, done, idle, exited,
+# or empty when hc knows no status for it.
+agents() {
+    local prefix
+    prefix="$(terminal "")"
+    hc ls --all --json 2>/dev/null | jq -r --arg prefix "$prefix" '
+        (.terminals // .)[]
+        | select((.name // "") | startswith($prefix))
+        | (.name | ltrimstr($prefix)) as $n
+        | select($n | test("^[0-9]+$"))
+        | (.status | if type == "object" then (.state // .status // "") elif type == "string" then . else "" end) as $status
+        | (if (.state // "") | test("finished|exited|dead"; "i") then "exited" else $status end) as $agent
+        | "\($n)\t\($agent)"'
+}
+
+next_step() {
+    local n=$1 stage=$2 agent=$3 needs_you=$4 triaged=$5
+    case "$agent" in
+    blocked) echo "needs you: answer in its tab" ;;
+    done | idle) echo "needs you: see its tab" ;;
+    working) echo "" ;;
+    exited) echo "/fx:go $n to restart its agent" ;;
+    *)
+        case "$stage" in
+        "needs info") echo "needs you: answer on the issue, then /fx:triage $n" ;;
+        parent) echo "break it into sub-issues" ;;
+        ready | queued) echo "/fx:go $n" ;;
+        "ready to merge") echo "needs you: merge its pull request" ;;
+        merged) echo "close it" ;;
+        "") if [[ $triaged == 1 ]]; then echo ""; else echo "/fx:triage $n"; fi ;;
+        *)
+            if [[ $needs_you == 1 ]]; then
+                echo "needs you"
+            elif [[ -n $agent || -z $AGENTS_KNOWN ]]; then
+                echo ""
+            else
+                echo "/fx:go $n to start its agent again"
+            fi
+            ;;
+        esac
+        ;;
+    esac
+}
+
+issues() {
+    local -A agent=()
+    local n state
+    AGENTS_KNOWN=
+    if command -v hc >/dev/null && command -v jq >/dev/null; then
+        AGENTS_KNOWN=1
+        while IFS=$'\t' read -r n state; do
+            agent[$n]=${state:--}
+        done < <(agents)
+    fi
+
+    local rows
+    rows=$(gh issue list --state open --limit 200 --json number,title,body,labels --jq '
+        def kinds: ["bug", "enhancement", "performance", "documentation", "chore", "question"];
+        .[]
+        | [.labels[].name] as $labels
+        | ([$labels[] | select(. as $l | kinds | index($l))] | first // "") as $kind
+        | ([$labels[] | select(startswith("fx: ") and . != "fx: needs you") | ltrimstr("fx: ")] | first // "") as $stage
+        | (if ($labels | index("fx: needs you")) then 1 else 0 end) as $needs_you
+        | (if $stage != "" or (.body // "" | startswith("<!-- fx:issue v1 ")) or ($labels | index("duplicate")) or ($labels | index("wontfix")) then 1 else 0 end) as $triaged
+        | [.number, $kind, $stage, $needs_you, $triaged, .title] | map(tostring) | join("\u001f")') ||
+        die "could not list issues from GitHub"
+
+    printf '%-6s %-13s %-15s %-8s %-42s %s\n' "#" KIND STAGE AGENT TITLE NEXT
+    local kind stage needs_you triaged title a
+    # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
+    while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
+        [[ -n $n ]] || continue
+        a=${agent[$n]:-}
+        [[ $a == - ]] && a="running"
+        ((${#title} <= 40)) || title="${title:0:37}..."
+        printf '%-6s %-13s %-15s %-8s %-42s %s\n' "$n" "$kind" "$stage" "$a" "$title" \
+            "$(next_step "$n" "$stage" "$a" "$needs_you" "$triaged")"
+    done <<<"$rows"
+
+    if ! command -v hc >/dev/null; then
+        printf '\nhc is not installed, so agents are not shown\n'
+    elif ! command -v jq >/dev/null; then
+        printf '\njq is not installed, so agents are not shown; install it, e.g. `winget install jqlang.jq` on Windows\n'
+    elif ((${#agent[@]})); then
+        printf '\nagents are hc terminals named %s<issue>\n' "$(terminal "")"
+    fi
+}
+
 case "${1:-}" in
+issues)
+    [[ $# -eq 1 ]] || usage
+    issues
+    ;;
 go | drop)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
     "$1" "$2"
