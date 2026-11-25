@@ -1,0 +1,99 @@
+# Triage
+
+Triage each issue the person named. Read `skills/triage-issue/SKILL.md` and `skills/review-required/SKILL.md` in this repository first and follow them; this file only says how to read the issue and where the verdict goes.
+
+## 1. Read
+
+```bash
+gh issue view <issue> --json number,title,body,comments,labels,state,url
+```
+
+Read every comment, including fx's own earlier verdicts and the answers people gave to them. You may read and search the repository. Don't change files, run the project or commit.
+
+## 2. Decide
+
+Work out the verdict as `triage-issue` describes: the state (`ready`, `needs info`, `explore` or `not planned`), the kind, a one-sentence summary, any questions, the body in the issue format, a new title only if the current one is unclear, notes for whoever builds it, and for `ready` or `needs info` the `spec` and `human` decisions with a reason each.
+
+## 3. Write it to the issue
+
+Write each step in order. For text with more than one line, write it to a temporary file and pass `--body-file`, so nothing in it is read by the shell.
+
+**Body**, for `ready` or `needs info` only. Your rewritten body, starting with its marker line such as `<!-- fx:issue v1 bug -->`, followed by the reporter's original:
+
+- If the current body has a `<details><summary>Original issue</summary>` section, keep that section exactly as it is. If you are also changing the title and the section doesn't start with a `**Title:**` line, add `**Title:** <the current title>` and a blank line as its first line.
+- Otherwise, if the current body is empty or already starts with `<!-- fx:issue v1 `, use your body alone.
+- Otherwise, add the current body, trimmed, as a new section, with the title line only when you change the title:
+
+  ```markdown
+  <details><summary>Original issue</summary>
+
+  **Title:** <the current title>
+
+  <the current body>
+
+  </details>
+  ```
+
+```bash
+gh issue edit <issue> --body-file <file>
+```
+
+**Title**, only if you give a new one:
+
+```bash
+gh issue edit <issue> --title "<new title>"
+```
+
+**Labels.** The stage is `ready`, `needs info` or `parent` (for explore), or `none` for not planned. The kind label is `bug`, `enhancement` (feature), `performance`, `documentation` (docs), `chore` or `question`.
+
+```bash
+bash .agents/skills/fx/scripts/fx.sh label <issue> <stage> <kind label>
+```
+
+For not planned, also add `duplicate` when it duplicates another issue, else `wontfix`:
+
+```bash
+gh issue edit <issue> --add-label wontfix
+```
+
+**Comment.** fx and its commands read these lines back, so keep the format exactly:
+
+```markdown
+**This issue <headline>.** Kind: <kind label>
+
+<summary>
+
+**Questions**
+1. <question>
+   - <option>
+   - <option> (recommended)
+
+Duplicate of #<n>.
+
+spec: <yes|no> (<reason>)
+human: <none|merge|full> (<reason>)
+
+<details><summary>Notes for the builder</summary>
+
+<notes>
+
+</details>
+
+<sub>factory</sub> <!-- fx -->
+```
+
+The headline is `is ready to propose`, `needs information`, `is too big for one change` or `is not planned`. Leave out the Questions section when there are none, the Duplicate line unless it is one, and the `spec` and `human` lines and the notes for explore and not planned. `go` gives the agent the issue's comments, so the notes reach whoever builds it. For explore, the comment is only:
+
+```markdown
+**This issue is too big for one change.** <reason> Break it down into sub-issues before building it.
+
+<sub>factory</sub> <!-- fx -->
+```
+
+```bash
+gh issue comment <issue> --body-file <file>
+```
+
+## 4. Report
+
+Tell the person, for each issue, the verdict and summary in one line, with the issue's link. For `needs info`, list the questions and offer to answer them here: if they do, post their answers as a comment on the issue and triage it again. For `ready`, say they can start it with fx's `go`.

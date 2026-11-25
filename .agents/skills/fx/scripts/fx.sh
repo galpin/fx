@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The steps behind /fx:go, /fx:drop, /fx:issues and /fx:triage that are the same every time.
+# The steps of the fx skill that are the same every time.
 # Needs git, gh and, for go, drop and issues, herdr-core's hc. issues reads hc's JSON with jq.
 # Runs in Git Bash on Windows.
 set -euo pipefail
@@ -10,14 +10,39 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh issues | go <issue> | drop <issue> | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh issues | go <issue> | drop <issue> | label <issue> <stage|none> [kind label] | link"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
 KINDS=(bug enhancement performance documentation chore question)
 
-root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") ||
-    die "run this inside a git repository"
+find_root() {
+    root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)") &&
+        [[ $root != . ]] || die "run this inside a git repository"
+}
+
+# Claude Code reads skills only from .claude/skills, so this links the skill there from its
+# .agents/skills folder, in a project or in your home directory. A link committed to git would
+# check out as a plain file on Windows, so each machine makes its own: a junction on Windows,
+# which needs no admin rights, else a symlink.
+link() {
+    local skill agents link
+    skill=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+    agents=$(dirname "$(dirname "$skill")")
+    [[ $(basename "$agents") == .agents ]] || die "the fx skill must be in a .agents/skills folder to link it; it is in $skill"
+    link="$(dirname "$agents")/.claude/skills/fx"
+    if [[ -L $link || -d $link ]] && [[ $(cd "$link" && pwd -P) == $(cd "$skill" && pwd -P) ]]; then
+        printf '%s already links to %s\n' "$link" "$skill"
+        return
+    fi
+    [[ ! -e $link ]] || die "$link already exists and is not a link to $skill; move it away first"
+    mkdir -p "$(dirname "$link")"
+    case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*) cmd //c mklink /J "$(cygpath -w "$link")" "$(cygpath -w "$skill")" >/dev/null ;;
+    *) ln -s "../../.agents/skills/fx" "$link" ;;
+    esac
+    printf 'linked %s to %s\n' "$link" "$skill"
+}
 
 repo_name() {
     local url
@@ -118,7 +143,7 @@ go() {
     [[ $state == OPEN ]] || die "#$n is closed"
     case ",$labels," in
     *",fx: parent,"*) die "#$n is a parent; start one of its sub-issues instead" ;;
-    *",fx: needs info,"*) die "#$n needs information first; answer its questions on the issue, then run /fx:triage $n" ;;
+    *",fx: needs info,"*) die "#$n needs information first; answer its questions on the issue, then triage it again" ;;
     esac
 
     need_hc
@@ -156,7 +181,7 @@ go() {
 
     local tab
     tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-    # --no-parent: the agent must outlive the session that ran /fx:go.
+    # --no-parent: the agent must outlive the session that started it.
     hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
         --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" \
         -- claude -n "fx #$n: $title" "$(prompt "$n" "$branch" "$base")" >/dev/null
@@ -226,22 +251,22 @@ next_step() {
     blocked) echo "needs you: answer in its tab" ;;
     done | idle) echo "needs you: see its tab" ;;
     working) echo "" ;;
-    exited) echo "/fx:go $n to restart its agent" ;;
+    exited) echo "go $n to restart its agent" ;;
     *)
         case "$stage" in
-        "needs info") echo "needs you: answer on the issue, then /fx:triage $n" ;;
+        "needs info") echo "needs you: answer on the issue, then triage $n" ;;
         parent) echo "break it into sub-issues" ;;
-        ready | queued) echo "/fx:go $n" ;;
+        ready | queued) echo "go $n" ;;
         "ready to merge") echo "needs you: merge its pull request" ;;
         merged) echo "close it" ;;
-        "") if [[ $triaged == 1 ]]; then echo ""; else echo "/fx:triage $n"; fi ;;
+        "") if [[ $triaged == 1 ]]; then echo ""; else echo "triage $n"; fi ;;
         *)
             if [[ $needs_you == 1 ]]; then
                 echo "needs you"
             elif [[ -n $agent || -z $AGENTS_KNOWN ]]; then
                 echo ""
             else
-                echo "/fx:go $n to start its agent again"
+                echo "go $n to start its agent again"
             fi
             ;;
         esac
@@ -294,16 +319,23 @@ issues() {
 }
 
 case "${1:-}" in
+link)
+    [[ $# -eq 1 ]] || usage
+    link
+    ;;
 issues)
     [[ $# -eq 1 ]] || usage
+    find_root
     issues
     ;;
 go | drop)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
+    find_root
     "$1" "$2"
     ;;
 label)
     [[ ${2:-} =~ ^[0-9]+$ && $# -ge 3 && $# -le 4 ]] || usage
+    find_root
     label "$2" "$3" "${4:-}"
     ;;
 *) usage ;;
