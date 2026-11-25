@@ -158,7 +158,7 @@ go() {
     # --no-parent: the agent must outlive the session that ran /fx:go.
     hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
         --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" \
-        -- claude "$(prompt "$n" "$branch" "$base")" >/dev/null
+        -- claude -n "fx #$n: $title" "$(prompt "$n" "$branch" "$base")" >/dev/null
     label "$n" building
 
     printf '#%s started in a new herdr tab\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$term" "$branch" "$wt"
