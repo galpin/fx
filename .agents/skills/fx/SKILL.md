@@ -23,7 +23,9 @@ Start each issue:
 bash .agents/skills/fx/scripts/fx.sh go <issue>
 ```
 
-It makes the issue's worktree and branch where fx keeps them, starts a coding agent there as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt, and labels the issue `fx: building`. On an issue that already has a worktree, it starts a new agent that carries on from its commits; on one whose agent is still running, it says so and does nothing.
+If the person names an agent for it, such as "go 43 with codex", add `--agent <name>`.
+
+It makes the issue's worktree and branch where fx keeps them, starts the agent there as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt, and labels the issue `fx: building`. On an issue that already has a worktree, it starts a new agent that carries on from its commits; on one whose agent is still running, it says so and does nothing.
 
 Tell the person what it printed, in a line or two per issue. Don't work on the issues yourself, and don't send anything to the agents.
 
@@ -36,6 +38,16 @@ If it exits with status 3, no herdr space is set for this repository. Find the s
 ```bash
 git config fx.herdrSpace <id>
 ```
+
+### Which agent
+
+Without `--agent`, `go` starts the agent named by `git config fx.agent`, or Claude Code. It knows how to start `claude` and `codex`. For any other agent, or to change how one starts, the person sets its command once, with `{prompt}` where the issue goes and, optionally, `{name}` for a session or tab name:
+
+```bash
+git config --global fx.agents.opencode 'opencode --prompt {prompt}'
+```
+
+Each placeholder stays one argument, whatever it holds. The command has no other quoting, so it can't contain arguments with spaces of its own. Only `claude` names its tab `fx #<issue>: <title>`; another agent's tab shows whatever title that agent sets.
 
 ## issues
 

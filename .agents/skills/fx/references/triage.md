@@ -1,6 +1,6 @@
 # Triage
 
-Triage each issue the person named. Read `skills/triage-issue/SKILL.md` and `skills/review-required/SKILL.md` in this repository first and follow them; this file only says how to read the issue and where the verdict goes.
+Triage each issue the person named. Read `triage-issue.md` and `review-required.md`, beside this file, first and follow them; this file only says how to read the issue and where the verdict goes.
 
 ## 1. Read
 

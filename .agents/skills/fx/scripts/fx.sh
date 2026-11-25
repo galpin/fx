@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh issues | go <issue> | drop <issue> | label <issue> <stage|none> [kind label] | link"
+    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop <issue> | label <issue> <stage|none> [kind label] | link"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -118,6 +118,24 @@ label() {
         die "could not set #$n's labels; if one is missing from the repository, run \`fx init\`"
 }
 
+# The command that starts an agent, as words with {name} and {prompt} standing for the tab's name
+# and the first prompt. Each stays one argument whatever it holds; a template has no quoting.
+# `git config fx.agents.<agent> '<command>'` adds an agent or replaces a built-in one.
+launch_template() {
+    local agent=$1 template
+    template=$(git -C "$root" config --get "fx.agents.$agent" || true)
+    if [[ -z $template ]]; then
+        case "$agent" in
+        claude) template='claude -n {name} {prompt}' ;;
+        codex) template='codex {prompt}' ;;
+        *) die "no command is set for starting '$agent'; set one with: git config fx.agents.$agent '<command> {prompt}'" ;;
+        esac
+    fi
+    [[ $template == *"{prompt}"* ]] ||
+        die "the command for '$agent' has no {prompt}, so the issue can't reach it; fix it with: git config fx.agents.$agent '<command> {prompt}'"
+    printf '%s' "$template"
+}
+
 prompt() {
     local n=$1 branch=$2 base=$3 issue
     issue=$(gh issue view "$n" --json number,title,body,comments --jq \
@@ -136,7 +154,12 @@ EOF
 }
 
 go() {
-    local n=$1 meta state title labels
+    local n=$1 agent=${2:-} meta state title labels
+    agent=${agent:-$(git -C "$root" config --get fx.agent || echo claude)}
+    local template words
+    template=$(launch_template "$agent")
+    read -ra words <<<"$template"
+    command -v "${words[0]}" >/dev/null || die "'${words[0]}', the command that starts $agent, is not installed or not on PATH"
     meta=$(gh issue view "$n" --json state,title,labels --jq '[.state, .title, ([.labels[].name] | join(","))] | join("\t")') ||
         die "could not read #$n from GitHub"
     IFS=$'\t' read -r state title labels <<<"$meta"
@@ -179,15 +202,21 @@ go() {
         fi
     fi
 
-    local tab
+    local tab name text word argv=()
     tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+    name="fx #$n: $title"
+    text=$(prompt "$n" "$branch" "$base")
+    for word in "${words[@]}"; do
+        word=${word//"{name}"/"$name"}
+        argv+=("${word//"{prompt}"/"$text"}")
+    done
     # --no-parent: the agent must outlive the session that started it.
     hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
-        --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" \
-        -- claude -n "fx #$n: $title" "$(prompt "$n" "$branch" "$base")" >/dev/null
+        --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" --label "fx.agent=$agent" \
+        -- "${argv[@]}" >/dev/null
     label "$n" building
 
-    printf '#%s started in a new herdr tab\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$term" "$branch" "$wt"
+    printf '#%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$agent" "$term" "$branch" "$wt"
 }
 
 drop() {
@@ -328,10 +357,22 @@ issues)
     find_root
     issues
     ;;
-go | drop)
+go)
+    [[ ${2:-} =~ ^[0-9]+$ ]] || usage
+    if [[ $# -eq 4 && $3 == --agent && $4 =~ ^[a-z0-9-]+$ ]]; then
+        agent=$4
+    elif [[ $# -eq 2 ]]; then
+        agent=
+    else
+        usage
+    fi
+    find_root
+    go "$2" "$agent"
+    ;;
+drop)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
     find_root
-    "$1" "$2"
+    drop "$2"
     ;;
 label)
     [[ ${2:-} =~ ^[0-9]+$ && $# -ge 3 && $# -le 4 ]] || usage
