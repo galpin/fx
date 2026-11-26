@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# A stand-in for herdr-core's hc: each terminal is a file in $FX_STATE/hc holding its state
+# (running or finished), with its status, if any, in <name>.status. Calls go to $FX_STATE/hc.log.
+set -euo pipefail
+T=$FX_STATE/hc
+mkdir -p "$T"
+printf 'hc' >>"$FX_STATE/hc.log"
+printf ' [%s]' "$@" >>"$FX_STATE/hc.log"
+printf '\n' >>"$FX_STATE/hc.log"
+case "${1:-}" in
+get) [[ -f $T/$2 ]] ;;
+rm) [[ $(cat "$T/$2" 2>/dev/null) == finished ]] && rm "$T/$2" "$T/$2".* 2>/dev/null; [[ ! -f $T/$2 ]] ;;
+kill) [[ -f $T/$2 ]] && echo finished >"$T/$2" ;;
+send) [[ -f $T/$2 ]] && printf '%s\n' "$3" >>"$T/$2.inbox" ;;
+run)
+    shift
+    name='' argv=()
+    while (($#)); do
+        case "$1" in
+        --name) name=$2; shift 2 ;;
+        --cwd | --label) printf '%s %s\n' "$1" "$2" >>"$T/.pending"; shift 2 ;;
+        --) shift; argv=("$@"); break ;;
+        *) shift ;;
+        esac
+    done
+    echo running >"$T/$name"
+    mv "$T/.pending" "$T/$name.flags"
+    printf '%s\n' ${argv[@]+"${argv[@]}"} >"$T/$name.argv"
+    ;;
+ls)
+    for f in "$T"/*; do
+        n=$(basename "$f")
+        [[ -f $f && $n != *.* ]] || continue
+        jq -n --arg n "$n" --arg s "$(cat "$f")" --arg st "$(cat "$f.status" 2>/dev/null)" '{name: $n, state: $s, status: (if $st == "" then null else {state: $st} end)}'
+    done | jq -s '{terminals: ., hidden_finished: 0, machines: []}'
+    ;;
+*) echo "the fake hc doesn't know: $*" >&2; exit 1 ;;
+esac

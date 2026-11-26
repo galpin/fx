@@ -19,11 +19,14 @@ factory is fx: a plugin for Claude Code and Codex that works through a repositor
 ## Commands
 
 ```sh
+bash tests/fx.test.sh             # fx.sh against fake gh, hc and agents; a name filters: bash tests/fx.test.sh merge
+shellcheck -x -S warning plugin/scripts/fx.sh tests/fx.test.sh tests/fakes/*
 claude plugin validate ./plugin   # the plugin's manifest and skills
 claude plugin validate .          # the marketplace
-bash -n plugin/scripts/fx.sh      # the script parses
 claude --plugin-dir ./plugin      # try the plugin from this checkout
 ```
+
+CI runs all of these, and the tests on Linux, macOS (with its bash 3.2) and Windows (Git Bash). The script must stay within bash 3.2: no associative arrays, no empty arrays expanded under `set -u`, no replacements inside double quotes.
 
 ## How we work
 
@@ -37,5 +40,6 @@ claude --plugin-dir ./plugin      # try the plugin from this checkout
 - The smallest code that does the whole job. No options, layers or abstractions nobody asked for.
 - Comments only for a why the code can't show.
 - Errors carry what the person should do next.
+- Every non-trivial branch of `fx.sh` gets a test in `tests/fx.test.sh`.
 - The script must work in Git Bash on Windows, in WSL, and on macOS and Linux. Paths handed to Windows programs go through `native`; commands printed for a person are quoted for the shell they'll paste into.
 - Instructions for agents are plain prose, for both Claude Code and Codex: no Claude-only templating in a skill's body beyond `${CLAUDE_PLUGIN_ROOT}`, which each skill explains.

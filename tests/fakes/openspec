@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# A stand-in for the OpenSpec CLI: `archive <name> -y` moves the change into the archive.
+[[ $1 == archive ]] || exit 1
+mkdir -p openspec/changes/archive
+mv "openspec/changes/$2" "openspec/changes/archive/2026-01-01-$2"

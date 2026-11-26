@@ -1,0 +1,38 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -x -S warning plugin/scripts/fx.sh tests/fx.test.sh tests/fakes/gh tests/fakes/hc tests/fakes/claude tests/fakes/openspec tests/fakes/windows/uname
+      - name: validate the plugin and its marketplace
+        run: |
+          npx -y @anthropic-ai/claude-code plugin validate ./plugin
+          npx -y @anthropic-ai/claude-code plugin validate .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+            # macOS's own bash is 3.2, which is what a Mac runs fx with.
+            fx_bash: /bin/bash
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: fx.sh
+        env:
+          FX_BASH: ${{ matrix.fx_bash }}
+        run: bash tests/fx.test.sh

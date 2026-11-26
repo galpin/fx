@@ -1,0 +1,367 @@
+#!/usr/bin/env bash
+# Tests plugin/scripts/fx.sh against the fakes in tests/fakes: gh keeps issues and pull requests as
+# JSON files, hc keeps a file per terminal, and claude and codex record their arguments. Each test
+# gets a fresh repository with a bare origin. Needs bash, git and jq. Run: bash tests/fx.test.sh
+# FX_BASH chooses the bash that runs fx.sh, such as macOS's /bin/bash 3.2.
+set -uo pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+FX=$HERE/../plugin/scripts/fx.sh
+export GIT_AUTHOR_NAME=fx GIT_AUTHOR_EMAIL=fx@example.com GIT_COMMITTER_NAME=fx GIT_COMMITTER_EMAIL=fx@example.com
+export GIT_CONFIG_GLOBAL=/dev/null
+
+setup() {
+    T=$(mktemp -d)
+    # The origin is named after the repository, as fx names its terminals: repo-12.
+    export FX_STATE=$T/state FX_ORIGIN=$T/repo.git HOME=$T/home
+    export PATH=$HERE/fakes:$ORIGINAL_PATH
+    unset HC_TERMINAL_ID FX_NO_BROWSER
+    mkdir -p "$FX_STATE" "$HOME"
+    printf '%s\n' bug enhancement performance documentation chore question "fx: ready" "fx: building" \
+        "fx: proposed" "fx: ready to merge" "fx: merged" "fx: needs you" "fx: yolo" "fx: needs info" "fx: parent" >"$FX_STATE/labels"
+    git init -q --bare "$FX_ORIGIN"
+    REPO=$T/repo
+    git init -q -b main "$REPO"
+    git -C "$REPO" commit -q --allow-empty -m init
+    git -C "$REPO" remote add origin "$FX_ORIGIN"
+    git -C "$REPO" push -q origin main
+}
+
+issue() { # issue <number> <title> [label...]
+    local n=$1 title=$2
+    shift 2
+    jq -n --argjson n "$n" --arg t "$title" --args '{number: $n, title: $t, body: "It sends twice & breaks $HOME, `date` and \"quotes\".", state: "OPEN", labels: [$ARGS.positional[] | {name: .}], comments: []}' "$@" \
+        >"$FX_STATE/issue-$n.json"
+}
+
+pr() { # pr <number> <branch> [draft]
+    jq -n --argjson n "$1" --arg b "$2" --argjson d "${3:-true}" '{number: $n, headRefName: $b, baseRefName: "main", isDraft: $d, state: "OPEN", comments: []}' >"$FX_STATE/pr-$1.json"
+}
+
+fx() { # runs fx.sh in the repository, or in $IN; sets OUT and STATUS
+    if OUT=$(cd "${IN:-$REPO}" && "${FX_BASH:-bash}" "$FX" "$@" 2>&1); then STATUS=0; else STATUS=$?; fi
+}
+
+labels() { jq -r '[.labels[].name] | sort | join(",")' "$FX_STATE/issue-$1.json"; }
+worktree_of() { git -C "$REPO" worktree list --porcelain | awk -v b="branch refs/heads/$1" '/^worktree /{p=substr($0,10)} $0==b{print p}'; }
+branch() { git -C "$REPO" branch --list "fx/$1-*" --format='%(refname:short)'; }
+prompt_file() { echo "$(git -C "$(worktree_of "$(branch "$1")")" rev-parse --absolute-git-dir)/$2"; }
+
+fail() { printf '    %s\n' "$@" >&2; return 1; }
+is() { [[ $1 == "$2" ]] || fail "expected: $2" "got:      $1"; }
+has() { [[ $1 == *"$2"* ]] || fail "expected to contain: $2" "in: $1"; }
+lacks() { [[ $1 != *"$2"* ]] || fail "expected not to contain: $2" "in: $1"; }
+ok() { is "$STATUS" 0 || fail "output: $OUT"; }
+refused() { [[ $STATUS != 0 ]] || fail "expected a refusal" "output: $OUT"; has "$OUT" "$1"; }
+
+## go
+
+test_go_prints_a_command_that_passes_the_prompt_intact() {
+    issue 12 "Reminders send twice" bug "fx: ready"
+    git -C "$REPO" config fx.shell bash
+    fx go 12
+    ok && has "$OUT" "start fx #12 in a new terminal, with bash or zsh"
+    is "$(branch 12)" fx/12-reminders-send-twice
+    is "$(labels 12)" "bug,fx: building"
+    local command
+    command=$(sed -n 's/^  cd /cd /p' <<<"$OUT")
+    (bash -c "$command")
+    is "$(cat "$FX_STATE/agent/0")" -n
+    is "$(cat "$FX_STATE/agent/1")" "fx #12"
+    has "$(cat "$FX_STATE/agent/2")" 'It sends twice & breaks $HOME, `date` and "quotes".'
+    has "$(cat "$FX_STATE/agent/2")" "skills/go/references/change.md"
+}
+
+test_go_in_herdr_opens_a_tab() {
+    issue 12 "Reminders send twice" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    ok && has "$OUT" "fx #12 started in a new herdr tab"
+    is "$(cat "$FX_STATE/hc/repo-12")" running
+    has "$(cat "$FX_STATE/hc/repo-12.flags")" "--label herdr.space=sp1"
+    is "$(sed -n 1p "$FX_STATE/hc/repo-12.argv")" claude
+}
+
+test_go_in_herdr_without_a_space_exits_3() {
+    issue 12 "Reminders send twice" bug
+    HC_TERMINAL_ID=t1 fx go 12
+    is "$STATUS" 3 && has "$OUT" "git config fx.herdrSpace"
+    is "$(branch 12)" ""
+}
+
+test_go_leaves_a_running_agent_alone() {
+    issue 12 "Reminders send twice" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    HC_TERMINAL_ID=t1 fx go 12
+    ok && has "$OUT" "already running in herdr as repo-12"
+}
+
+test_go_refuses_closed_parent_and_needs_info_issues() {
+    issue 12 "Parent" "fx: parent"
+    fx go 12
+    refused "is a parent"
+    issue 13 "Unclear" "fx: needs info"
+    fx go 13
+    refused "needs information first"
+}
+
+test_go_yolo_tells_the_agent_and_labels_the_issue() {
+    issue 12 "Typo" bug
+    fx go 12 --yolo --agent codex
+    ok && has "$OUT" "as a yolo change"
+    is "$(labels 12)" "bug,fx: building,fx: yolo"
+    has "$(cat "$(prompt_file 12 fx-prompt.md)")" "This is a yolo change"
+    has "$OUT" "&& codex "
+}
+
+test_go_without_yolo_says_nothing_of_it() {
+    issue 12 "Typo" bug
+    fx go 12
+    lacks "$(cat "$(prompt_file 12 fx-prompt.md)")" yolo
+}
+
+test_go_on_windows_prints_a_powershell_command() {
+    issue 12 "Typo" bug
+    PATH=$HERE/fakes/windows:$PATH fx go 12
+    ok && has "$OUT" "start fx #12 in a new PowerShell terminal"
+    has "$OUT" "Set-Location -LiteralPath '"
+    has "$OUT" "claude -n 'fx #12' 'Your instructions and the GitHub issue to work on are in "
+}
+
+test_go_refuses_an_unknown_agent_and_launcher() {
+    issue 12 "Typo" bug
+    fx go 12 --agent grok
+    refused "git config fx.agents.grok"
+    git -C "$REPO" config fx.launcher tmux
+    fx go 12
+    refused "set it to herdr or print"
+}
+
+## stage and labels
+
+test_stage_keeps_yolo_and_adds_needs_you() {
+    issue 12 "Typo" bug "fx: building" "fx: yolo"
+    fx stage 12 proposed needs-you
+    ok && is "$(labels 12)" "bug,fx: needs you,fx: proposed,fx: yolo"
+    fx stage 12 building
+    is "$(labels 12)" "bug,fx: building,fx: yolo"
+}
+
+test_init_creates_only_missing_labels() {
+    printf '%s\n' BUG "fx: Ready" >"$FX_STATE/labels"
+    fx init
+    ok && lacks "$OUT" "bug," && lacks "$OUT" "fx: ready,"
+    has "$OUT" "fx: yolo"
+    fx init
+    is "$OUT" "labels: all there"
+}
+
+## review
+
+test_review_needs_a_pull_request_and_committed_work() {
+    issue 12 "Typo" bug
+    fx go 12
+    fx review 12
+    refused "no open pull request"
+    pr 7 "$(branch 12)"
+    touch "$(worktree_of "$(branch 12)")/stray"
+    fx review 12
+    refused "uncommitted changes"
+}
+
+test_review_starts_its_own_agent_with_the_review_agent() {
+    issue 12 "Typo" bug
+    fx go 12
+    pr 7 "$(branch 12)"
+    git -C "$REPO" config fx.reviewAgent codex
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx review 12
+    ok && has "$OUT" "review #12 started in a new herdr tab"
+    is "$(sed -n 1p "$FX_STATE/hc/repo-12-rv.argv")" codex
+    has "$(cat "$FX_STATE/hc/repo-12-rv.argv")" "skills/review/references/reviewing.md"
+}
+
+test_reviewed_findings_go_to_the_change_agent() {
+    issue 12 "Typo" bug "fx: building"
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    echo "**fx review: 1 finding**" >"$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review"
+    ok && has "$OUT" "told repo-12"
+    has "$(cat "$FX_STATE/hc/repo-12.inbox")" "found things to change"
+    has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=findings sha="
+    is "$(labels 12)" "bug,fx: building"
+}
+
+test_reviewed_clean_marks_it_ready_to_merge() {
+    issue 12 "Typo" bug "fx: building"
+    fx go 12
+    pr 7 "$(branch 12)"
+    echo "**fx review: clean**" >"$T/review"
+    fx reviewed 12 clean "$T/review"
+    ok && is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" false
+    is "$(labels 12)" "bug,fx: needs you,fx: ready to merge"
+}
+
+## merge
+
+ready_to_merge() { # a change with a proposal, pushed, with a clean review of its head
+    issue 12 "Snooze" enhancement "fx: building"
+    fx go 12
+    WT=$(worktree_of "$(branch 12)")
+    mkdir -p "$WT/openspec/changes/snooze" && echo p >"$WT/openspec/changes/snooze/proposal.md"
+    git -C "$WT" add -A && git -C "$WT" commit -q -m "docs(spec): propose snooze" && git -C "$WT" push -q origin HEAD
+    pr 7 "$(branch 12)"
+    echo "**fx review: clean**" >"$T/review"
+    fx reviewed 12 clean "$T/review"
+    echo "Why it matters." >"$T/message"
+}
+
+test_merge_refuses_without_a_clean_review_of_the_head() {
+    issue 12 "Snooze" enhancement
+    fx go 12
+    pr 7 "$(branch 12)"
+    echo body >"$T/message"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "has no fx review"
+    echo "**fx review: 1 finding**" >"$T/review"
+    fx reviewed 12 findings "$T/review"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "found things to change"
+    fx reviewed 12 clean "$T/review"
+    local wt
+    wt=$(worktree_of "$(branch 12)")
+    git -C "$wt" commit -q --allow-empty -m "fix: later" && git -C "$wt" push -q origin HEAD
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "commits since its last review"
+}
+
+test_merge_refuses_bad_subjects_and_failing_checks() {
+    ready_to_merge
+    fx merge 12 "Added snooze" "$T/message"
+    refused "isn't a Conventional Commit"
+    fx merge 12 "feat: $(printf 'x%.0s' {1..80})" "$T/message"
+    refused "keep it to 72"
+    echo '[{"bucket": "fail"}]' >"$FX_STATE/checks"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "checks that failed"
+}
+
+test_merge_archives_merges_and_cleans_up() {
+    ready_to_merge
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && has "$OUT" "archived snooze"
+    is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
+    is "$(jq -r .mergedAs.subject "$FX_STATE/pr-7.json")" "feat(reminders): snooze from the notification"
+    has "$(jq -r .mergedAs.body "$FX_STATE/pr-7.json")" "Fixes #12"
+    is "$(labels 12)" "enhancement,fx: merged"
+    is "$(branch 12)" ""
+    is "$(git -C "$REPO" worktree list | grep -c fx/12)" 0
+}
+
+## drop and close
+
+test_drop_cleans_up_from_the_main_checkout() {
+    issue 12 "Typo" bug "fx: building" "fx: yolo"
+    fx go 12
+    pr 7 "$(branch 12)"
+    fx drop 12
+    ok && has "$OUT" "closed pull request #7" && has "$OUT" "dropped #12"
+    is "$(jq -r .state "$FX_STATE/pr-7.json")" CLOSED
+    is "$(labels 12)" bug
+    is "$(branch 12)" ""
+}
+
+on_windows() { [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* ]]; }
+
+test_drop_from_inside_its_worktree() {
+    on_windows && return 0 # Windows keeps the worktree; the next test covers that
+    issue 12 "Typo" bug
+    fx go 12
+    local wt
+    wt=$(worktree_of "$(branch 12)")
+    IN=$wt fx drop
+    ok && has "$OUT" "close this session"
+    [[ ! -d $wt ]] || fail "the worktree is still there"
+}
+
+test_drop_from_inside_on_windows_leaves_the_worktree_for_later() {
+    issue 12 "Typo" bug
+    fx go 12
+    local wt
+    wt=$(worktree_of "$(branch 12)")
+    PATH=$HERE/fakes/windows:$PATH IN=$wt fx drop
+    ok && has "$OUT" "run fx:drop 12 from the main checkout"
+    [[ -d $wt ]] || fail "the worktree was removed"
+    fx drop 12
+    ok && is "$(branch 12)" ""
+}
+
+test_close_refuses_while_there_is_a_change() {
+    issue 12 "Typo" bug
+    fx go 12
+    fx close 12
+    refused "drop it first"
+    fx drop 12
+    fx close 12
+    ok && is "$(jq -r .state "$FX_STATE/issue-12.json")" CLOSED
+}
+
+## issues and open
+
+test_issues_outside_herdr_shows_each_change() {
+    issue 12 "Typo" bug "fx: building"
+    issue 13 "Proposal" enhancement "fx: proposed" "fx: needs you"
+    issue 14 "Untriaged"
+    issue 15 "Yolo" bug "fx: building" "fx: yolo"
+    fx go 12
+    pr 7 "$(branch 12)"
+    fx issues
+    ok && has "$OUT" CHANGE
+    has "$(grep '^12 ' <<<"$OUT")" "draft PR #7"
+    has "$(grep '^13 ' <<<"$OUT")" "needs you: approve its proposal"
+    has "$(grep '^14 ' <<<"$OUT")" "fx:triage 14"
+    has "$(grep '^15 ' <<<"$OUT")" "yolo: Yolo"
+}
+
+test_issues_inside_herdr_shows_agent_states() {
+    issue 12 "Typo" bug "fx: building"
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    echo blocked >"$FX_STATE/hc/repo-12.status"
+    HC_TERMINAL_ID=t1 fx issues
+    ok && has "$OUT" AGENT
+    has "$(grep '^12 ' <<<"$OUT")" "blocked"
+    has "$(grep '^12 ' <<<"$OUT")" "needs you: answer in its tab"
+}
+
+test_open_uses_the_worktree_issue_and_falls_back_to_the_address() {
+    issue 12 "Typo" bug
+    fx go 12
+    IN=$(worktree_of "$(branch 12)") fx open
+    ok && is "$OUT" "opened https://github.com/o/r/issues/12"
+    FX_NO_BROWSER=1 fx open 12
+    has "$OUT" "the issue is at https://github.com/o/r/issues/12"
+    fx open
+    refused "inside an issue's worktree"
+}
+
+## run
+
+ORIGINAL_PATH=$PATH
+passed=0 failed=0
+for test in $(declare -F | awk '{print $3}' | grep '^test_' | grep -- "${1:-}"); do
+    # Not run as an if condition, where bash would ignore set -e.
+    (set -e; setup; cd "$T"; "$test")
+    if (($? == 0)); then
+        printf 'ok    %s\n' "$test"
+        passed=$((passed + 1))
+    else
+        printf 'FAIL  %s\n' "$test"
+        failed=$((failed + 1))
+    fi
+done
+printf '\n%s passed, %s failed\n' "$passed" "$failed"
+((failed == 0))

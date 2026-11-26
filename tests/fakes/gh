@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# A stand-in for gh that keeps issues, pull requests and labels as JSON files in $FX_STATE, and
+# answers --jq queries against them with jq. Every call is appended to $FX_STATE/gh.log.
+set -euo pipefail
+shopt -s nullglob
+S=$FX_STATE
+printf 'gh %s\n' "$*" >>"$S/gh.log"
+
+jq_arg='' web='' body='' title='' reason='' head='' adds=() removes=() pos=()
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+    a=${args[i]}
+    case "$a" in
+    --jq) jq_arg=${args[++i]} ;;
+    --json) ((i++)) ;;
+    --web) web=1 ;;
+    --body) body=${args[++i]} ;;
+    --body-file) body=$(cat "${args[++i]}") ;;
+    --title) title=${args[++i]} ;;
+    --reason) reason=${args[++i]} ;;
+    --head) head=${args[++i]} ;;
+    --add-label) adds+=("${args[++i]}") ;;
+    --remove-label) removes+=("${args[++i]}") ;;
+    --subject) subject=${args[++i]} ;;
+    --color | --limit | --state | --repo) ((i++)) ;;
+    *) pos+=("$a") ;;
+    esac
+done
+
+answer() { if [[ -n $jq_arg ]]; then jq -r "$jq_arg"; else cat; fi; }
+issue_file() { printf '%s/issue-%s.json' "$S" "$1"; }
+pr_file() { printf '%s/pr-%s.json' "$S" "$1"; }
+update() { local f=$1; shift; jq "$@" "$f" >"$f.new" && mv "$f.new" "$f"; }
+
+case "${pos[0]:-} ${pos[1]:-}" in
+"auth status" | "repo view") exit 0 ;;
+"label list") jq -R . "$S/labels" | jq -s 'map({name: .})' | answer ;;
+"label create") printf '%s\n' "${pos[2]}" >>"$S/labels" ;;
+"issue view")
+    f=$(issue_file "${pos[2]}")
+    [[ -f $f ]] || { echo "no issue ${pos[2]}" >&2; exit 1; }
+    if [[ -n $web ]]; then [[ -z ${FX_NO_BROWSER:-} ]]; exit; fi
+    jq '. + {url: "https://github.com/o/r/issues/\(.number)"}' "$f" | answer
+    ;;
+"issue list") cat /dev/null "$S"/issue-*.json | jq -s '[.[] | select(.state == "OPEN")] | sort_by(-.number)' | answer ;;
+"issue edit")
+    f=$(issue_file "${pos[2]}")
+    for l in ${removes[@]+"${removes[@]}"}; do update "$f" --arg l "$l" '.labels |= map(select(.name != $l))'; done
+    for l in ${adds[@]+"${adds[@]}"}; do
+        grep -qixF "$l" "$S/labels" || { echo "could not add label: '$l' not found" >&2; exit 1; }
+        update "$f" --arg l "$l" '.labels |= (map(select(.name != $l)) + [{name: $l}])'
+    done
+    [[ -z $title ]] || update "$f" --arg t "$title" '.title = $t'
+    if [[ -n $body ]]; then update "$f" --arg b "$body" '.body = $b'; fi
+    ;;
+"issue close") update "$(issue_file "${pos[2]}")" --arg r "$reason" '.state = "CLOSED" | .closedAs = $r' ;;
+"issue create")
+    n=$(($(ls "$S"/issue-*.json 2>/dev/null | wc -l) + 100))
+    jq -n --argjson n "$n" --arg t "$title" --arg b "$body" '{number: $n, title: $t, body: $b, state: "OPEN", labels: [], comments: []}' >"$(issue_file "$n")"
+    echo "https://github.com/o/r/issues/$n"
+    ;;
+"issue comment") update "$(issue_file "${pos[2]}")" --arg b "$body" '.comments += [{author: {login: "fx"}, body: $b}]' ;;
+"pr list")
+    cat /dev/null "$S"/pr-*.json | jq -s --arg h "$head" '[.[] | select(.state == "OPEN") | select($h == "" or .headRefName == $h)]' | answer
+    ;;
+"pr view")
+    f=$(pr_file "${pos[2]}")
+    sha=$(git -C "$FX_ORIGIN" rev-parse "$(jq -r .headRefName "$f")" 2>/dev/null || echo none)
+    jq --arg s "$sha" '. + {headRefOid: $s}' "$f" | answer
+    ;;
+"pr comment") update "$(pr_file "${pos[2]}")" --arg b "$body" '.comments += [{body: $b}]' ;;
+"pr ready") update "$(pr_file "${pos[2]}")" '.isDraft = false' ;;
+"pr close") update "$(pr_file "${pos[2]}")" '.state = "CLOSED"' ;;
+"pr merge") update "$(pr_file "${pos[2]}")" --arg s "${subject:-}" --arg b "$body" '.state = "MERGED" | .mergedAs = {subject: $s, body: $b}' ;;
+"pr checks") if [[ -f $S/checks ]]; then answer <"$S/checks"; else echo '[]' | answer; fi ;;
+*) echo "the fake gh doesn't know: $*" >&2; exit 1 ;;
+esac

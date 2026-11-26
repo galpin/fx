@@ -167,12 +167,14 @@ launcher() {
     esac
 }
 
-# Double quotes keep $, `, " and \ literal only when escaped.
+# Double quotes keep $, `, " and \ literal only when escaped. Replacements here and below are
+# made in plain assignments: inside double quotes, bash before 4.3 keeps a replacement's quotes.
 dquote() {
     local s=${1//\\/\\\\}
     s=${s//\"/\\\"}
     s=${s//\$/\\\$}
-    printf '%s' "${s//\`/\\\`}"
+    s=${s//\`/\\\`}
+    printf '%s' "$s"
 }
 
 # The shell the person will paste go's command into. The script itself always runs in bash, even
@@ -211,7 +213,8 @@ powershell_command() {
     pointer="Your instructions and the GitHub issue to work on are in $(windows_path "$file"). Read that file first and follow it."
     for word in "$@"; do
         word=${word//"{name}"/"$name"}
-        command+=("$(powershell_word "${word//"{prompt}"/"$pointer"}")")
+        word=${word//"{prompt}"/"$pointer"}
+        command+=("$(powershell_word "$word")")
     done
     printf 'Set-Location -LiteralPath %s; %s' "$(powershell_word "$(windows_path "$wt")" quote)" "${command[*]}"
 }
@@ -222,7 +225,8 @@ powershell_word() {
     if [[ -z ${2:-} && $1 =~ ^[A-Za-z0-9_./:\\=-]+$ ]]; then
         printf '%s' "$1"
     else
-        printf "'%s'" "${1//\'/\'\'}"
+        local quoted=${1//\'/\'\'}
+        printf "'%s'" "$quoted"
     fi
 }
 
@@ -247,7 +251,8 @@ start_agent() {
         tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
         for word in "${words[@]}"; do
             word=${word//"{name}"/"$name"}
-            argv+=("${word//"{prompt}"/"$text"}")
+            word=${word//"{prompt}"/"$text"}
+            argv+=("$word")
         done
         # --no-parent: the agent must outlive the session that started it.
         hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
@@ -403,7 +408,7 @@ current_issue() {
 # the worktree under its own agent, stopping that agent ends this session, so the rest carries on
 # apart from it. `done` names what happened, such as "dropped".
 remove_change() {
-    local n=$1 done=$2 branch wt inside= terms=() t
+    local n=$1 done=$2 branch wt inside='' terms=() t
     branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
     if command -v hc >/dev/null; then
@@ -427,7 +432,7 @@ remove_change() {
             for _ in 1 2 3 4 5; do git worktree remove --force "$3" 2>/dev/null && break; sleep 1; done
         fi
         if [ -n "$4" ]; then git branch -q -D "$4"; fi'
-    local args=("$root" "${terms[*]}" "$wt" "$branch")
+    local args=("$root" "${terms[*]:-}" "$wt" "$branch")
     if [[ -n $inside && ${#terms[@]} -eq 0 ]]; then
         case "$(uname -s)" in
         MINGW* | MSYS* | CYGWIN*)
@@ -703,21 +708,24 @@ agents() {
 
 # Each issue's change as `<issue> TAB <kind> TAB <description>`, from git and GitHub, for when
 # agents' states can't be read: kind is draft or ready for an open pull request, else work.
+# macOS still ships bash 3.2, which has no associative arrays, so lookups go through lines of text.
+lookup() { # lookup <table> <key> <field>: the field of the table's line whose first field is key
+    awk -F'\t' -v k="$2" -v f="$3" '$1 == k { print $f; exit }' <<<"$1"
+}
+
 changes() {
-    local base branch n count wt
-    local -A pr=()
+    local base branch n count wt prs kind
     base=$(git -C "$root" rev-parse --abbrev-ref HEAD)
-    while IFS=$'\t' read -r n count kind; do
-        pr[$n]="$kind $count"
-    done < <(gh pr list --state open --limit 200 --json number,isDraft,headRefName --jq '
+    prs=$(gh pr list --state open --limit 200 --json number,isDraft,headRefName --jq '
         .[] | select(.headRefName | test("^fx/[0-9]+-"))
         | [(.headRefName | capture("^fx/(?<n>[0-9]+)-").n), (.number | tostring), (if .isDraft then "draft" else "ready" end)]
-        | join("\t")' 2>/dev/null)
+        | join("\t")' 2>/dev/null || true)
     while IFS= read -r branch; do
         [[ $branch =~ ^fx/([0-9]+)- ]] || continue
         n=${BASH_REMATCH[1]}
-        if [[ -n ${pr[$n]:-} ]]; then
-            read -r kind count <<<"${pr[$n]}"
+        count=$(lookup "$prs" "$n" 2)
+        if [[ -n $count ]]; then
+            kind=$(lookup "$prs" "$n" 3)
             if [[ $kind == draft ]]; then printf '%s\tdraft\tdraft PR #%s\n' "$n" "$count"; else printf '%s\tready\tPR #%s\n' "$n" "$count"; fi
             continue
         fi
@@ -764,20 +772,14 @@ next_step() {
 # Lists open issues with, for each, its agent's state in herdr when those can be read, or else
 # where its change stands in git and GitHub.
 issues() {
-    local -A state=() shown=()
-    local n kind text column known=1
+    # Each issue's change as a line of `<issue> TAB <state> TAB <what the column shows>`.
+    local n kind text column known=1 table
     if [[ $(launcher) == herdr ]] && command -v jq >/dev/null; then
         column=AGENT
-        while IFS=$'\t' read -r n text; do
-            state[$n]=${text:--}
-            shown[$n]=${text:-running}
-        done < <(agents)
+        table=$(agents | while IFS=$'\t' read -r n text; do printf '%s\t%s\t%s\n' "$n" "${text:--}" "${text:-running}"; done)
     else
         column=CHANGE
-        while IFS=$'\t' read -r n kind text; do
-            state[$n]=$kind
-            shown[$n]=$text
-        done < <(changes)
+        table=$(changes)
     fi
 
     local rows
@@ -800,17 +802,17 @@ issues() {
     # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
     while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
         [[ -n $n ]] || continue
-        s=${state[$n]:-}
+        s=$(lookup "$table" "$n" 2)
         [[ $s == - ]] && s=running
-        pr=${shown[$n]:-}
-        pr=${pr#draft }
+        text=$(lookup "$table" "$n" 3)
+        pr=${text#draft }
         ((${#title} <= 40)) || title="${title:0:37}..."
-        printf "%-6s %-13s %-15s %-${width}s %-42s %s\n" "$n" "$kind" "$stage" "${shown[$n]:-}" "$title" \
+        printf "%-6s %-13s %-15s %-${width}s %-42s %s\n" "$n" "$kind" "$stage" "$text" "$title" \
             "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")"
     done <<<"$rows"
 
     if [[ $column == AGENT ]]; then
-        ((${#state[@]} == 0)) || printf '\nagents are hc terminals named %s<issue>\n' "$(terminal "")"
+        [[ -z $table ]] || printf '\nagents are hc terminals named %s<issue>\n' "$(terminal "")"
     elif [[ $(launcher) == herdr ]]; then
         printf '\njq is not installed, so agents'"'"' states are not shown; install it, e.g. `winget install jqlang.jq` on Windows\n'
     fi
@@ -833,7 +835,7 @@ issues)
     issues
     ;;
 go | review)
-    action=$1 n=${2:-} agent= yolo=
+    action=$1 n=${2:-} agent='' yolo=''
     [[ $n =~ ^[0-9]+$ ]] || usage
     shift 2
     while (($#)); do
