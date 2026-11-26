@@ -7,7 +7,7 @@ allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *), Bash(gh issue
 
 # Triage
 
-fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in this plugin's folder, two folders above this skill's folder. Run it with bash, by its full path: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh"` in Claude Code, which fills in that folder. If `${CLAUDE_PLUGIN_ROOT}` appears here as written, your agent doesn't fill it in: work the path out from this skill's folder instead. The script's errors say what to do next; show them to the person.
 
 Triage each issue the person named. Read `references/triage-issue.md` and `references/review-required.md` in this skill's folder first and follow them; this file only says how to read the issue and where the verdict goes.
 
@@ -56,7 +56,7 @@ gh issue edit <issue> --title "<new title>"
 **Labels.** The stage is `ready`, `needs info` or `parent` (for explore), or `none` for not planned. The kind label is `bug`, `enhancement` (feature), `performance`, `documentation` (docs), `chore` or `question`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" label <issue> <stage> <kind label>
+bash fx.sh label <issue> <stage> <kind label>
 ```
 
 For not planned, also add `duplicate` when it duplicates another issue, else `wontfix`:

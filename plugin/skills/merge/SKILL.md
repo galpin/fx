@@ -7,7 +7,7 @@ allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *), Bash(gh pr vi
 
 # Merge a change
 
-fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in this plugin's folder, two folders above this skill's folder. Run it with bash, by its full path: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh"` in Claude Code, which fills in that folder. If `${CLAUDE_PLUGIN_ROOT}` appears here as written, your agent doesn't fill it in: work the path out from this skill's folder instead. The script's errors say what to do next; show them to the person.
 
 Merge only when the person says so. When they name no issue, merge the one whose worktree you are in.
 
@@ -27,7 +27,7 @@ Show the person the message, and wait for their word.
 Write the body to a temporary file, then:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" merge <issue> "<subject>" <file>
+bash fx.sh merge <issue> "<subject>" <file>
 ```
 
 It refuses unless the latest fx review of the pull request is clean and was of its current commit, and no check on the pull request has failed or is still running. If it refuses, tell the person why, as it says. Otherwise it:

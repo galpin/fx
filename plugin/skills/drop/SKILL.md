@@ -7,7 +7,7 @@ allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 
 # Drop a change
 
-fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in this plugin's folder, two folders above this skill's folder. Run it with bash, by its full path: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh"` in Claude Code, which fills in that folder. If `${CLAUDE_PLUGIN_ROOT}` appears here as written, your agent doesn't fill it in: work the path out from this skill's folder instead. The script's errors say what to do next; show them to the person.
 
 When the person names no issue, drop the one whose worktree you are in, if you are in one: its branch is `fx/<issue>-…`. Otherwise ask which.
 
@@ -24,7 +24,7 @@ git -C <worktree> log --oneline HEAD --not --remotes
 If there are either, show them and ask before going on, unless the person already said to throw that work away. Then run it with the issue's number, or with none from inside its worktree:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" drop [issue]
+bash fx.sh drop [issue]
 ```
 
 It closes the issue's open pull request, deletes its branch on origin, takes the `fx:` labels off the issue, then stops the issue's agent and removes its worktree and local branch. The issue stays open; closing it is the person's call. Tell them what it printed.
