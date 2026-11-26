@@ -17,6 +17,48 @@ fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its
 
 `open` and `drop` take the current worktree's issue when given no number. Asking in words, such as "start issue 43", works too.
 
+## How a feature goes, in herdr
+
+```mermaid
+flowchart TB
+    subgraph main["Your agent, in the repository's own herdr tab"]
+        new["fx:new 'snooze from the notification'<br/><i>files issue #43</i>"]
+        triage["fx:triage 43<br/><i>rewrites it into fx's format,<br/>decides spec and human review</i>"]
+        go["fx:go 43<br/><i>worktree, branch fx/43-…,<br/>label fx: building</i>"]
+        issues["fx:issues<br/><i>what every agent is doing,<br/>and what needs you</i>"]
+        merge["fx:merge 43<br/><i>one Conventional Commit,<br/>proposal archived, worktree removed</i>"]
+    end
+
+    subgraph tab["Tab 'fx #43': a new agent in the worktree"]
+        propose["writes the OpenSpec proposal<br/><i>openspec-propose</i>"]
+        approve{{"you approve it,<br/>in this tab"}}
+        build["builds it, running the checks<br/><i>openspec-apply-change, verify skill</i>"]
+        tidy["tidies its own work<br/><i>no-comments, unslop</i>"]
+        pr["opens a draft pull request"]
+    end
+
+    subgraph review["Tab 'review #43': a fresh agent that didn't write it"]
+        checks["runs the checks"]
+        passes["openspec-verify-change, ponytail-review,<br/>comments and prose, verify skill"]
+        gate["review-required:<br/>how much human review"]
+    end
+
+    decide{{"you merge"}}
+
+    new --> triage --> go --> propose --> approve --> build --> tidy --> pr --> checks --> passes --> gate
+    gate -- findings --> build
+    gate -- clean --> decide --> merge
+    issues -. watches .-> tab
+    issues -. watches .-> review
+
+    classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+    classDef planned stroke-dasharray:5 5
+    class approve,decide you
+    class checks,passes,gate,merge planned
+```
+
+<sub>Yellow: your decisions. Dashed: not built yet; for now, you review and merge the pull request on GitHub. A change that needs no proposal, by triage's `spec: no`, goes straight to the build.</sub>
+
 ## Install
 
 ### Claude Code
