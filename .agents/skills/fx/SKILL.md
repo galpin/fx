@@ -1,7 +1,7 @@
 ---
 name: fx
-description: Work through this repository's GitHub issues the fx way - file an idea as a new issue, triage an issue, start one in its own worktree with a coding agent in a new herdr tab, list open issues with what needs the person, open one on GitHub, or drop an issue's change. Use when the person asks to file, triage, start, work on, list, open or drop issues, or names one of fx's actions (new-issue, triage, go, issues, open-issue, drop).
-argument-hint: <new-issue|triage|go|issues|open-issue|drop> [issue...]
+description: Work through this repository's GitHub issues the fx way - file an idea as a new issue, triage an issue, start one in its own worktree with a coding agent in a new herdr tab, list open issues with what needs the person, open one on GitHub, or drop an issue's change. Use when the person asks to file, triage, start, work on, list, open or drop issues, or names one of fx's actions (new-issue, triage, go, issues, open-issue, drop, check).
+argument-hint: <new-issue|triage|go|issues|open-issue|drop|check> [issue...]
 allowed-tools: Bash(bash .agents/skills/fx/scripts/fx.sh:*), Bash(gh issue view:*), Bash(gh issue create:*), Bash(gh issue edit:*), Bash(gh issue comment:*), Bash(hc read:*)
 ---
 
@@ -110,6 +110,16 @@ bash .agents/skills/fx/scripts/fx.sh drop [issue]
 It closes the issue's open pull request, deletes its branch on origin, takes the `fx:` labels off the issue, then stops the issue's agent and removes its worktree and local branch. The issue stays open; closing it is the person's call. Tell them what it printed.
 
 If you are the issue's own agent, stopping you is the last step: say so before you run it, because the session ends and the rest finishes after you.
+
+## check
+
+See whether each installed agent has the skills and tools fx needs:
+
+```bash
+bash .agents/skills/fx/scripts/fx.sh check
+```
+
+Show the person its output as it is. For anything missing, give them the install line from the README of `fx-skills` in galpin/factory. A skill marked `plugin` is there, under the plugin's name, such as `/pstack:unslop`.
 
 ## Setting up
 

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKILLS = ("fx", "create-verification-skill")
+SKILLS = ("fx",)
 
 # The same stages, in the same order, as STAGES in the fx skill's scripts/fx.sh.
 STAGES = {
@@ -56,7 +56,7 @@ def files(tree: Path) -> dict:
 
 
 def install(root: Path, source: Path) -> list:
-    """Copies each of fx's skills into .agents/skills, replacing an older copy and nothing else."""
+    """Copies fx's skill into .agents/skills, replacing an older copy and nothing else."""
     done = []
     for name in SKILLS:
         src, dest = source / name, root / ".agents" / "skills" / name
@@ -150,18 +150,13 @@ def init(root: Path) -> None:
     created = labels(root)
     print(f"labels: created {', '.join(created)}" if created else "labels: all there")
     print("\nCommit .agents/skills and .gitignore when you're ready.")
-    if not (root / ".agents" / "skills" / "verify" / "SKILL.md").is_file():
-        print(
-            "Next, ask your agent to create the verification skill, which lets agents drive your app"
-            " to prove a change works: /create-verification-skill in Claude Code,"
-            " $create-verification-skill in Codex, @create-verification-skill in OpenCode."
-        )
+    print("fx also uses skills from pstack, ponytail and OpenSpec. Ask your agent for `fx check` to see which are missing.")
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="fx-skills", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("init", help="add or update fx's skills here, link them for Claude Code and create fx's labels")
+    sub.add_parser("init", help="add or update the fx skill here, link it for Claude Code and create fx's labels")
     sub.add_parser("link", help="link every skill in .agents/skills into .claude/skills for Claude Code")
     args = parser.parse_args(argv)
     try:

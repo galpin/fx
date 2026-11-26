@@ -16,8 +16,7 @@ fx-skills = "fx_skills.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/fx_skills"]
 
-# The skills live once, in the repository's .agents/skills, and are copied into the wheel when it
+# The fx skill lives once, in the repository's .agents/skills, and is copied into the wheel when it
 # is built, so the wheel must be built from a checkout of the whole repository.
 [tool.hatch.build.targets.wheel.force-include]
 "../.agents/skills/fx" = "fx_skills/skills/fx"
-"../.agents/skills/create-verification-skill" = "fx_skills/skills/create-verification-skill"

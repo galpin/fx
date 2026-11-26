@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop [issue] | open-issue [issue] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh check | issues | go <issue> [--agent <name>] | drop [issue] | open-issue [issue] | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -272,6 +272,111 @@ open_issue() {
     fi
 }
 
+# What fx needs from each agent, as `<skill> <where it comes from>`. python/README.md says why each
+# is needed and how to install it.
+REQUIRED=(
+    "fx fx-skills"
+    "create-verification-skill pstack"
+    "no-comments pstack"
+    "unslop pstack"
+    "ponytail-review ponytail"
+    "openspec-propose OpenSpec"
+    "openspec-apply-change OpenSpec"
+    "openspec-verify-change OpenSpec"
+)
+
+# Where each agent finds skills: folders holding <skill>/SKILL.md, then folders whose plugins hold
+# skills further down.
+skill_dirs() {
+    case "$1" in
+    claude) printf '%s\n' "$root/.claude/skills" "$HOME/.claude/skills" ;;
+    codex) printf '%s\n' "$root/.agents/skills" "$HOME/.agents/skills" /etc/codex/skills ;;
+    opencode) printf '%s\n' "$root/.opencode/skills" "$HOME/.config/opencode/skills" "$root/.claude/skills" \
+        "$HOME/.claude/skills" "$root/.agents/skills" "$HOME/.agents/skills" ;;
+    esac
+}
+
+plugin_dirs() {
+    case "$1" in
+    claude) printf '%s\n' "$HOME/.claude/plugins" ;;
+    codex) printf '%s\n' "$HOME/.codex" ;;
+    opencode) printf '%s\n' "$HOME/.cache/opencode" "$HOME/.config/opencode" ;;
+    esac
+}
+
+# How the agent sees the skill: `ok`, `plugin` when only a plugin has it, or `missing`.
+sees_skill() {
+    local agent=$1 name=$2 dir
+    while IFS= read -r dir; do
+        [[ -f $dir/$name/SKILL.md ]] && { echo ok; return; }
+    done < <(skill_dirs "$agent")
+    while IFS= read -r dir; do
+        [[ -d $dir ]] && [[ -n $(find "$dir" -maxdepth 9 -path "*/skills/$name/SKILL.md" -print -quit 2>/dev/null) ]] &&
+            { echo plugin; return; }
+    done < <(plugin_dirs "$agent")
+    echo missing
+}
+
+check() {
+    local agents=() agent entry name from row missing=
+    for agent in claude codex opencode; do
+        command -v "$agent" >/dev/null && agents+=("$agent")
+    done
+    if ((${#agents[@]} == 0)); then
+        agents=(claude codex opencode)
+        printf 'none of claude, codex or opencode is on PATH, so all three are shown\n\n'
+    fi
+
+    printf '%-28s %-10s' SKILL FROM
+    printf ' %-9s' "${agents[@]}"
+    printf '\n'
+    for entry in "${REQUIRED[@]}"; do
+        read -r name from <<<"$entry"
+        row=$(printf '%-28s %-10s' "$name" "$from")
+        for agent in "${agents[@]}"; do
+            local seen
+            seen=$(sees_skill "$agent" "$name")
+            [[ $seen == missing ]] && missing=1
+            row+=$(printf ' %-9s' "$seen")
+        done
+        printf '%s\n' "$row"
+    done
+
+    local verify=() dir
+    for dir in "$root"/.agents/skills/verify* "$root"/.claude/skills/verify* "$root"/.opencode/skills/verify* "$root"/.cursor/skills/verify*; do
+        [[ -f $dir/SKILL.md ]] && verify+=("${dir#"$root"/}")
+    done
+    printf '\nverify skill: '
+    if ((${#verify[@]} == 0)); then
+        printf 'none yet; ask your agent to run create-verification-skill\n'
+    else
+        printf '%s\n' "${verify[*]}"
+        if [[ ${verify[*]} != *.agents/skills/* && ${verify[*]} != *.claude/skills/* && ${verify[*]} != *.opencode/skills/* ]]; then
+            printf '  only Cursor reads .cursor/skills; move it to .agents/skills/ and run `fx-skills link`\n'
+        fi
+    fi
+
+    printf '\ntools:\n'
+    local tool
+    for tool in git gh hc jq openspec; do
+        if ! command -v "$tool" >/dev/null; then
+            case "$tool" in
+            jq) printf '  %-9s missing: issues shows no agent states without it\n' "$tool" ;;
+            *) printf '  %-9s missing\n' "$tool"; missing=1 ;;
+            esac
+        elif [[ $tool == gh ]] && ! gh auth status >/dev/null 2>&1; then
+            printf '  %-9s not signed in: run `gh auth login`\n' gh
+            missing=1
+        else
+            printf '  %-9s ok\n' "$tool"
+        fi
+    done
+
+    printf '\nplugin: the agent has it through a plugin, which may name it differently, such as /pstack:unslop.\n'
+    printf 'python/README.md in galpin/factory says how to install each.\n'
+    [[ -z $missing ]]
+}
+
 # Each of this repository's agents as `<issue> TAB <state>`: blocked, working, done, idle, exited,
 # or empty when hc knows no status for it.
 agents() {
@@ -361,6 +466,11 @@ issues() {
 }
 
 case "${1:-}" in
+check)
+    [[ $# -eq 1 ]] || usage
+    find_root
+    check
+    ;;
 issues)
     [[ $# -eq 1 ]] || usage
     find_root

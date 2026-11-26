@@ -23,7 +23,7 @@ class Install(unittest.TestCase):
             mine.mkdir(parents=True)
             (mine / "SKILL.md").write_text("mine")
 
-            self.assertEqual(cli.install(root, SOURCE), [("fx", "added"), ("create-verification-skill", "added")])
+            self.assertEqual(cli.install(root, SOURCE), [("fx", "added")])
             self.assertEqual(cli.install(root, SOURCE)[0], ("fx", "unchanged"))
 
             stale = root / ".agents" / "skills" / "fx" / "stale.md"
@@ -38,13 +38,16 @@ class Link(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = git_repo(Path(d))
             cli.install(root, SOURCE)
+            taken = root / ".agents" / "skills" / "taken"
+            taken.mkdir()
+            (taken / "SKILL.md").write_text("taken")
             claude = root / ".claude" / "skills"
-            (claude / "create-verification-skill").mkdir(parents=True)
+            (claude / "taken").mkdir(parents=True)
             (root / ".gitignore").write_text("/target")
 
             done = dict(cli.link(root))
             self.assertEqual(done["fx"], "linked")
-            self.assertTrue(done["create-verification-skill"].startswith("left alone"))
+            self.assertTrue(done["taken"].startswith("left alone"))
             self.assertEqual(os.readlink(claude / "fx"), "../../.agents/skills/fx")
             self.assertTrue((claude / "fx" / "SKILL.md").is_file())
 
