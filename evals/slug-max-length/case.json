@@ -1,6 +1,0 @@
-{
-  "title": "Let slugify take a maximum length",
-  "body": "`slugify(text)` in `slug.js` always returns the whole slug. Add an optional second argument, `{ maxLength }`, so the slug is never longer than `maxLength` characters.\n\nWhen the slug is too long, cut it at a dash so no word is split, and drop the trailing dash. If the first word alone is longer than `maxLength`, cut that word at `maxLength`. Without `maxLength` nothing changes.",
-  "expect": "ready",
-  "check": "node --test"
-}

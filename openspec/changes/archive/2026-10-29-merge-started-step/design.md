@@ -1,7 +1,0 @@
-## Decisions
-
-- **`Next::Merging`**, named `("merging", Some("merge"), None)`. Its detail in `api.rs` stays null.
-- **Logged in `Steps::land`**, at the top, unless the fold is already at `Next::Merging`. That one spot covers the CLI prompt, `fx merge N` and the UI's `decide`. A pull found already merged still goes to `finish` after the event, which is harmless.
-- **Resume.** `drive()` handles `Next::Merging` by calling `land` with the change's message, skipping the prompt, and returning whether to carry on. `drive::merge` and `decide(Merge)` accept `Next::Merging` as well as `Next::Merge`, and so does the check in `api.rs`. `Revise` and `Message` stay refused while merging. `merge::publish` is skipped for merging, as for the merge stop.
-- **Failure paths.** Failed checks, a failed archive and a builder sent to resolve conflicts already log events that move the fold off merging. Paths that today only print and return (rebase failure with no conflict, fetch, push or `gh` errors, GitHub refusing or leaving the pull pending, `later`) log nothing, so the change stays merging and shows as Stopped once the lock is gone. `fx merge N` runs it again. No new failure event.
-- **UI.** `stateOf`: merge stop and driven → `waiting in a terminal`; merge stop and not driven → `Ready for review`; step `merging` and driven → `merging` (added to `doing`). Merging with no stop is already `working` when driven and falls to `Stopped` when not. `needsYou`, `working` and `dot` are unchanged.

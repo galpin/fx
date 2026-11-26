@@ -12,4 +12,4 @@ fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" check
 ```
 
-Show the person its output as it is. For anything missing, give them the install line from the README in galpin/factory's `plugin/` folder.
+Show the person its output as it is. For anything missing, give them the install line from galpin/factory's README.

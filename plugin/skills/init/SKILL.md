@@ -18,4 +18,4 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" init
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" check
 ```
 
-Show the person both outputs as they are. For anything `check` reports missing, give them the install line from the README in galpin/factory's `plugin/` folder.
+Show the person both outputs as they are. For anything `check` reports missing, give them the install line from galpin/factory's README.

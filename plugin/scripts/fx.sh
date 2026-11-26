@@ -554,7 +554,7 @@ open_issue() {
     fi
 }
 
-# What fx needs from each agent, as `<skill> <where it comes from>`. plugin/README.md in
+# What fx needs from each agent, as `<skill> <where it comes from>`. The README in
 # galpin/factory says why each is needed and how to install it.
 REQUIRED=(
     "create-verification-skill pstack"
