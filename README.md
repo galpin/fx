@@ -2,6 +2,8 @@
 
 **factory turns issues into reviewed, shippable changes.** Bots do the work. You decide what gets built and what gets merged.
 
+> fx is moving to a plugin for Claude Code and Codex, in [`plugin/`](plugin/README.md). The rest of this README describes the `fx` command it replaces.
+
 Coding agents make writing code fast. factory runs them as **bots**, each with one job, and puts every change through checks it runs itself, a review by other bots, and your approval.
 
 ```mermaid

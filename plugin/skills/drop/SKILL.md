@@ -1,0 +1,32 @@
+---
+name: drop
+description: "Throw away an issue's change: its agent, worktree, branch and draft pull request. Use when the person asks to drop, abandon or throw away an issue's work."
+argument-hint: "[issue]"
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
+---
+
+# Drop a change
+
+fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+
+When the person names no issue, drop the one whose worktree you are in, if you are in one: its branch is `fx/<issue>-…`. Otherwise ask which.
+
+Dropping throws work away, so look first. Find the issue's worktree in `git worktree list`, the one on the branch `fx/<issue>-…`, and check for uncommitted changes and for commits that were never pushed:
+
+```bash
+git -C <worktree> status --short
+```
+
+```bash
+git -C <worktree> log --oneline HEAD --not --remotes
+```
+
+If there are either, show them and ask before going on, unless the person already said to throw that work away. Then run it with the issue's number, or with none from inside its worktree:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" drop [issue]
+```
+
+It closes the issue's open pull request, deletes its branch on origin, takes the `fx:` labels off the issue, then stops the issue's agent and removes its worktree and local branch. The issue stays open; closing it is the person's call. Tell them what it printed.
+
+If you are the issue's own agent, stopping you is the last step: say so before you run it, because the session ends and the rest finishes after you.

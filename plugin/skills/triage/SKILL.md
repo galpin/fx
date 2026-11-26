@@ -1,6 +1,15 @@
+---
+name: triage
+description: "Triage GitHub issues the way fx does: decide whether each is clear enough to build, and rewrite it into fx's issue format. Use when the person asks to triage an issue."
+argument-hint: "<issue> [issue...]"
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *), Bash(gh issue view *), Bash(gh issue edit *), Bash(gh issue comment *)
+---
+
 # Triage
 
-Triage each issue the person named. Read `triage-issue.md` and `review-required.md`, beside this file, first and follow them; this file only says how to read the issue and where the verdict goes.
+fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+
+Triage each issue the person named. Read `references/triage-issue.md` and `references/review-required.md` in this skill's folder first and follow them; this file only says how to read the issue and where the verdict goes.
 
 ## 1. Read
 
@@ -47,7 +56,7 @@ gh issue edit <issue> --title "<new title>"
 **Labels.** The stage is `ready`, `needs info` or `parent` (for explore), or `none` for not planned. The kind label is `bug`, `enhancement` (feature), `performance`, `documentation` (docs), `chore` or `question`.
 
 ```bash
-bash .agents/skills/fx/scripts/fx.sh label <issue> <stage> <kind label>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" label <issue> <stage> <kind label>
 ```
 
 For not planned, also add `duplicate` when it duplicates another issue, else `wontfix`:

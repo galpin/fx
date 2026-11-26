@@ -1,0 +1,44 @@
+---
+name: go
+description: "Start GitHub issues, each in its own git worktree with a coding agent in a new herdr tab that has the issue as its first prompt. Use when the person asks to start, work on or go with an issue."
+argument-hint: "<issue> [issue...] [with <agent>]"
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
+---
+
+# Start issues
+
+fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+
+Start each issue the person named:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" go <issue>
+```
+
+If they name an agent for it, such as "go 43 with codex", add `--agent <name>`.
+
+It makes the issue's worktree and branch where fx keeps them, starts the agent there as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt, and labels the issue `fx: building`. On an issue that already has a worktree, it starts a new agent that carries on from its commits; on one whose agent is still running, it says so and does nothing.
+
+Tell the person what it printed, in a line or two per issue. Don't work on the issues yourself, and don't send anything to the agents.
+
+## No herdr space yet
+
+If it exits with status 3, no herdr space is set for this repository. Find the space's id, save it, and run `go` again:
+
+1. `hc get` with no argument describes the terminal you are in. If its labels include `herdr.space=<id>`, that is the id.
+2. Otherwise `herdr-app ls` lists the spaces with their folders. Take the one whose folder is this repository's root.
+3. If neither gives it, ask the person.
+
+```bash
+git config fx.herdrSpace <id>
+```
+
+## Which agent
+
+Without `--agent`, `go` starts the agent named by `git config fx.agent`, or Claude Code. It knows how to start `claude` and `codex`. For any other agent, or to change how one starts, the person sets its command once, with `{prompt}` where the issue goes and, optionally, `{name}` for a session or tab name:
+
+```bash
+git config --global fx.agents.<agent> '<command> {prompt}'
+```
+
+Each placeholder stays one argument, whatever it holds. The command has no other quoting, so it can't contain arguments with spaces of its own. Only `claude` names its tab `fx #<issue>`; another agent's tab shows whatever title that agent sets.

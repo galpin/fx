@@ -1,0 +1,29 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "factory",
+  "description": "fx: work through a repository's GitHub issues with coding agents, each in its own worktree and herdr tab",
+  "owner": {
+    "name": "galpin",
+    "url": "https://github.com/galpin"
+  },
+  "plugins": [
+    {
+      "name": "fx",
+      "source": "./plugin",
+      "description": "File, triage, start, list, open and drop GitHub issues, each change in its own worktree with a coding agent in a new herdr tab",
+      "category": "productivity"
+    },
+    {
+      "name": "pstack",
+      "source": { "source": "github", "repo": "painhardcore/pstack", "ref": "v1.2.1" },
+      "description": "poteto's engineering skills, adapted for Claude Code and Codex; fx uses create-verification-skill, no-comments and unslop",
+      "category": "productivity"
+    },
+    {
+      "name": "ponytail",
+      "source": { "source": "github", "repo": "DietrichGebert/ponytail", "ref": "v5.3.3" },
+      "description": "Lazy senior developer mode; fx uses its ponytail-review",
+      "category": "productivity"
+    }
+  ]
+}

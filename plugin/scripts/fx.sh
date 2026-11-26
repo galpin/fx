@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The steps of the fx skill that are the same every time.
+# The steps of the fx plugin's skills that are the same every time.
 # Needs git, gh and, for go, drop and issues, herdr-core's hc. issues reads hc's JSON with jq.
 # Runs in Git Bash on Windows.
 set -euo pipefail
@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh check | issues | go <issue> [--agent <name>] | drop [issue] | open-issue [issue] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] | drop [issue] | open-issue [issue] | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -105,7 +105,6 @@ launch_template() {
         case "$agent" in
         claude) template='claude -n {name} {prompt}' ;;
         codex) template='codex {prompt}' ;;
-        opencode) template='opencode --prompt {prompt}' ;;
         *) die "no command is set for starting '$agent'; set one with: git config fx.agents.$agent '<command> {prompt}'" ;;
         esac
     fi
@@ -272,10 +271,9 @@ open_issue() {
     fi
 }
 
-# What fx needs from each agent, as `<skill> <where it comes from>`. python/README.md says why each
-# is needed and how to install it.
+# What fx needs from each agent, as `<skill> <where it comes from>`. plugin/README.md in
+# galpin/factory says why each is needed and how to install it.
 REQUIRED=(
-    "fx fx-skills"
     "create-verification-skill pstack"
     "no-comments pstack"
     "unslop pstack"
@@ -285,14 +283,11 @@ REQUIRED=(
     "openspec-verify-change OpenSpec"
 )
 
-# Where each agent finds skills: folders holding <skill>/SKILL.md, then folders whose plugins hold
-# skills further down.
+# Folders holding <skill>/SKILL.md, then folders whose plugins hold skills further down.
 skill_dirs() {
     case "$1" in
     claude) printf '%s\n' "$root/.claude/skills" "$HOME/.claude/skills" ;;
     codex) printf '%s\n' "$root/.agents/skills" "$HOME/.agents/skills" /etc/codex/skills ;;
-    opencode) printf '%s\n' "$root/.opencode/skills" "$HOME/.config/opencode/skills" "$root/.claude/skills" \
-        "$HOME/.claude/skills" "$root/.agents/skills" "$HOME/.agents/skills" ;;
     esac
 }
 
@@ -300,31 +295,29 @@ plugin_dirs() {
     case "$1" in
     claude) printf '%s\n' "$HOME/.claude/plugins" ;;
     codex) printf '%s\n' "$HOME/.codex" ;;
-    opencode) printf '%s\n' "$HOME/.cache/opencode" "$HOME/.config/opencode" ;;
     esac
 }
 
-# How the agent sees the skill: `ok`, `plugin` when only a plugin has it, or `missing`.
 sees_skill() {
     local agent=$1 name=$2 dir
     while IFS= read -r dir; do
-        [[ -f $dir/$name/SKILL.md ]] && { echo ok; return; }
+        [[ -f $dir/$name/SKILL.md ]] && return 0
     done < <(skill_dirs "$agent")
     while IFS= read -r dir; do
         [[ -d $dir ]] && [[ -n $(find "$dir" -maxdepth 9 -path "*/skills/$name/SKILL.md" -print -quit 2>/dev/null) ]] &&
-            { echo plugin; return; }
+            return 0
     done < <(plugin_dirs "$agent")
-    echo missing
+    return 1
 }
 
 check() {
     local agents=() agent entry name from row missing=
-    for agent in claude codex opencode; do
+    for agent in claude codex; do
         command -v "$agent" >/dev/null && agents+=("$agent")
     done
     if ((${#agents[@]} == 0)); then
-        agents=(claude codex opencode)
-        printf 'none of claude, codex or opencode is on PATH, so all three are shown\n\n'
+        agents=(claude codex)
+        printf 'neither claude nor codex is on PATH, so both are shown\n\n'
     fi
 
     printf '%-28s %-10s' SKILL FROM
@@ -334,16 +327,18 @@ check() {
         read -r name from <<<"$entry"
         row=$(printf '%-28s %-10s' "$name" "$from")
         for agent in "${agents[@]}"; do
-            local seen
-            seen=$(sees_skill "$agent" "$name")
-            [[ $seen == missing ]] && missing=1
-            row+=$(printf ' %-9s' "$seen")
+            if sees_skill "$agent" "$name"; then
+                row+=$(printf ' %-9s' ok)
+            else
+                row+=$(printf ' %-9s' missing)
+                missing=1
+            fi
         done
         printf '%s\n' "$row"
     done
 
     local verify=() dir
-    for dir in "$root"/.agents/skills/verify* "$root"/.claude/skills/verify* "$root"/.opencode/skills/verify* "$root"/.cursor/skills/verify*; do
+    for dir in "$root"/.agents/skills/verify* "$root"/.claude/skills/verify* "$root"/.cursor/skills/verify*; do
         [[ -f $dir/SKILL.md ]] && verify+=("${dir#"$root"/}")
     done
     printf '\nverify skill: '
@@ -351,9 +346,8 @@ check() {
         printf 'none yet; ask your agent to run create-verification-skill\n'
     else
         printf '%s\n' "${verify[*]}"
-        if [[ ${verify[*]} != *.agents/skills/* && ${verify[*]} != *.claude/skills/* && ${verify[*]} != *.opencode/skills/* ]]; then
-            printf '  only Cursor reads .cursor/skills; move it to .agents/skills/ and run `fx-skills link`\n'
-        fi
+        [[ ${verify[*]} == *.claude/skills/* ]] || printf '  Claude Code reads only .claude/skills; copy it there too\n'
+        [[ ${verify[*]} == *.agents/skills/* ]] || printf '  Codex reads only .agents/skills; copy it there too\n'
     fi
 
     printf '\ntools:\n'
@@ -371,10 +365,33 @@ check() {
             printf '  %-9s ok\n' "$tool"
         fi
     done
-
-    printf '\nplugin: the agent has it through a plugin, which may name it differently, such as /pstack:unslop.\n'
-    printf 'python/README.md in galpin/factory says how to install each.\n'
     [[ -z $missing ]]
+}
+
+# Creates the labels fx uses that the repository lacks, matching names in any case.
+init() {
+    local have wanted entry name colour created=()
+    have=$(gh label list --limit 1000 --json name --jq '.[].name' | tr '[:upper:]' '[:lower:]') ||
+        die "could not read this repository's labels from GitHub"
+    wanted=(
+        "fx: needs info=d93f0b" "fx: parent=5319e7" "fx: ready=0e8a16" "fx: queued=c5def5"
+        "fx: proposing=bfd4f2" "fx: proposed=fef2c0" "fx: building=1d76db" "fx: ready to merge=0e8a16"
+        "fx: failed=b60205" "fx: merged=6f42c1" "fx: needs you=e99695"
+    )
+    for name in "${KINDS[@]}"; do wanted+=("$name=ededed"); done
+    for entry in "${wanted[@]}"; do
+        name=${entry%=*}
+        colour=${entry##*=}
+        if ! grep -qxF "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" <<<"$have"; then
+            gh label create "$name" --color "$colour" >/dev/null || die "could not create the label '$name'"
+            created+=("$name")
+        fi
+    done
+    if ((${#created[@]})); then
+        printf 'created labels: %s\n' "$(IFS=,; printf '%s' "${created[*]}" | sed 's/,/, /g')"
+    else
+        printf 'labels: all there\n'
+    fi
 }
 
 # Each of this repository's agents as `<issue> TAB <state>`: blocked, working, done, idle, exited,
@@ -398,22 +415,22 @@ next_step() {
     blocked) echo "needs you: answer in its tab" ;;
     done | idle) echo "needs you: see its tab" ;;
     working) echo "" ;;
-    exited) echo "go $n to restart its agent" ;;
+    exited) echo "fx:go $n to restart its agent" ;;
     *)
         case "$stage" in
-        "needs info") echo "needs you: answer on the issue, then triage $n" ;;
+        "needs info") echo "needs you: answer on the issue, then fx:triage $n" ;;
         parent) echo "break it into sub-issues" ;;
-        ready | queued) echo "go $n" ;;
+        ready | queued) echo "fx:go $n" ;;
         "ready to merge") echo "needs you: merge its pull request" ;;
         merged) echo "close it" ;;
-        "") if [[ $triaged == 1 ]]; then echo ""; else echo "triage $n"; fi ;;
+        "") if [[ $triaged == 1 ]]; then echo ""; else echo "fx:triage $n"; fi ;;
         *)
             if [[ $needs_you == 1 ]]; then
                 echo "needs you"
             elif [[ -n $agent || -z $AGENTS_KNOWN ]]; then
                 echo ""
             else
-                echo "go $n to start its agent again"
+                echo "fx:go $n to start its agent again"
             fi
             ;;
         esac
@@ -466,6 +483,11 @@ issues() {
 }
 
 case "${1:-}" in
+init)
+    [[ $# -eq 1 ]] || usage
+    find_root
+    init
+    ;;
 check)
     [[ $# -eq 1 ]] || usage
     find_root

@@ -1,0 +1,12 @@
+{
+  "name": "fx",
+  "version": "0.1.0",
+  "description": "File, triage, start, list, open and drop GitHub issues, each change in its own worktree with a coding agent in a new herdr tab",
+  "author": {
+    "name": "galpin",
+    "url": "https://github.com/galpin"
+  },
+  "repository": "https://github.com/galpin/factory",
+  "license": "MIT",
+  "dependencies": ["pstack", "ponytail"]
+}
