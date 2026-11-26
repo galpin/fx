@@ -1,15 +1,27 @@
 ---
 name: fx
-description: Work through this repository's GitHub issues the fx way - triage an issue, start one in its own worktree with a coding agent in a new herdr tab, list open issues with what needs the person, or drop an issue's change. Use when the person asks to triage, start, work on, list or drop issues, or names one of fx's actions (triage, go, issues, drop).
-argument-hint: <triage|go|issues|drop> [issue...]
-allowed-tools: Bash(bash .agents/skills/fx/scripts/fx.sh:*), Bash(gh issue view:*), Bash(gh issue edit:*), Bash(gh issue comment:*), Bash(hc read:*)
+description: Work through this repository's GitHub issues the fx way - file an idea as a new issue, triage an issue, start one in its own worktree with a coding agent in a new herdr tab, list open issues with what needs the person, open one on GitHub, or drop an issue's change. Use when the person asks to file, triage, start, work on, list, open or drop issues, or names one of fx's actions (new-issue, triage, go, issues, open-issue, drop).
+argument-hint: <new-issue|triage|go|issues|open-issue|drop> [issue...]
+allowed-tools: Bash(bash .agents/skills/fx/scripts/fx.sh:*), Bash(gh issue view:*), Bash(gh issue create:*), Bash(gh issue edit:*), Bash(gh issue comment:*), Bash(hc read:*)
 ---
 
 # fx
 
 The person names an action and, for most, one or more issue numbers, such as `go 43 47` or `issues`. If they name no action, work out which one they mean from what they ask; if you can't tell, ask.
 
-The steps that are the same every time are in `scripts/fx.sh` in this skill's folder. Run it from the repository root, as `bash .agents/skills/fx/scripts/fx.sh <action> ...`; if the skill is installed in your home directory instead, use the script's path there. Its errors say what to do next: show them to the person.
+The steps that are the same every time are in `scripts/fx.sh` in this skill's folder. Run it as `bash .agents/skills/fx/scripts/fx.sh <action> ...` from the repository root, or from an issue's worktree, which has the same path; if the skill is installed in your home directory instead, use the script's path there. Its errors say what to do next: show them to the person.
+
+## new-issue
+
+File what the person describes as a GitHub issue, then triage it. Several separate ideas make one issue each.
+
+Write it in their words, inventing nothing: a title that says plainly what the issue is about, and a body that says what they want and why, what it is done when, and what is out of scope, as far as they said. Leave gaps as gaps; triage asks for what is missing. Write the body to a temporary file, then:
+
+```bash
+gh issue create --title "<title>" --body-file <file>
+```
+
+It prints the issue's address, which ends in its number. Then triage it, as below, and tell the person the number and the verdict. If it is ready, say they can start it with `go`.
 
 ## triage
 
@@ -64,6 +76,16 @@ Show the person the table as it is, in a code block. Under it, list what needs t
 3. **Everything else whose next step starts with `needs you`.**
 
 Leave out what needs nothing from them. Don't start, stop or message any agent.
+
+## open-issue
+
+Open an issue on GitHub in the person's browser, by its number, or with none from inside an issue's worktree:
+
+```bash
+bash .agents/skills/fx/scripts/fx.sh open-issue [issue]
+```
+
+When no browser can be opened, as in some remote shells, it prints the issue's address instead; give that to the person.
 
 ## drop
 

@@ -20,7 +20,7 @@ Each agent then runs fx's actions the same way, with its own sign for a skill:
 | --- | --- | --- |
 | `/fx issues` | `$fx issues` | `@fx issues` |
 
-The actions are `triage <issue>`, `go <issue>`, `issues` and `drop <issue>`. Asking in words, such as "start issue 43", works too.
+The actions are `new-issue <idea>`, `triage <issue>`, `go <issue>`, `issues`, `open-issue [issue]` and `drop [issue]`; the last two take the current worktree's issue when given none. Asking in words, such as "start issue 43", works too.
 
 Then ask your agent to create the verification skill, which lets agents drive your app to prove a change works: `/create-verification-skill` in Claude Code, `$create-verification-skill` in Codex.
 

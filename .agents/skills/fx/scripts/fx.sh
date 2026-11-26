@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop [issue] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop [issue] | open-issue [issue] | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -262,6 +262,16 @@ drop() {
     printf 'dropped #%s\n' "$n"
 }
 
+open_issue() {
+    local n=$1 url
+    url=$(gh issue view "$n" --json url --jq .url) || die "could not find #$n on GitHub"
+    if gh issue view "$n" --web >/dev/null 2>&1; then
+        printf 'opened %s\n' "$url"
+    else
+        printf 'no browser could be opened; the issue is at %s\n' "$url"
+    fi
+}
+
 # Each of this repository's agents as `<issue> TAB <state>`: blocked, working, done, idle, exited,
 # or empty when hc knows no status for it.
 agents() {
@@ -368,15 +378,15 @@ go)
     find_root
     go "$2" "$agent"
     ;;
-drop)
+drop | open-issue)
     if [[ $# -eq 1 ]]; then
-        n=$(current_issue) || die "name the issue to drop, or run drop inside an issue's worktree"
+        n=$(current_issue) || die "name the issue, or run $1 inside an issue's worktree"
     else
         [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
         n=$2
     fi
     find_root
-    drop "$n"
+    if [[ $1 == drop ]]; then drop "$n"; else open_issue "$n"; fi
     ;;
 label)
     [[ ${2:-} =~ ^[0-9]+$ && $# -ge 3 && $# -le 4 ]] || usage
