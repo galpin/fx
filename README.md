@@ -22,36 +22,19 @@ fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its
 
 ## How a feature goes, in herdr
 
-```mermaid
-%%{init: {"sequence": {"mirrorActors": false}}}%%
-sequenceDiagram
-    actor You
-    participant Main as Your agent
-    participant Change as Tab fx #35;43
-    participant Review as Tab review #35;43
-    participant GitHub
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/workflow-dark.svg">
+  <img alt="Issue 43 going through fx: you file and start it; its own agent proposes, you approve, it builds; a fresh agent reviews it, sending findings back until it's clean; you merge it." src="docs/workflow-light.svg">
+</picture>
 
-    You->>Main: fx:new "snooze from the notification"
-    Main->>GitHub: files issue #35;43 and triages it
-    You->>Main: fx:go 43
-    Main->>Change: worktree and branch, an agent with the issue
-    Change->>GitHub: OpenSpec proposal, in a draft pull request
-    Change-->>You: the proposal is ready
-    You->>Change: approve
-    Note over Change: builds it, with the checks and the verify skill,<br/>then tidies it with no-comments and unslop
-    loop until the review is clean
-        Change->>Review: fx:review 43
-        Note over Review: checks, OpenSpec, ponytail-review,<br/>comments, prose, the app,<br/>how much human review
-        Review->>GitHub: its verdict, on the pull request
-        Review-->>Change: any findings, to fix or waive
-    end
-    Review-->>You: ready to merge
-    You->>Main: fx:merge 43
-    Main->>GitHub: one commit, which closes the issue
-    Main->>Change: stops the agents, removes the worktree
-```
+1. **You** ask your agent for `fx:new snooze reminders from the notification`. It files the idea as issue #43 and triages it: rewrites it into fx's format, and decides whether it needs a proposal and how much human review.
+2. **You** ask for `fx:go 43`. fx makes the issue's worktree and branch, and opens a tab, **fx #43**, with an agent that has the issue as its first message.
+3. **fx #43** writes an OpenSpec proposal, puts it in a draft pull request, and asks you to approve it. **You** approve it, or say what to change, in that tab. A small change that triage says needs no proposal skips this step.
+4. **fx #43** builds it, running the project's checks and, when the app's behaviour changes, its verify skill. It tidies its own work with `no-comments` and `unslop`, then asks for a review with `fx:review 43`.
+5. A second tab, **review #43**, opens with an agent that didn't write the change. It runs the checks, compares the change with its proposal, reviews it with `ponytail-review`, reads its comments and prose, tries it in the app, and decides how much human review it needs. It posts its verdict on the pull request. Findings go back to **fx #43**, which fixes or waives each one and asks for a fresh review.
+6. Once a review is clean, **you** ask for `fx:merge 43`. It lands as one Conventional Commit, with the proposal archived, and both tabs, the worktree and the branch go.
 
-<sub>A change that needs no proposal, by triage's `spec: no`, goes straight to the build. `fx:issues` shows, at any time, what every agent is doing and what needs you. `fx:merge` refuses until the latest review is clean for the pull request's current commit.</sub>
+At any point, `fx:issues` shows every open issue, what each agent is doing, and what needs you.
 
 ## Install
 
@@ -59,9 +42,6 @@ sequenceDiagram
 
 ```
 /plugin marketplace add galpin/factory
-```
-
-```
 /plugin install fx@factory
 ```
 
@@ -69,29 +49,14 @@ This also installs the two plugins fx depends on, at the versions fx was tested 
 
 ### Codex
 
+Codex doesn't install dependencies, so this adds pstack and ponytail too:
+
 ```bash
 codex plugin marketplace add galpin/factory
-```
-
-```bash
 codex plugin add fx@factory
-```
-
-Codex doesn't install dependencies, so add pstack and ponytail yourself:
-
-```bash
 codex plugin marketplace add painhardcore/pstack
-```
-
-```bash
 codex plugin add pstack@pstack
-```
-
-```bash
 codex plugin marketplace add DietrichGebert/ponytail
-```
-
-```bash
 codex plugin add ponytail@ponytail
 ```
 
@@ -103,9 +68,6 @@ fx needs the repository's `origin` on GitHub, and [OpenSpec](https://github.com/
 
 ```bash
 npm install -g @fission-ai/openspec
-```
-
-```bash
 openspec init
 ```
 
