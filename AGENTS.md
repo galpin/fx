@@ -20,13 +20,18 @@ factory is fx: a plugin for Claude Code and Codex that works through a repositor
 
 ```sh
 bash tests/fx.test.sh             # fx.sh against fake gh, hc and agents; a name filters: bash tests/fx.test.sh merge
-shellcheck -x -S warning plugin/scripts/fx.sh tests/fx.test.sh tests/fakes/*
+shellcheck -x -S warning plugin/scripts/fx.sh tests/*.sh tests/fakes/* tests/sandbox/setup.sh plugin/evals/*/scaffold.sh
+bash tests/evals.sh --tag trigger # evals: real agents, on your account; --tag triage, or --case review-planted-bug (below)
 claude plugin validate ./plugin   # the plugin's manifest and skills
 claude plugin validate .          # the marketplace
 claude --plugin-dir ./plugin      # try the plugin from this checkout
 ```
 
-CI runs all of these, and the tests on Linux, macOS (with its bash 3.2) and Windows (Git Bash). The script must stay within bash 3.2: no associative arrays, no empty arrays expanded under `set -u`, no replacements inside double quotes.
+CI runs all but the evals, and the tests on Linux, macOS (with its bash 3.2) and Windows (Git Bash).
+
+The evals in `plugin/evals/` check what needs a model: that each request reaches the right skill, that triage writes fx's format faithfully, and that the review finds a planted bug, comment and filler prose without editing. They cost a few cents a run; run them after changing a skill's description or instructions. The review case needs the shell, which Claude Code only grants inside its sandbox: `bash tests/evals.sh --case review-planted-bug --allow-tools "Bash(git *)" "Bash(python3 *)"`, with `bubblewrap` and `socat` installed on Linux.
+
+Before calling a change to fx ready, try it end to end in a sandbox repository: [tests/sandbox/README.md](tests/sandbox/README.md). The script must stay within bash 3.2: no associative arrays, no empty arrays expanded under `set -u`, no replacements inside double quotes.
 
 ## How we work
 

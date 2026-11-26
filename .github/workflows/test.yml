@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck -x -S warning plugin/scripts/fx.sh tests/fx.test.sh tests/fakes/gh tests/fakes/hc tests/fakes/claude tests/fakes/openspec tests/fakes/windows/uname
+        run: shellcheck -x -S warning plugin/scripts/fx.sh tests/*.sh tests/fakes/gh tests/fakes/hc tests/fakes/claude tests/fakes/openspec tests/fakes/windows/uname tests/sandbox/setup.sh plugin/evals/*/scaffold.sh
       - name: validate the plugin and its marketplace
         run: |
           npx -y @anthropic-ai/claude-code plugin validate ./plugin
