@@ -10,9 +10,11 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] | drop [issue] | open [issue] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+PLUGIN=$(dirname "$(dirname "$SELF")")
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
 KINDS=(bug enhancement performance documentation chore question)
 
@@ -37,12 +39,17 @@ worktree() {
     printf '%s/%s__%s/worktrees/%s' "${FACTORY_HOME:-$HOME/.factory}" "$REPO_OWNER" "$REPO_NAME" "$1"
 }
 
-# hc names are global to the machine, so the repository's name keeps two projects' #12 apart.
+# hc names are global to the machine, so the repository's name keeps two projects' #12 apart. A
+# name is at most 32 characters, which leaves room for a review's -rv.
 terminal() {
     repo_name
     local name
-    name=$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | cut -c1-24)
+    name=$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | cut -c1-22)
     printf '%s-%s' "$name" "$1"
+}
+
+review_terminal() {
+    printf '%s-rv' "$(terminal "$1")"
 }
 
 branch_of() {
@@ -71,15 +78,17 @@ contains() {
 }
 
 label() {
-    local n=$1 stage=$2 kind=${3:-} l
+    local n=$1 stage=$2 kind=${3:-} needs_you=${4:-} l
     if [[ $stage != none ]]; then
         contains "$stage" "${STAGES[@]}" || die "unknown stage '$stage'; one of: ${STAGES[*]}, none"
         stage="fx: $stage"
     fi
     [[ -z $kind ]] || contains "$kind" "${KINDS[@]}" || die "unknown kind label '$kind'; one of: ${KINDS[*]}"
-    local args=()
+    local args=() have=
     while IFS= read -r l; do
-        if [[ $l == "fx: "* && $l != "$stage" ]]; then
+        if [[ $l == "fx: needs you" && -n $needs_you ]]; then
+            have=1
+        elif [[ $l == "fx: "* && $l != "$stage" ]]; then
             args+=(--remove-label "$l")
         elif [[ -n $kind && $l != "$kind" ]] && contains "$l" "${KINDS[@]}"; then
             args+=(--remove-label "$l")
@@ -87,8 +96,9 @@ label() {
     done < <(gh issue view "$n" --json labels --jq '.labels[].name')
     [[ $stage == none ]] || args+=(--add-label "$stage")
     [[ -z $kind ]] || args+=(--add-label "$kind")
+    [[ -z $needs_you || -n $have ]] || args+=(--add-label "fx: needs you")
     ((${#args[@]} == 0)) || gh issue edit "$n" "${args[@]}" >/dev/null ||
-        die "could not set #$n's labels; if one is missing from the repository, run \`fx init\`"
+        die "could not set #$n's labels; if one is missing from the repository, run fx:init"
 }
 
 # The command that starts an agent, as words with {name} and {prompt} standing for the tab's name
@@ -109,20 +119,34 @@ launch_template() {
     printf '%s' "$template"
 }
 
+issue_text() {
+    gh issue view "$1" --json number,title,body,comments --jq \
+        '"#\(.number): \(.title)\n\n\(.body)\n" + ([.comments[] | "\n--- @\(.author.login) commented:\n\(.body)\n"] | join(""))'
+}
+
 prompt() {
-    local n=$1 branch=$2 base=$3 issue
-    issue=$(gh issue view "$n" --json number,title,body,comments --jq \
-        '"#\(.number): \(.title)\n\n\(.body)\n" + ([.comments[] | "\n--- @\(.author.login) commented:\n\(.body)\n"] | join(""))')
+    local n=$1 branch=$2 base=$3
     cat <<EOF
-You are working on GitHub issue #$n in this worktree, on the branch \`$branch\`, made from \`$base\`. Other issues are being worked on in other worktrees; touch nothing outside this one.
+You are fx's change agent for GitHub issue #$n, in this worktree, on the branch \`$branch\`, made from \`$base\`. Other issues are being worked on in other worktrees; touch nothing outside this one.
 
-Follow AGENTS.md. If the change needs an OpenSpec proposal, write it first, then stop and show it to me; build only once I approve it. If the worktree already has commits, read \`git log $base..HEAD\` and \`git status\` first and carry on from there.
-
-Commit as you go with Conventional Commits. When the work is done and the project's checks pass, push the branch, open a draft pull request with \`gh pr create --draft\` whose body ends with \`Fixes #$n\`, then stop and tell me what you did. Never merge.
+Read $(native "$PLUGIN/skills/go/references/change.md") and follow it. fx's script is $(native "$SELF"); run it with bash.
 
 The issue:
 
-$issue
+$(issue_text "$n")
+EOF
+}
+
+review_prompt() {
+    local n=$1 branch=$2 base=$3 pr=$4
+    cat <<EOF
+You are fx's reviewer for GitHub issue #$n: review the change on the branch \`$branch\` in this worktree, against \`$base\`, and its pull request #$pr. You did not write it, and you change nothing.
+
+Read $(native "$PLUGIN/skills/review/references/reviewing.md") and follow it. fx's script is $(native "$SELF"); run it with bash.
+
+The issue:
+
+$(issue_text "$n")
 EOF
 }
 
@@ -207,13 +231,65 @@ shell_word() {
     if [[ $1 =~ ^[A-Za-z0-9_./=:@%+,-]+$ ]]; then printf '%s' "$1"; else printf '"%s"' "$(dquote "$1")"; fi
 }
 
-go() {
-    local n=$1 agent=${2:-} meta state title labels how
-    agent=${agent:-$(git -C "$root" config --get fx.agent || echo claude)}
-    local template words
-    template=$(launch_template "$agent")
-    read -ra words <<<"$template"
+# Starts an agent, or says how, after ready_to_start has checked it can: in a new herdr tab, or by
+# printing the command for the person to run, with its first prompt in a file of the worktree's own
+# git folder, where it is never committed.
+start_agent() {
+    local n=$1 term=$2 name=$3 wt=$4 text=$5 agent=$6 file=$7 words word how
+    read -ra words <<<"$(launch_template "$agent")"
     how=$(launcher)
+    if [[ $how == herdr ]]; then
+        local tab argv=()
+        tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        for word in "${words[@]}"; do
+            word=${word//"{name}"/"$name"}
+            argv+=("${word//"{prompt}"/"$text"}")
+        done
+        # --no-parent: the agent must outlive the session that started it.
+        hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
+            --label "herdr.space=$(herdr_space)" --label "herdr.tab=$tab" --label "fx.issue=$n" --label "fx.agent=$agent" \
+            -- "${argv[@]}" >/dev/null
+        printf '%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n' "$name" "$agent" "$term"
+        return
+    fi
+    file="$(git -C "$wt" rev-parse --absolute-git-dir)/$file"
+    printf '%s\n' "$text" >"$file"
+    if [[ $(paste_shell) == powershell ]]; then
+        printf 'start %s in a new PowerShell terminal:\n\n  %s\n' "$name" "$(powershell_command "$wt" "$file" "$name" "${words[@]}")"
+    else
+        printf 'start %s in a new terminal, with bash or zsh:\n\n  %s\n' "$name" "$(bash_command "$wt" "$file" "$name" "${words[@]}")"
+    fi
+    command -v "${words[0]}" >/dev/null ||
+        printf "\n'%s', the command that starts %s, is not on PATH here; run it where it is\n" "${words[0]}" "$agent"
+}
+
+herdr_space() {
+    local space=${FX_HERDR_SPACE:-$(git -C "$root" config --get fx.herdrSpace || true)}
+    if [[ -z $space ]]; then
+        printf 'fx: no herdr space is set for this repository; set it with `git config fx.herdrSpace <space id>`\n' >&2
+        exit 3
+    fi
+    printf '%s' "$space"
+}
+
+# Succeeds when an agent can be started as `term`: outside herdr always; in herdr when the agent's
+# command is there, a space is set, and no agent of that name is running.
+ready_to_start() {
+    local term=$1 agent=$2 words
+    [[ $(launcher) == herdr ]] || return 0
+    read -ra words <<<"$(launch_template "$agent")"
+    command -v "${words[0]}" >/dev/null || die "'${words[0]}', the command that starts $agent, is not installed or not on PATH"
+    herdr_space >/dev/null
+    if hc get "$term" >/dev/null 2>&1; then
+        # rm removes only a finished terminal, so a failure means the agent is still there.
+        hc rm "$term" >/dev/null 2>&1 || return 1
+    fi
+}
+
+go() {
+    local n=$1 agent=${2:-} meta state title labels
+    agent=${agent:-$(git -C "$root" config --get fx.agent || echo claude)}
+    launch_template "$agent" >/dev/null
     meta=$(gh issue view "$n" --json state,title,labels --jq '[.state, .title, ([.labels[].name] | join(","))] | join("\t")') ||
         die "could not read #$n from GitHub"
     IFS=$'\t' read -r state title labels <<<"$meta"
@@ -223,22 +299,11 @@ go() {
     *",fx: needs info,"*) die "#$n needs information first; answer its questions on the issue, then triage it again" ;;
     esac
 
-    local term space=
+    local term
     term=$(terminal "$n")
-    if [[ $how == herdr ]]; then
-        command -v "${words[0]}" >/dev/null || die "'${words[0]}', the command that starts $agent, is not installed or not on PATH"
-        space=${FX_HERDR_SPACE:-$(git -C "$root" config --get fx.herdrSpace || true)}
-        if [[ -z $space ]]; then
-            printf 'fx: no herdr space is set for this repository; set it with `git config fx.herdrSpace <space id>`\n' >&2
-            exit 3
-        fi
-        if hc get "$term" >/dev/null 2>&1; then
-            # rm removes only a finished terminal, so a failure means the agent is still there.
-            if ! hc rm "$term" >/dev/null 2>&1; then
-                printf '#%s is already running in herdr as %s\n' "$n" "$term"
-                return
-            fi
-        fi
+    if ! ready_to_start "$term" "$agent"; then
+        printf '#%s is already running in herdr as %s\n' "$n" "$term"
+        return
     fi
 
     local wt branch base
@@ -256,40 +321,66 @@ go() {
             git -C "$root" worktree add -q -b "$branch" "$wt" "$base"
         fi
     fi
+    label "$n" building
+    printf '#%s has its worktree\n  branch:   %s\n  worktree: %s\n' "$n" "$branch" "$wt"
+    start_agent "$n" "$term" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base")" "$agent" fx-prompt.md
+}
 
-    local name="fx #$n" text word
-    text=$(prompt "$n" "$branch" "$base")
-    if [[ $how == herdr ]]; then
-        local tab argv=()
-        tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-        for word in "${words[@]}"; do
-            word=${word//"{name}"/"$name"}
-            argv+=("${word//"{prompt}"/"$text"}")
-        done
-        # --no-parent: the agent must outlive the session that started it.
-        hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
-            --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" --label "fx.agent=$agent" \
-            -- "${argv[@]}" >/dev/null
-        label "$n" building
-        printf '#%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$agent" "$term" "$branch" "$wt"
+# The open pull request of #n's branch, or nothing.
+pull_request() {
+    gh pr list --head "$1" --state open --json number --jq '.[0].number // empty'
+}
+
+review() {
+    local n=$1 agent=${2:-} branch wt pr base term
+    agent=${agent:-$(git -C "$root" config --get fx.reviewAgent || git -C "$root" config --get fx.agent || echo claude)}
+    launch_template "$agent" >/dev/null
+    branch=$(branch_of "$n")
+    wt=${branch:+$(worktree_of "$branch")}
+    [[ -n $wt ]] || die "#$n has no worktree to review; start it with fx:go $n"
+    pr=$(pull_request "$branch")
+    [[ -n $pr ]] || die "#$n's branch has no open pull request for the review to go on; push $branch and open a draft one"
+    [[ -z $(git -C "$wt" status --porcelain) ]] || die "#$n's worktree has uncommitted changes; commit them, so the review sees what will merge"
+    base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
+    term=$(review_terminal "$n")
+    if ! ready_to_start "$term" "$agent"; then
+        printf '#%s is already being reviewed in herdr as %s\n' "$n" "$term"
         return
     fi
+    start_agent "$n" "$term" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr")" "$agent" fx-review-prompt.md
+}
 
-    # The prompt is too long and too full of quotes to paste, so the command reads it from a file
-    # in the worktree's own git folder, where it is never committed.
-    local file shell
-    file="$(git -C "$wt" rev-parse --absolute-git-dir)/fx-prompt.md"
-    printf '%s\n' "$text" >"$file"
-    label "$n" building
-    printf '#%s is ready in its worktree\n  branch:   %s\n  worktree: %s\n' "$n" "$branch" "$wt"
-    shell=$(paste_shell)
-    if [[ $shell == powershell ]]; then
-        printf 'start its agent in a new PowerShell terminal:\n\n  %s\n' "$(powershell_command "$wt" "$file" "$name" "${words[@]}")"
-    else
-        printf 'start its agent in a new terminal, with bash or zsh:\n\n  %s\n' "$(bash_command "$wt" "$file" "$name" "${words[@]}")"
+# Posts a review on #n's pull request, marked with the commit it reviewed, and acts on its verdict.
+reviewed() {
+    local n=$1 verdict=$2 file=$3 branch wt pr sha body
+    [[ $verdict == clean || $verdict == findings ]] || usage
+    [[ -f $file ]] || die "no review at $file"
+    branch=$(branch_of "$n")
+    wt=${branch:+$(worktree_of "$branch")}
+    [[ -n $wt ]] || die "#$n has no worktree"
+    pr=$(pull_request "$branch")
+    [[ -n $pr ]] || die "#$n's branch has no open pull request"
+    sha=$(git -C "$wt" rev-parse HEAD)
+    body="$(cat "$file")
+
+<sub>fx review of ${sha:0:12}</sub> <!-- fx:review verdict=$verdict sha=$sha -->"
+    gh pr comment "$pr" --body "$body" >/dev/null || die "could not post the review on pull request #$pr"
+    printf 'posted the review on pull request #%s\n' "$pr"
+    if [[ $verdict == clean ]]; then
+        gh pr ready "$pr" >/dev/null 2>&1 || true
+        label "$n" "ready to merge" "" needs-you
+        printf '#%s is ready to merge: the person merges it with fx:merge %s\n' "$n" "$n"
+        return
     fi
-    command -v "${words[0]}" >/dev/null ||
-        printf "\n'%s', the command that starts %s, is not on PATH here; run it where it is\n" "${words[0]}" "$agent"
+    label "$n" building
+    local term msg
+    term=$(terminal "$n")
+    msg="The review of #$n found things to change; it is the latest comment on pull request #$pr. Act on it as your instructions say under 'After a review'."
+    if [[ $(launcher) == herdr ]] && hc get "$term" >/dev/null 2>&1 && hc send "$term" "$msg" >/dev/null 2>&1; then
+        printf 'told %s, #%s'"'"'s change agent\n' "$term" "$n"
+    else
+        printf 'tell #%s'"'"'s change agent: %s\n' "$n" "$msg"
+    fi
 }
 
 # The issue whose worktree this is, from its fx/<issue>-… branch.
@@ -300,61 +391,51 @@ current_issue() {
     printf '%s' "${BASH_REMATCH[1]}"
 }
 
-drop() {
-    local n=$1 wt branch term inside= running=
+# Deletes #n's branch on origin, then stops its agents and removes its worktree and local branch.
+# Windows won't remove a folder a running program is in, so the agents go first. Run from inside
+# the worktree under its own agent, stopping that agent ends this session, so the rest carries on
+# apart from it. `done` names what happened, such as "dropped".
+remove_change() {
+    local n=$1 done=$2 branch wt inside= terms=() t
     branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
-    term=$(terminal "$n")
+    if command -v hc >/dev/null; then
+        for t in "$(terminal "$n")" "$(review_terminal "$n")"; do
+            hc get "$t" >/dev/null 2>&1 && terms+=("$t")
+        done
+    fi
     if [[ -n $wt ]]; then
         case "$(pwd -P)/" in "$(cd "$wt" && pwd -P)/"*) inside=1 ;; esac
     fi
-    if command -v hc >/dev/null && hc get "$term" >/dev/null 2>&1; then
-        running=1
+    if [[ -n $branch ]] && git -C "$root" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+        git -C "$root" push -q origin --delete "$branch" && printf 'deleted %s on origin\n' "$branch"
     fi
-    [[ -n $branch || -n $running ]] || die "#$n has no change to drop"
 
-    if [[ -n $branch ]]; then
-        local pr
-        for pr in $(gh pr list --head "$branch" --state open --json number --jq '.[].number'); do
-            gh pr close "$pr" >/dev/null
-            printf 'closed pull request #%s\n' "$pr"
-        done
-        if git -C "$root" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-            git -C "$root" push -q origin --delete "$branch"
-            printf 'deleted %s on origin\n' "$branch"
-        fi
-    fi
-    label "$n" none
-
-    # Stops the agent, then removes its worktree and branch. Windows won't remove a folder a running
-    # program is in, so the agent goes first.
     local rest='cd "$1"
-        if [ -n "$2" ]; then
-            hc kill "$2" >/dev/null 2>&1
-            for _ in 1 2 3 4 5; do sleep 1; hc rm "$2" >/dev/null 2>&1 && break; done
-        fi
+        for t in $2; do
+            hc kill "$t" >/dev/null 2>&1
+            for _ in 1 2 3 4 5; do sleep 1; hc rm "$t" >/dev/null 2>&1 && break; done
+        done
         if [ -n "$3" ]; then
             for _ in 1 2 3 4 5; do git worktree remove --force "$3" 2>/dev/null && break; sleep 1; done
         fi
         if [ -n "$4" ]; then git branch -q -D "$4"; fi'
-    local args=("$root" "${running:+$term}" "$wt" "$branch")
-    if [[ -n $inside && -z $running ]]; then
+    local args=("$root" "${terms[*]}" "$wt" "$branch")
+    if [[ -n $inside && ${#terms[@]} -eq 0 ]]; then
         case "$(uname -s)" in
         MINGW* | MSYS* | CYGWIN*)
-            # Windows won't remove the folder this session is in.
-            printf 'dropped #%s, apart from its worktree and local branch: close this session, then run fx:drop %s from the main checkout to remove %s and %s\n' "$n" "$n" "$wt" "$branch"
+            printf '%s #%s, apart from its worktree and local branch: close this session, then run fx:drop %s from the main checkout to remove %s and %s\n' "$done" "$n" "$n" "$wt" "$branch"
             return
             ;;
         esac
         cd "$root"
         bash -c "$rest" _ "${args[@]}"
         printf 'removed %s, the folder this session is in, and deleted %s; close this session\n' "$wt" "$branch"
-        printf 'dropped #%s\n' "$n"
+        printf '%s #%s\n' "$done" "$n"
         return
     fi
     if [[ -n $inside ]]; then
-        # Stopping the agent this runs under ends this session, so the rest carries on apart from it.
-        printf 'dropped #%s; stopping %s, which ends this session, then removing %s and %s\n' "$n" "$term" "$wt" "$branch"
+        printf '%s #%s; stopping %s, which ends this session, then removing %s and %s\n' "$done" "$n" "${terms[*]}" "$wt" "$branch"
         cd "$root"
         if command -v setsid >/dev/null; then
             setsid nohup bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1 &
@@ -365,10 +446,102 @@ drop() {
         return
     fi
     bash -c "$rest" _ "${args[@]}"
-    [[ -z $running ]] || printf 'stopped %s\n' "$term"
+    ((${#terms[@]} == 0)) || printf 'stopped %s\n' "${terms[*]}"
     [[ -z $wt ]] || printf 'removed %s\n' "$wt"
     [[ -z $branch ]] || printf 'deleted %s\n' "$branch"
-    printf 'dropped #%s\n' "$n"
+    printf '%s #%s\n' "$done" "$n"
+}
+
+has_change() {
+    local t
+    [[ -n $(branch_of "$1") ]] && return 0
+    command -v hc >/dev/null || return 1
+    for t in "$(terminal "$1")" "$(review_terminal "$1")"; do
+        hc get "$t" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+drop() {
+    local n=$1 branch pr
+    has_change "$n" || die "#$n has no change to drop"
+    branch=$(branch_of "$n")
+    if [[ -n $branch ]]; then
+        for pr in $(gh pr list --head "$branch" --state open --json number --jq '.[].number'); do
+            gh pr close "$pr" >/dev/null
+            printf 'closed pull request #%s\n' "$pr"
+        done
+    fi
+    label "$n" none
+    remove_change "$n" dropped
+}
+
+# The latest fx review on a pull request, as `<verdict> <sha>`.
+latest_review() {
+    gh pr view "$1" --json comments --jq '
+        [.comments[].body | capture("<!-- fx:review verdict=(?<v>[a-z]+) sha=(?<s>[0-9a-f]+) -->")] | last // empty
+        | "\(.v) \(.s)"'
+}
+
+merge() {
+    local n=$1 subject=$2 file=$3 branch wt pr head verdict sha
+    [[ $subject =~ ^(feat|fix|perf|docs|chore|refactor|test|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]] ||
+        die "the subject isn't a Conventional Commit, such as 'fix(delivery): send each reminder once': $subject"
+    ((${#subject} <= 72)) || die "the subject is ${#subject} characters; keep it to 72"
+    [[ -f $file ]] || die "no commit message body at $file"
+    branch=$(branch_of "$n")
+    wt=${branch:+$(worktree_of "$branch")}
+    [[ -n $wt ]] || die "#$n has no change to merge"
+    pr=$(pull_request "$branch")
+    [[ -n $pr ]] || die "#$n's branch has no open pull request"
+    [[ -z $(git -C "$wt" status --porcelain) ]] || die "#$n's worktree has uncommitted changes, which the review hasn't seen"
+
+    head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+    read -r verdict sha <<<"$(latest_review "$pr")"
+    [[ -n $verdict ]] || die "pull request #$pr has no fx review; run fx:review $n"
+    [[ $verdict == clean ]] || die "the latest review of pull request #$pr found things to change; fix them and run fx:review $n again"
+    [[ $sha == "$head" ]] || die "pull request #$pr has commits since its last review; run fx:review $n again"
+    [[ $(git -C "$wt" rev-parse HEAD) == "$head" ]] || die "#$n's worktree isn't at the pull request's commit; push or pull it first"
+    local failing
+    failing=$(gh pr checks "$pr" --json bucket --jq '[.[] | select(.bucket == "fail" or .bucket == "pending")] | length' 2>/dev/null || echo 0)
+    [[ ${failing:-0} == 0 ]] || die "pull request #$pr has checks that failed or haven't finished; see them with: gh pr checks $pr"
+
+    # The proposal is archived into the same commit, so the change stays one commit.
+    local base name archived=()
+    base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
+    git -C "$wt" fetch -q origin "$base" 2>/dev/null || true
+    while IFS= read -r name; do
+        [[ -n $name && $name != archive ]] || continue
+        [[ -d $wt/openspec/changes/$name ]] || continue
+        command -v openspec >/dev/null || die "the proposal $name needs archiving, which needs the openspec CLI: npm install -g @fission-ai/openspec"
+        (cd "$wt" && openspec archive "$name" -y >/dev/null) || die "openspec could not archive $name; see: openspec archive $name -y"
+        archived+=("$name")
+    done < <(git -C "$wt" diff --name-only "origin/$base...HEAD" -- openspec/changes/ 2>/dev/null | cut -d/ -f3 | sort -u)
+    if ((${#archived[@]})); then
+        git -C "$wt" add -A openspec
+        git -C "$wt" commit -q -m "chore(spec): archive ${archived[*]}"
+        git -C "$wt" push -q origin "$branch" || die "could not push the archived proposal to $branch"
+        printf 'archived %s\n' "${archived[*]}"
+    fi
+
+    local message
+    message=$(cat "$file")
+    grep -qE "^(Fixes|Closes|Resolves) #$n\b" <<<"$message" || message="$message
+
+Fixes #$n"
+    gh pr merge "$pr" --squash --subject "$subject" --body "$message" >/dev/null ||
+        die "GitHub refused to merge pull request #$pr; see it with: gh pr view $pr --web"
+    printf 'merged pull request #%s as: %s\n' "$pr" "$subject"
+    label "$n" merged
+    remove_change "$n" merged
+}
+
+close() {
+    local n=$1
+    ! has_change "$n" || die "#$n still has a change; drop it first with fx:drop $n"
+    gh issue close "$n" --reason "not planned" >/dev/null || die "could not close #$n on GitHub"
+    label "$n" none
+    printf 'closed #%s as not planned\n' "$n"
 }
 
 open_issue() {
@@ -549,19 +722,22 @@ changes() {
 
 next_step() {
     local n=$1 stage=$2 state=$3 needs_you=$4 triaged=$5 known=$6 pr=$7
+    case "$stage" in
+    proposed) echo "needs you: approve its proposal, with its agent"; return ;;
+    "ready to merge") echo "needs you: fx:merge $n"; return ;;
+    esac
     case "$state" in
     blocked) echo "needs you: answer in its tab" ;;
     done | idle) echo "needs you: see its tab" ;;
     working | work) echo "" ;;
-    draft) echo "needs you: see its draft $pr" ;;
-    ready) echo "needs you: review and merge $pr" ;;
+    draft) echo "" ;;
+    ready) echo "needs you: fx:review $n, then fx:merge $n" ;;
     exited) echo "fx:go $n to restart its agent" ;;
     *)
         case "$stage" in
         "needs info") echo "needs you: answer on the issue, then fx:triage $n" ;;
         parent) echo "break it into sub-issues" ;;
         ready | queued) echo "fx:go $n" ;;
-        "ready to merge") echo "needs you: merge its pull request" ;;
         merged) echo "close it" ;;
         "") if [[ $triaged == 1 ]]; then echo ""; else echo "fx:triage $n"; fi ;;
         *)
@@ -648,7 +824,7 @@ issues)
     find_root
     issues
     ;;
-go)
+go | review)
     [[ ${2:-} =~ ^[0-9]+$ ]] || usage
     if [[ $# -eq 4 && $3 == --agent && $4 =~ ^[a-z0-9-]+$ ]]; then
         agent=$4
@@ -658,7 +834,31 @@ go)
         usage
     fi
     find_root
-    go "$2" "$agent"
+    "$1" "$2" "$agent"
+    ;;
+reviewed)
+    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 4 ]] || usage
+    find_root
+    reviewed "$2" "$3" "$4"
+    ;;
+merge)
+    if [[ $# -eq 3 ]]; then
+        n=$(current_issue) || die "name the issue, or run merge inside an issue's worktree"
+        set -- merge "$n" "$2" "$3"
+    fi
+    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 4 ]] || usage
+    find_root
+    merge "$2" "$3" "$4"
+    ;;
+close)
+    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
+    find_root
+    close "$2"
+    ;;
+stage)
+    [[ ${2:-} =~ ^[0-9]+$ && $# -ge 3 && $# -le 4 && ( $# -eq 3 || ${4:-} == needs-you ) ]] || usage
+    find_root
+    label "$2" "$3" "" "${4:-}"
     ;;
 drop | open)
     if [[ $# -eq 1 ]]; then

@@ -13,9 +13,12 @@ fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its
 | start an issue in its own worktree and agent | `/fx:go 43` | `$fx:go 43` |
 | list open issues and what needs you | `/fx:issues` | `$fx:issues` |
 | open an issue on GitHub | `/fx:open 43` | `$fx:open 43` |
+| review an issue's change, by an agent that didn't write it | `/fx:review 43` | `$fx:review 43` |
+| merge it as one commit | `/fx:merge 43` | `$fx:merge 43` |
 | throw an issue's change away | `/fx:drop 43` | `$fx:drop 43` |
+| close an issue as not planned | `/fx:close 43` | `$fx:close 43` |
 
-`open` and `drop` take the current worktree's issue when given no number. Asking in words, such as "start issue 43", works too.
+`open`, `merge` and `drop` take the current worktree's issue when given no number. The change agent starts `fx:review` itself when it's done. Asking in words, such as "start issue 43", works too.
 
 ## How a feature goes, in herdr
 
@@ -26,7 +29,7 @@ flowchart TB
         triage["fx:triage 43<br/><i>rewrites it into fx's format,<br/>decides spec and human review</i>"]
         go["fx:go 43<br/><i>worktree, branch fx/43-…,<br/>label fx: building</i>"]
         issues["fx:issues<br/><i>what every agent is doing,<br/>and what needs you</i>"]
-        merge["fx:merge 43<br/><i>one Conventional Commit,<br/>proposal archived, worktree removed</i>"]
+        merge["fx:merge 43<br/><i>one Conventional Commit,<br/>proposal archived, agents and worktree removed</i>"]
     end
 
     subgraph tab["Tab 'fx #43': a new agent in the worktree"]
@@ -34,13 +37,13 @@ flowchart TB
         approve{{"you approve it,<br/>in this tab"}}
         build["builds it, running the checks<br/><i>openspec-apply-change, verify skill</i>"]
         tidy["tidies its own work<br/><i>no-comments, unslop</i>"]
-        pr["opens a draft pull request"]
+        pr["pushes to its draft pull request,<br/>runs fx:review 43"]
     end
 
     subgraph review["Tab 'review #43': a fresh agent that didn't write it"]
         checks["runs the checks"]
         passes["openspec-verify-change, ponytail-review,<br/>comments and prose, verify skill"]
-        gate["review-required:<br/>how much human review"]
+        gate["review-required: how much human review;<br/>posts its verdict on the pull request"]
     end
 
     decide{{"you merge"}}
@@ -52,12 +55,10 @@ flowchart TB
     issues -. watches .-> review
 
     classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
-    classDef planned stroke-dasharray:5 5
     class approve,decide you
-    class checks,passes,gate,merge planned
 ```
 
-<sub>Yellow: your decisions. Dashed: not built yet; for now, you review and merge the pull request on GitHub. A change that needs no proposal, by triage's `spec: no`, goes straight to the build.</sub>
+<sub>Yellow: your decisions. A change that needs no proposal, by triage's `spec: no`, goes straight to the build. Findings go back to the change agent, which fixes or waives each one and asks for a fresh review; `fx:merge` refuses until the latest review is clean for the pull request's current commit.</sub>
 
 ## Install
 

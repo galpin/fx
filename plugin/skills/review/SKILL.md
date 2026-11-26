@@ -1,0 +1,24 @@
+---
+name: review
+description: "Start an independent review of an issue's change: a fresh agent, which didn't write it, reviews it in its own herdr tab and posts its verdict on the pull request. Use when the person or a change agent asks for a review."
+argument-hint: "<issue> [with <agent>]"
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
+---
+
+# Start a review
+
+fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" <action>`. Where `${CLAUDE_PLUGIN_ROOT}` is shown as written rather than filled in, it means this plugin's folder: two levels above this skill's folder. Its errors say what to do next; show them to the person.
+
+Start the review of the issue's change:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" review <issue>
+```
+
+If the person names an agent for the review, such as "review 43 with codex", add `--agent <name>`. A review by a different agent from the one that built the change is often a good idea. Without one, it uses `git config fx.reviewAgent`, then `fx.agent`, then Claude Code.
+
+It needs the issue's worktree, with everything committed, and an open pull request for its branch. It starts a fresh agent there, following `references/reviewing.md` in this skill's folder: the checks, then whether the change does what was agreed, whether it's correct and no bigger than it needs to be, its comments and prose, the app itself, and how much human review it needs. That agent posts its verdict on the pull request and hands it back to fx.
+
+As with `fx:go`, outside herdr it prints a command instead; give it to the person exactly as printed, to run in a new terminal. If it exits with status 3, no herdr space is set: see "No herdr space yet" in fx's `go` skill.
+
+Tell the person what it printed. Don't review the change yourself.
