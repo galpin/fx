@@ -1,7 +1,7 @@
 ---
 name: go
 description: "Start GitHub issues, each in its own git worktree with a coding agent that has the issue as its first prompt: in a new herdr tab inside herdr, or by a command to run elsewhere. Use when the person asks to start, work on or go with an issue."
-argument-hint: "<issue> [issue...] [with <agent>]"
+argument-hint: "<issue> [issue...] [with <agent>] [yolo]"
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 ---
 
@@ -15,7 +15,7 @@ Start each issue the person named:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" go <issue>
 ```
 
-If they name an agent for it, such as "go 43 with codex", add `--agent <name>`.
+If they name an agent for it, such as "go 43 with codex", add `--agent <name>`. If they say yolo, such as "go 43, yolo", add `--yolo`: the agent skips the proposal and the wait for their approval, and goes straight to building, and the issue is labelled `fx: yolo`. The review and the merge still apply. Use it only when the person asks for it.
 
 It makes the issue's worktree and branch where fx keeps them, labels the issue `fx: building`, and then starts the agent one of two ways:
 

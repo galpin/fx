@@ -10,9 +10,9 @@ Your first message gives the issue, your branch, the base branch, and the path o
 - Read `AGENTS.md` (or `CLAUDE.md`) and follow it, including how this project checks a change.
 - Read the issue again with its latest comments: `gh issue view <issue> --comments`.
 
-## 2. Propose, unless triage said `spec: no`
+## 2. Propose, unless triage said `spec: no` or this is a yolo change
 
-The latest fx comment on the issue has a `spec:` line. If it says `spec: no`, go to 3.
+The latest fx comment on the issue has a `spec:` line. If it says `spec: no`, or your first message says this is a yolo change, go to 3.
 
 Otherwise, write an OpenSpec proposal with the `openspec-propose` skill: why, what changes, the design when it needs one, `tasks.md` in the order to build them, and the spec deltas, as small as the issue allows. Run `openspec validate <name> --strict` until it passes. Change no code yet.
 
@@ -51,7 +51,7 @@ Run the checks again, and commit.
 
 ## 5. Ask for a review
 
-Push. If there's no pull request yet, because triage said `spec: no`, open the draft one now, as in 2. Then:
+Push. If there's no pull request yet, because you skipped the proposal, open the draft one now, as in 2. Then:
 
 ```bash
 bash fx.sh review <issue>

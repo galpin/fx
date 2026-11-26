@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -88,6 +88,8 @@ label() {
     while IFS= read -r l; do
         if [[ $l == "fx: needs you" && -n $needs_you ]]; then
             have=1
+        elif [[ $l == "fx: yolo" && $stage != none ]]; then
+            continue
         elif [[ $l == "fx: "* && $l != "$stage" ]]; then
             args+=(--remove-label "$l")
         elif [[ -n $kind && $l != "$kind" ]] && contains "$l" "${KINDS[@]}"; then
@@ -125,12 +127,14 @@ issue_text() {
 }
 
 prompt() {
-    local n=$1 branch=$2 base=$3
+    local n=$1 branch=$2 base=$3 yolo=$4
     cat <<EOF
 You are fx's change agent for GitHub issue #$n, in this worktree, on the branch \`$branch\`, made from \`$base\`. Other issues are being worked on in other worktrees; touch nothing outside this one.
 
 Read $(native "$PLUGIN/skills/go/references/change.md") and follow it. fx's script is $(native "$SELF"); run it with bash.
-
+${yolo:+
+This is a yolo change: the person chose to skip the proposal and their approval, so go straight to building, as for \`spec: no\`. The review and the merge still apply.
+}
 The issue:
 
 $(issue_text "$n")
@@ -287,7 +291,7 @@ ready_to_start() {
 }
 
 go() {
-    local n=$1 agent=${2:-} meta state title labels
+    local n=$1 agent=${2:-} yolo=${3:-} meta state title labels
     agent=${agent:-$(git -C "$root" config --get fx.agent || echo claude)}
     launch_template "$agent" >/dev/null
     meta=$(gh issue view "$n" --json state,title,labels --jq '[.state, .title, ([.labels[].name] | join(","))] | join("\t")') ||
@@ -322,8 +326,11 @@ go() {
         fi
     fi
     label "$n" building
-    printf '#%s has its worktree\n  branch:   %s\n  worktree: %s\n' "$n" "$branch" "$wt"
-    start_agent "$n" "$term" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base")" "$agent" fx-prompt.md
+    if [[ -n $yolo ]]; then
+        gh issue edit "$n" --add-label "fx: yolo" >/dev/null || die "could not label #$n 'fx: yolo'; if the label is missing, run fx:init"
+    fi
+    printf '#%s has its worktree%s\n  branch:   %s\n  worktree: %s\n' "$n" "${yolo:+, as a yolo change: no proposal}" "$branch" "$wt"
+    start_agent "$n" "$term" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo")" "$agent" fx-prompt.md
 }
 
 # The open pull request of #n's branch, or nothing.
@@ -661,7 +668,7 @@ init() {
     wanted=(
         "fx: needs info=d93f0b" "fx: parent=5319e7" "fx: ready=0e8a16" "fx: queued=c5def5"
         "fx: proposing=bfd4f2" "fx: proposed=fef2c0" "fx: building=1d76db" "fx: ready to merge=0e8a16"
-        "fx: failed=b60205" "fx: merged=6f42c1" "fx: needs you=e99695"
+        "fx: failed=b60205" "fx: merged=6f42c1" "fx: needs you=e99695" "fx: yolo=fbca04"
     )
     for name in "${KINDS[@]}"; do wanted+=("$name=ededed"); done
     for entry in "${wanted[@]}"; do
@@ -779,10 +786,11 @@ issues() {
         .[]
         | [.labels[].name] as $labels
         | ([$labels[] | select(. as $l | kinds | index($l))] | first // "") as $kind
-        | ([$labels[] | select(startswith("fx: ") and . != "fx: needs you") | ltrimstr("fx: ")] | first // "") as $stage
+        | ([$labels[] | select(startswith("fx: ") and . != "fx: needs you" and . != "fx: yolo") | ltrimstr("fx: ")] | first // "") as $stage
+        | (if ($labels | index("fx: yolo")) then "yolo: " else "" end) as $yolo
         | (if ($labels | index("fx: needs you")) then 1 else 0 end) as $needs_you
         | (if $stage != "" or (.body // "" | startswith("<!-- fx:issue v1 ")) or ($labels | index("duplicate")) or ($labels | index("wontfix")) then 1 else 0 end) as $triaged
-        | [.number, $kind, $stage, $needs_you, $triaged, .title] | map(tostring) | join("\u001f")') ||
+        | [.number, $kind, $stage, $needs_you, $triaged, $yolo + .title] | map(tostring) | join("\u001f")') ||
         die "could not list issues from GitHub"
 
     local width=8
@@ -825,16 +833,18 @@ issues)
     issues
     ;;
 go | review)
-    [[ ${2:-} =~ ^[0-9]+$ ]] || usage
-    if [[ $# -eq 4 && $3 == --agent && $4 =~ ^[a-z0-9-]+$ ]]; then
-        agent=$4
-    elif [[ $# -eq 2 ]]; then
-        agent=
-    else
-        usage
-    fi
+    action=$1 n=${2:-} agent= yolo=
+    [[ $n =~ ^[0-9]+$ ]] || usage
+    shift 2
+    while (($#)); do
+        case "$1" in
+        --agent) [[ ${2:-} =~ ^[a-z0-9-]+$ ]] || usage; agent=$2; shift 2 ;;
+        --yolo) [[ $action == go ]] || usage; yolo=1; shift ;;
+        *) usage ;;
+        esac
+    done
     find_root
-    "$1" "$2" "$agent"
+    if [[ $action == go ]]; then go "$n" "$agent" "$yolo"; else review "$n" "$agent"; fi
     ;;
 reviewed)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 4 ]] || usage
