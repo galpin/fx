@@ -14,6 +14,14 @@ Run it at the root of a repository whose `origin` is on GitHub, with [`gh`](http
 
 It commits nothing. Run it again to update the skills.
 
+Each agent then runs fx's actions the same way, with its own sign for a skill:
+
+| Claude Code | Codex | OpenCode |
+| --- | --- | --- |
+| `/fx issues` | `$fx issues` | `@fx issues` |
+
+The actions are `triage <issue>`, `go <issue>`, `issues` and `drop <issue>`. Asking in words, such as "start issue 43", works too.
+
 Then ask your agent to create the verification skill, which lets agents drive your app to prove a change works: `/create-verification-skill` in Claude Code, `$create-verification-skill` in Codex.
 
 `fx-skills link` does step 2 alone, after you add a skill to `.agents/skills/`.
