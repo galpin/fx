@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop <issue> | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh issues | go <issue> [--agent <name>] | drop [issue] | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -182,7 +182,7 @@ go() {
 
     local tab name text word argv=()
     tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-    name="fx #$n: $title"
+    name="fx #$n"
     text=$(prompt "$n" "$branch" "$base")
     for word in "${words[@]}"; do
         word=${word//"{name}"/"$name"}
@@ -197,20 +197,27 @@ go() {
     printf '#%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$agent" "$term" "$branch" "$wt"
 }
 
+# The issue whose worktree this is, from its fx/<issue>-… branch.
+current_issue() {
+    local branch
+    branch=$(git branch --show-current 2>/dev/null) || return 1
+    [[ $branch =~ ^fx/([0-9]+)- ]] || return 1
+    printf '%s' "${BASH_REMATCH[1]}"
+}
+
 drop() {
-    local n=$1 wt branch term found=
+    local n=$1 wt branch term inside= running=
     branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
     term=$(terminal "$n")
-    if command -v hc >/dev/null && hc get "$term" >/dev/null 2>&1; then
-        hc kill "$term" >/dev/null 2>&1 || true
-        for _ in 1 2 3 4 5; do
-            hc rm "$term" >/dev/null 2>&1 && break
-            sleep 1
-        done
-        printf 'stopped %s\n' "$term"
-        found=1
+    if [[ -n $wt ]]; then
+        case "$(pwd -P)/" in "$(cd "$wt" && pwd -P)/"*) inside=1 ;; esac
     fi
+    if command -v hc >/dev/null && hc get "$term" >/dev/null 2>&1; then
+        running=1
+    fi
+    [[ -n $branch || -n $running ]] || die "#$n has no change to drop"
+
     if [[ -n $branch ]]; then
         local pr
         for pr in $(gh pr list --head "$branch" --state open --json number --jq '.[].number'); do
@@ -222,18 +229,36 @@ drop() {
             printf 'deleted %s on origin\n' "$branch"
         fi
     fi
-    if [[ -n $wt ]]; then
-        git -C "$root" worktree remove --force "$wt"
-        printf 'removed %s\n' "$wt"
-        found=1
-    fi
-    if [[ -n $branch ]]; then
-        git -C "$root" branch -q -D "$branch"
-        printf 'deleted %s\n' "$branch"
-        found=1
-    fi
-    [[ -n $found ]] || die "#$n has no change to drop"
     label "$n" none
+
+    # Stops the agent, then removes its worktree and branch. Windows won't remove a folder a running
+    # program is in, so the agent goes first.
+    local rest='cd "$1"
+        if [ -n "$2" ]; then
+            hc kill "$2" >/dev/null 2>&1
+            for _ in 1 2 3 4 5; do sleep 1; hc rm "$2" >/dev/null 2>&1 && break; done
+        fi
+        if [ -n "$3" ]; then
+            for _ in 1 2 3 4 5; do git worktree remove --force "$3" 2>/dev/null && break; sleep 1; done
+        fi
+        if [ -n "$4" ]; then git branch -q -D "$4"; fi'
+    local args=("$root" "${running:+$term}" "$wt" "$branch")
+    if [[ -n $inside ]]; then
+        # Stopping the agent this runs under ends this session, so the rest carries on apart from it.
+        printf 'dropped #%s; stopping %s, which ends this session, then removing %s and %s\n' "$n" "$term" "$wt" "$branch"
+        cd "$root"
+        if command -v setsid >/dev/null; then
+            setsid nohup bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1 &
+        else
+            nohup bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1 &
+        fi
+        disown
+        return
+    fi
+    bash -c "$rest" _ "${args[@]}"
+    [[ -z $running ]] || printf 'stopped %s\n' "$term"
+    [[ -z $wt ]] || printf 'removed %s\n' "$wt"
+    [[ -z $branch ]] || printf 'deleted %s\n' "$branch"
     printf 'dropped #%s\n' "$n"
 }
 
@@ -344,9 +369,14 @@ go)
     go "$2" "$agent"
     ;;
 drop)
-    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
+    if [[ $# -eq 1 ]]; then
+        n=$(current_issue) || die "name the issue to drop, or run drop inside an issue's worktree"
+    else
+        [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
+        n=$2
+    fi
     find_root
-    drop "$2"
+    drop "$n"
     ;;
 label)
     [[ ${2:-} =~ ^[0-9]+$ && $# -ge 3 && $# -le 4 ]] || usage

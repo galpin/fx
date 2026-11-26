@@ -47,7 +47,7 @@ Without `--agent`, `go` starts the agent named by `git config fx.agent`, or Clau
 git config --global fx.agents.<agent> '<command> {prompt}'
 ```
 
-Each placeholder stays one argument, whatever it holds. The command has no other quoting, so it can't contain arguments with spaces of its own. Only `claude` names its tab `fx #<issue>: <title>`; another agent's tab shows whatever title that agent sets.
+Each placeholder stays one argument, whatever it holds. The command has no other quoting, so it can't contain arguments with spaces of its own. Only `claude` names its tab `fx #<issue>`; another agent's tab shows whatever title that agent sets.
 
 ## issues
 
@@ -67,6 +67,8 @@ Leave out what needs nothing from them. Don't start, stop or message any agent.
 
 ## drop
 
+When the person names no issue, drop the one whose worktree you are in, if you are in one: its branch is `fx/<issue>-…`. Otherwise ask which.
+
 Dropping throws work away, so look first. Find the issue's worktree in `git worktree list`, the one on the branch `fx/<issue>-…`, and check for uncommitted changes and for commits that were never pushed:
 
 ```bash
@@ -77,13 +79,15 @@ git -C <worktree> status --short
 git -C <worktree> log --oneline HEAD --not --remotes
 ```
 
-If there are either, show them and ask before going on, unless the person already said to throw that work away. Then:
+If there are either, show them and ask before going on, unless the person already said to throw that work away. Then run it with the issue's number, or with none from inside its worktree:
 
 ```bash
-bash .agents/skills/fx/scripts/fx.sh drop <issue>
+bash .agents/skills/fx/scripts/fx.sh drop [issue]
 ```
 
-It stops the issue's agent, closes its open pull request, deletes the branch on origin and locally, removes the worktree and takes the `fx:` labels off the issue. The issue stays open; closing it is the person's call. Tell them what it printed.
+It closes the issue's open pull request, deletes its branch on origin, takes the `fx:` labels off the issue, then stops the issue's agent and removes its worktree and local branch. The issue stays open; closing it is the person's call. Tell them what it printed.
+
+If you are the issue's own agent, stopping you is the last step: say so before you run it, because the session ends and the rest finishes after you.
 
 ## Setting up
 
