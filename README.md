@@ -23,42 +23,35 @@ fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its
 ## How a feature goes, in herdr
 
 ```mermaid
-flowchart TB
-    subgraph main["Your agent, in the repository's own herdr tab"]
-        new["fx:new 'snooze from the notification'<br/><i>files issue #43</i>"]
-        triage["fx:triage 43<br/><i>rewrites it into fx's format,<br/>decides spec and human review</i>"]
-        go["fx:go 43<br/><i>worktree, branch fx/43-…,<br/>label fx: building</i>"]
-        issues["fx:issues<br/><i>what every agent is doing,<br/>and what needs you</i>"]
-        merge["fx:merge 43<br/><i>one Conventional Commit,<br/>proposal archived, agents and worktree removed</i>"]
+%%{init: {"sequence": {"mirrorActors": false}}}%%
+sequenceDiagram
+    actor You
+    participant Main as Your agent
+    participant Change as Tab fx #35;43
+    participant Review as Tab review #35;43
+    participant GitHub
+
+    You->>Main: fx:new "snooze from the notification"
+    Main->>GitHub: files issue #35;43 and triages it
+    You->>Main: fx:go 43
+    Main->>Change: worktree and branch, an agent with the issue
+    Change->>GitHub: OpenSpec proposal, in a draft pull request
+    Change-->>You: the proposal is ready
+    You->>Change: approve
+    Note over Change: builds it, with the checks and the verify skill,<br/>then tidies it with no-comments and unslop
+    loop until the review is clean
+        Change->>Review: fx:review 43
+        Note over Review: checks, OpenSpec, ponytail-review,<br/>comments, prose, the app,<br/>how much human review
+        Review->>GitHub: its verdict, on the pull request
+        Review-->>Change: any findings, to fix or waive
     end
-
-    subgraph tab["Tab 'fx #43': a new agent in the worktree"]
-        propose["writes the OpenSpec proposal<br/><i>openspec-propose</i>"]
-        approve{{"you approve it,<br/>in this tab"}}
-        build["builds it, running the checks<br/><i>openspec-apply-change, verify skill</i>"]
-        tidy["tidies its own work<br/><i>no-comments, unslop</i>"]
-        pr["pushes to its draft pull request,<br/>runs fx:review 43"]
-    end
-
-    subgraph review["Tab 'review #43': a fresh agent that didn't write it"]
-        checks["runs the checks"]
-        passes["openspec-verify-change, ponytail-review,<br/>comments and prose, verify skill"]
-        gate["review-required: how much human review;<br/>posts its verdict on the pull request"]
-    end
-
-    decide{{"you merge"}}
-
-    new --> triage --> go --> propose --> approve --> build --> tidy --> pr --> checks --> passes --> gate
-    gate -- findings --> build
-    gate -- clean --> decide --> merge
-    issues -. watches .-> tab
-    issues -. watches .-> review
-
-    classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
-    class approve,decide you
+    Review-->>You: ready to merge
+    You->>Main: fx:merge 43
+    Main->>GitHub: one commit, which closes the issue
+    Main->>Change: stops the agents, removes the worktree
 ```
 
-<sub>Yellow: your decisions. A change that needs no proposal, by triage's `spec: no`, goes straight to the build. Findings go back to the change agent, which fixes or waives each one and asks for a fresh review; `fx:merge` refuses until the latest review is clean for the pull request's current commit.</sub>
+<sub>A change that needs no proposal, by triage's `spec: no`, goes straight to the build. `fx:issues` shows, at any time, what every agent is doing and what needs you. `fx:merge` refuses until the latest review is clean for the pull request's current commit.</sub>
 
 ## Install
 
