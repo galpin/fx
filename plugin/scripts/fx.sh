@@ -147,6 +147,61 @@ dquote() {
     printf '%s' "${s//\`/\\\`}"
 }
 
+# The shell the person will paste go's command into. The script itself always runs in bash, even
+# on Windows, where it is Git Bash; there the person's terminal is most likely PowerShell.
+# `git config fx.shell <bash|powershell>` overrides the guess.
+paste_shell() {
+    local chosen
+    chosen=$(git -C "$root" config --get fx.shell || true)
+    case "$chosen" in
+    bash | powershell) printf '%s' "$chosen" ;;
+    "") case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) echo powershell ;; *) echo bash ;; esac ;;
+    *) die "fx.shell is '$chosen'; set it to bash or powershell with: git config fx.shell <bash|powershell>" ;;
+    esac
+}
+
+bash_command() {
+    local wt=$1 file=$2 name=$3 word q command=()
+    shift 3
+    for word in "$@"; do
+        word=${word//"{name}"/"$name"}
+        if [[ $word == *"{prompt}"* ]]; then
+            q="\$(cat \"$(dquote "$file")\")"
+            command+=("\"$(dquote "${word%%"{prompt}"*}")$q$(dquote "${word#*"{prompt}"}")\"")
+        else
+            command+=("$(shell_word "$word")")
+        fi
+    done
+    printf 'cd %s && %s' "$(shell_word "$wt")" "${command[*]}"
+}
+
+# Windows PowerShell 5.1 mangles double quotes inside the arguments it passes to programs, so the
+# agent gets only a short first message, naming the file that holds the prompt.
+powershell_command() {
+    local wt=$1 file=$2 name=$3 word pointer command=()
+    shift 3
+    pointer="Your instructions and the GitHub issue to work on are in $(windows_path "$file"). Read that file first and follow it."
+    for word in "$@"; do
+        word=${word//"{name}"/"$name"}
+        command+=("$(powershell_word "${word//"{prompt}"/"$pointer"}")")
+    done
+    printf 'Set-Location -LiteralPath %s; %s' "$(powershell_word "$(windows_path "$wt")" quote)" "${command[*]}"
+}
+
+# A word as a person would type it into PowerShell: bare when it is safe, otherwise in single
+# quotes, which keep everything literal but a single quote, written twice.
+powershell_word() {
+    if [[ -z ${2:-} && $1 =~ ^[A-Za-z0-9_./:\\=-]+$ ]]; then
+        printf '%s' "$1"
+    else
+        printf "'%s'" "${1//\'/\'\'}"
+    fi
+}
+
+windows_path() {
+    if command -v cygpath >/dev/null; then cygpath -w "$1"; else printf '%s' "$1"; fi
+}
+
 # A word as a person would type it into bash: bare when it is safe, otherwise in double quotes.
 shell_word() {
     if [[ $1 =~ ^[A-Za-z0-9_./=:@%+,-]+$ ]]; then printf '%s' "$1"; else printf '"%s"' "$(dquote "$1")"; fi
@@ -222,21 +277,17 @@ go() {
 
     # The prompt is too long and too full of quotes to paste, so the command reads it from a file
     # in the worktree's own git folder, where it is never committed.
-    local file command=() q
+    local file shell
     file="$(git -C "$wt" rev-parse --absolute-git-dir)/fx-prompt.md"
     printf '%s\n' "$text" >"$file"
-    for word in "${words[@]}"; do
-        word=${word//"{name}"/"$name"}
-        if [[ $word == *"{prompt}"* ]]; then
-            q="\$(cat \"$(dquote "$file")\")"
-            command+=("\"$(dquote "${word%%"{prompt}"*}")$q$(dquote "${word#*"{prompt}"}")\"")
-        else
-            command+=("$(shell_word "$word")")
-        fi
-    done
     label "$n" building
     printf '#%s is ready in its worktree\n  branch:   %s\n  worktree: %s\n' "$n" "$branch" "$wt"
-    printf 'start its agent in a new terminal, with bash or zsh:\n\n  cd %s && %s\n' "$(shell_word "$wt")" "${command[*]}"
+    shell=$(paste_shell)
+    if [[ $shell == powershell ]]; then
+        printf 'start its agent in a new PowerShell terminal:\n\n  %s\n' "$(powershell_command "$wt" "$file" "$name" "${words[@]}")"
+    else
+        printf 'start its agent in a new terminal, with bash or zsh:\n\n  %s\n' "$(bash_command "$wt" "$file" "$name" "${words[@]}")"
+    fi
     command -v "${words[0]}" >/dev/null ||
         printf "\n'%s', the command that starts %s, is not on PATH here; run it where it is\n" "${words[0]}" "$agent"
 }

@@ -20,9 +20,9 @@ If they name an agent for it, such as "go 43 with codex", add `--agent <name>`.
 It makes the issue's worktree and branch where fx keeps them, labels the issue `fx: building`, and then starts the agent one of two ways:
 
 - **Inside herdr,** when this session runs in a herdr terminal, it starts the agent as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt. On an issue whose agent is still running, it says so and does nothing.
-- **Anywhere else,** it prints a command that starts the agent in the worktree, reading its first prompt from a file. Give the person that command exactly as printed, in a code block, and tell them to run it in a new terminal. Don't run it yourself.
+- **Anywhere else,** it prints a command that starts the agent in the worktree, reading its first prompt from a file: a PowerShell command on Windows, a bash one elsewhere. Give the person that command exactly as printed, in a code block, and tell them to run it in a new terminal. Don't run it yourself.
 
-`git config fx.launcher herdr` or `git config fx.launcher print` overrides the choice. On an issue that already has a worktree, either way starts a new agent that carries on from its commits.
+`git config fx.launcher herdr` or `git config fx.launcher print` overrides the choice, and `git config fx.shell bash` or `git config fx.shell powershell` the command's shell. On an issue that already has a worktree, either way starts a new agent that carries on from its commits.
 
 Tell the person what it printed, in a line or two per issue. Don't work on the issues yourself, and don't send anything to the agents.
 
