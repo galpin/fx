@@ -1,6 +1,6 @@
 ---
 name: issues
-description: "List this repository's open GitHub issues with their fx stage, the state of each issue's agent in herdr, and what needs the person. Use when the person asks what is open, where things stand or what needs them."
+description: "List this repository's open GitHub issues with their fx stage, the state of each issue's agent in herdr or of its change in git and GitHub, and what needs the person. Use when the person asks what is open, where things stand or what needs them."
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *), Bash(hc read *)
 ---
 
@@ -12,12 +12,15 @@ fx's fixed steps are in its script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" issues
 ```
 
-It prints every open issue, newest first, with its kind and `fx:` stage, the state of its agent in herdr (blocked, working, done, idle, exited, or running when herdr reports no status), and the next step.
+It prints every open issue, newest first, with its kind and `fx:` stage, a column on its change, and the next step. The column depends on where this runs:
+
+- **AGENT, inside herdr:** the state of the issue's agent (blocked, working, done, idle, exited, or running when herdr reports no status).
+- **CHANGE, anywhere else:** where its change stands, such as `worktree, 3 commits`, `draft PR #52` or `PR #53`.
 
 Show the person the table as it is, in a code block. Under it, list what needs them, most urgent first:
 
-1. **Blocked agents.** Read the end of each one's screen with `hc read <terminal> --lines 40` and say in one line what it is waiting for. The line under the table names the terminals, such as `factory-47` for #47.
-2. **Agents that are done or idle,** with what each says it did, read the same way.
+1. **Blocked agents,** in the AGENT column. Read the end of each one's screen with `hc read <terminal> --lines 40` and say in one line what it is waiting for. The line under the table names the terminals, such as `factory-47` for #47.
+2. **Agents that are done or idle,** with what each says it did, read the same way, or, in the CHANGE column, **pull requests** waiting for them.
 3. **Everything else whose next step starts with `needs you`.**
 
 Leave out what needs nothing from them. Don't start, stop or message any agent.

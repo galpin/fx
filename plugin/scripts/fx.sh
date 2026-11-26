@@ -70,10 +70,6 @@ contains() {
     return 1
 }
 
-need_hc() {
-    command -v hc >/dev/null || die "hc is not installed; install herdr-core from https://herdr.dev/core/"
-}
-
 label() {
     local n=$1 stage=$2 kind=${3:-} l
     if [[ $stage != none ]]; then
@@ -130,13 +126,39 @@ $issue
 EOF
 }
 
+# How go starts an agent: in a herdr tab when this runs inside a herdr terminal, which herdr-core
+# marks with HC_TERMINAL_ID, or else by printing the command for the person to run.
+# `git config fx.launcher <herdr|print>` overrides the choice.
+launcher() {
+    local chosen
+    chosen=$(git -C "$root" config --get fx.launcher || true)
+    case "$chosen" in
+    herdr | print) printf '%s' "$chosen" ;;
+    "") if [[ -n ${HC_TERMINAL_ID:-} ]] && command -v hc >/dev/null; then echo herdr; else echo print; fi ;;
+    *) die "fx.launcher is '$chosen'; set it to herdr or print with: git config fx.launcher <herdr|print>" ;;
+    esac
+}
+
+# Double quotes keep $, `, " and \ literal only when escaped.
+dquote() {
+    local s=${1//\\/\\\\}
+    s=${s//\"/\\\"}
+    s=${s//\$/\\\$}
+    printf '%s' "${s//\`/\\\`}"
+}
+
+# A word as a person would type it into bash: bare when it is safe, otherwise in double quotes.
+shell_word() {
+    if [[ $1 =~ ^[A-Za-z0-9_./=:@%+,-]+$ ]]; then printf '%s' "$1"; else printf '"%s"' "$(dquote "$1")"; fi
+}
+
 go() {
-    local n=$1 agent=${2:-} meta state title labels
+    local n=$1 agent=${2:-} meta state title labels how
     agent=${agent:-$(git -C "$root" config --get fx.agent || echo claude)}
     local template words
     template=$(launch_template "$agent")
     read -ra words <<<"$template"
-    command -v "${words[0]}" >/dev/null || die "'${words[0]}', the command that starts $agent, is not installed or not on PATH"
+    how=$(launcher)
     meta=$(gh issue view "$n" --json state,title,labels --jq '[.state, .title, ([.labels[].name] | join(","))] | join("\t")') ||
         die "could not read #$n from GitHub"
     IFS=$'\t' read -r state title labels <<<"$meta"
@@ -146,20 +168,21 @@ go() {
     *",fx: needs info,"*) die "#$n needs information first; answer its questions on the issue, then triage it again" ;;
     esac
 
-    need_hc
-    local space=${FX_HERDR_SPACE:-$(git -C "$root" config --get fx.herdrSpace || true)}
-    if [[ -z $space ]]; then
-        printf 'fx: no herdr space is set for this repository; set it with `git config fx.herdrSpace <space id>`\n' >&2
-        exit 3
-    fi
-
-    local term
+    local term space=
     term=$(terminal "$n")
-    if hc get "$term" >/dev/null 2>&1; then
-        # rm removes only a finished terminal, so a failure means the agent is still there.
-        if ! hc rm "$term" >/dev/null 2>&1; then
-            printf '#%s is already running in herdr as %s\n' "$n" "$term"
-            return
+    if [[ $how == herdr ]]; then
+        command -v "${words[0]}" >/dev/null || die "'${words[0]}', the command that starts $agent, is not installed or not on PATH"
+        space=${FX_HERDR_SPACE:-$(git -C "$root" config --get fx.herdrSpace || true)}
+        if [[ -z $space ]]; then
+            printf 'fx: no herdr space is set for this repository; set it with `git config fx.herdrSpace <space id>`\n' >&2
+            exit 3
+        fi
+        if hc get "$term" >/dev/null 2>&1; then
+            # rm removes only a finished terminal, so a failure means the agent is still there.
+            if ! hc rm "$term" >/dev/null 2>&1; then
+                printf '#%s is already running in herdr as %s\n' "$n" "$term"
+                return
+            fi
         fi
     fi
 
@@ -179,21 +202,43 @@ go() {
         fi
     fi
 
-    local tab name text word argv=()
-    tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-    name="fx #$n"
+    local name="fx #$n" text word
     text=$(prompt "$n" "$branch" "$base")
+    if [[ $how == herdr ]]; then
+        local tab argv=()
+        tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        for word in "${words[@]}"; do
+            word=${word//"{name}"/"$name"}
+            argv+=("${word//"{prompt}"/"$text"}")
+        done
+        # --no-parent: the agent must outlive the session that started it.
+        hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
+            --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" --label "fx.agent=$agent" \
+            -- "${argv[@]}" >/dev/null
+        label "$n" building
+        printf '#%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$agent" "$term" "$branch" "$wt"
+        return
+    fi
+
+    # The prompt is too long and too full of quotes to paste, so the command reads it from a file
+    # in the worktree's own git folder, where it is never committed.
+    local file command=() q
+    file="$(git -C "$wt" rev-parse --absolute-git-dir)/fx-prompt.md"
+    printf '%s\n' "$text" >"$file"
     for word in "${words[@]}"; do
         word=${word//"{name}"/"$name"}
-        argv+=("${word//"{prompt}"/"$text"}")
+        if [[ $word == *"{prompt}"* ]]; then
+            q="\$(cat \"$(dquote "$file")\")"
+            command+=("\"$(dquote "${word%%"{prompt}"*}")$q$(dquote "${word#*"{prompt}"}")\"")
+        else
+            command+=("$(shell_word "$word")")
+        fi
     done
-    # --no-parent: the agent must outlive the session that started it.
-    hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
-        --label "herdr.space=$space" --label "herdr.tab=$tab" --label "fx.issue=$n" --label "fx.agent=$agent" \
-        -- "${argv[@]}" >/dev/null
     label "$n" building
-
-    printf '#%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n  branch:   %s\n  worktree: %s\n' "$n" "$agent" "$term" "$branch" "$wt"
+    printf '#%s is ready in its worktree\n  branch:   %s\n  worktree: %s\n' "$n" "$branch" "$wt"
+    printf 'start its agent in a new terminal, with bash or zsh:\n\n  cd %s && %s\n' "$(shell_word "$wt")" "${command[*]}"
+    command -v "${words[0]}" >/dev/null ||
+        printf "\n'%s', the command that starts %s, is not on PATH here; run it where it is\n" "${words[0]}" "$agent"
 }
 
 # The issue whose worktree this is, from its fx/<issue>-… branch.
@@ -242,6 +287,20 @@ drop() {
         fi
         if [ -n "$4" ]; then git branch -q -D "$4"; fi'
     local args=("$root" "${running:+$term}" "$wt" "$branch")
+    if [[ -n $inside && -z $running ]]; then
+        case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*)
+            # Windows won't remove the folder this session is in.
+            printf 'dropped #%s, apart from its worktree and local branch: close this session, then run fx:drop %s from the main checkout to remove %s and %s\n' "$n" "$n" "$wt" "$branch"
+            return
+            ;;
+        esac
+        cd "$root"
+        bash -c "$rest" _ "${args[@]}"
+        printf 'removed %s, the folder this session is in, and deleted %s; close this session\n' "$wt" "$branch"
+        printf 'dropped #%s\n' "$n"
+        return
+    fi
     if [[ -n $inside ]]; then
         # Stopping the agent this runs under ends this session, so the rest carries on apart from it.
         printf 'dropped #%s; stopping %s, which ends this session, then removing %s and %s\n' "$n" "$term" "$wt" "$branch"
@@ -355,7 +414,8 @@ check() {
     for tool in git gh hc jq openspec; do
         if ! command -v "$tool" >/dev/null; then
             case "$tool" in
-            jq) printf '  %-9s missing: issues shows no agent states without it\n' "$tool" ;;
+            hc) printf '  %-9s missing: optional; fx:go prints the command to start each agent instead of opening a herdr tab\n' "$tool" ;;
+            jq) printf '  %-9s missing: optional; in herdr, fx:issues shows no agent states without it\n' "$tool" ;;
             *) printf '  %-9s missing\n' "$tool"; missing=1 ;;
             esac
         elif [[ $tool == gh ]] && ! gh auth status >/dev/null 2>&1; then
@@ -365,6 +425,7 @@ check() {
             printf '  %-9s ok\n' "$tool"
         fi
     done
+    printf '\nfx:go: %s\n' "$(case "$(launcher)" in herdr) echo "opens a herdr tab for each agent" ;; *) echo "prints the command to start each agent (no herdr terminal detected)" ;; esac)"
     [[ -z $missing ]]
 }
 
@@ -409,12 +470,40 @@ agents() {
         | "\($n)\t\($agent)"'
 }
 
+# Each issue's change as `<issue> TAB <kind> TAB <description>`, from git and GitHub, for when
+# agents' states can't be read: kind is draft or ready for an open pull request, else work.
+changes() {
+    local base branch n count wt
+    local -A pr=()
+    base=$(git -C "$root" rev-parse --abbrev-ref HEAD)
+    while IFS=$'\t' read -r n count kind; do
+        pr[$n]="$kind $count"
+    done < <(gh pr list --state open --limit 200 --json number,isDraft,headRefName --jq '
+        .[] | select(.headRefName | test("^fx/[0-9]+-"))
+        | [(.headRefName | capture("^fx/(?<n>[0-9]+)-").n), (.number | tostring), (if .isDraft then "draft" else "ready" end)]
+        | join("\t")' 2>/dev/null)
+    while IFS= read -r branch; do
+        [[ $branch =~ ^fx/([0-9]+)- ]] || continue
+        n=${BASH_REMATCH[1]}
+        if [[ -n ${pr[$n]:-} ]]; then
+            read -r kind count <<<"${pr[$n]}"
+            if [[ $kind == draft ]]; then printf '%s\tdraft\tdraft PR #%s\n' "$n" "$count"; else printf '%s\tready\tPR #%s\n' "$n" "$count"; fi
+            continue
+        fi
+        count=$(git -C "$root" rev-list --count "$base..$branch" 2>/dev/null || echo 0)
+        wt=$(worktree_of "$branch")
+        printf '%s\twork\t%s, %s commit%s\n' "$n" "$([[ -n $wt ]] && echo worktree || echo branch)" "$count" "$([[ $count == 1 ]] || echo s)"
+    done < <(git -C "$root" for-each-ref --format='%(refname:short)' refs/heads/fx/)
+}
+
 next_step() {
-    local n=$1 stage=$2 agent=$3 needs_you=$4 triaged=$5
-    case "$agent" in
+    local n=$1 stage=$2 state=$3 needs_you=$4 triaged=$5 known=$6 pr=$7
+    case "$state" in
     blocked) echo "needs you: answer in its tab" ;;
     done | idle) echo "needs you: see its tab" ;;
-    working) echo "" ;;
+    working | work) echo "" ;;
+    draft) echo "needs you: see its draft $pr" ;;
+    ready) echo "needs you: review and merge $pr" ;;
     exited) echo "fx:go $n to restart its agent" ;;
     *)
         case "$stage" in
@@ -427,7 +516,7 @@ next_step() {
         *)
             if [[ $needs_you == 1 ]]; then
                 echo "needs you"
-            elif [[ -n $agent || -z $AGENTS_KNOWN ]]; then
+            elif [[ -n $state || -z $known ]]; then
                 echo ""
             else
                 echo "fx:go $n to start its agent again"
@@ -438,15 +527,23 @@ next_step() {
     esac
 }
 
+# Lists open issues with, for each, its agent's state in herdr when those can be read, or else
+# where its change stands in git and GitHub.
 issues() {
-    local -A agent=()
-    local n state
-    AGENTS_KNOWN=
-    if command -v hc >/dev/null && command -v jq >/dev/null; then
-        AGENTS_KNOWN=1
-        while IFS=$'\t' read -r n state; do
-            agent[$n]=${state:--}
+    local -A state=() shown=()
+    local n kind text column known=1
+    if [[ $(launcher) == herdr ]] && command -v jq >/dev/null; then
+        column=AGENT
+        while IFS=$'\t' read -r n text; do
+            state[$n]=${text:--}
+            shown[$n]=${text:-running}
         done < <(agents)
+    else
+        column=CHANGE
+        while IFS=$'\t' read -r n kind text; do
+            state[$n]=$kind
+            shown[$n]=$text
+        done < <(changes)
     fi
 
     local rows
@@ -461,24 +558,26 @@ issues() {
         | [.number, $kind, $stage, $needs_you, $triaged, .title] | map(tostring) | join("\u001f")') ||
         die "could not list issues from GitHub"
 
-    printf '%-6s %-13s %-15s %-8s %-42s %s\n' "#" KIND STAGE AGENT TITLE NEXT
-    local kind stage needs_you triaged title a
+    local width=8
+    [[ $column == CHANGE ]] && width=20
+    printf "%-6s %-13s %-15s %-${width}s %-42s %s\n" "#" KIND STAGE "$column" TITLE NEXT
+    local stage needs_you triaged title s pr
     # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
     while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
         [[ -n $n ]] || continue
-        a=${agent[$n]:-}
-        [[ $a == - ]] && a="running"
+        s=${state[$n]:-}
+        [[ $s == - ]] && s=running
+        pr=${shown[$n]:-}
+        pr=${pr#draft }
         ((${#title} <= 40)) || title="${title:0:37}..."
-        printf '%-6s %-13s %-15s %-8s %-42s %s\n' "$n" "$kind" "$stage" "$a" "$title" \
-            "$(next_step "$n" "$stage" "$a" "$needs_you" "$triaged")"
+        printf "%-6s %-13s %-15s %-${width}s %-42s %s\n" "$n" "$kind" "$stage" "${shown[$n]:-}" "$title" \
+            "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")"
     done <<<"$rows"
 
-    if ! command -v hc >/dev/null; then
-        printf '\nhc is not installed, so agents are not shown\n'
-    elif ! command -v jq >/dev/null; then
-        printf '\njq is not installed, so agents are not shown; install it, e.g. `winget install jqlang.jq` on Windows\n'
-    elif ((${#agent[@]})); then
-        printf '\nagents are hc terminals named %s<issue>\n' "$(terminal "")"
+    if [[ $column == AGENT ]]; then
+        ((${#state[@]} == 0)) || printf '\nagents are hc terminals named %s<issue>\n' "$(terminal "")"
+    elif [[ $(launcher) == herdr ]]; then
+        printf '\njq is not installed, so agents'"'"' states are not shown; install it, e.g. `winget install jqlang.jq` on Windows\n'
     fi
 }
 

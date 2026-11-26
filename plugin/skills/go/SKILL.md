@@ -1,6 +1,6 @@
 ---
 name: go
-description: "Start GitHub issues, each in its own git worktree with a coding agent in a new herdr tab that has the issue as its first prompt. Use when the person asks to start, work on or go with an issue."
+description: "Start GitHub issues, each in its own git worktree with a coding agent that has the issue as its first prompt: in a new herdr tab inside herdr, or by a command to run elsewhere. Use when the person asks to start, work on or go with an issue."
 argument-hint: "<issue> [issue...] [with <agent>]"
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 ---
@@ -17,13 +17,18 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" go <issue>
 
 If they name an agent for it, such as "go 43 with codex", add `--agent <name>`.
 
-It makes the issue's worktree and branch where fx keeps them, starts the agent there as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt, and labels the issue `fx: building`. On an issue that already has a worktree, it starts a new agent that carries on from its commits; on one whose agent is still running, it says so and does nothing.
+It makes the issue's worktree and branch where fx keeps them, labels the issue `fx: building`, and then starts the agent one of two ways:
+
+- **Inside herdr,** when this session runs in a herdr terminal, it starts the agent as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt. On an issue whose agent is still running, it says so and does nothing.
+- **Anywhere else,** it prints a command that starts the agent in the worktree, reading its first prompt from a file. Give the person that command exactly as printed, in a code block, and tell them to run it in a new terminal. Don't run it yourself.
+
+`git config fx.launcher herdr` or `git config fx.launcher print` overrides the choice. On an issue that already has a worktree, either way starts a new agent that carries on from its commits.
 
 Tell the person what it printed, in a line or two per issue. Don't work on the issues yourself, and don't send anything to the agents.
 
 ## No herdr space yet
 
-If it exits with status 3, no herdr space is set for this repository. Find the space's id, save it, and run `go` again:
+Inside herdr, if it exits with status 3, no herdr space is set for this repository. Find the space's id, save it, and run `go` again:
 
 1. `hc get` with no argument describes the terminal you are in. If its labels include `herdr.space=<id>`, that is the id.
 2. Otherwise `herdr-app ls` lists the spaces with their folders. Take the one whose folder is this repository's root.

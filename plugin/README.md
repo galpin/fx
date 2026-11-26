@@ -1,6 +1,8 @@
 # fx
 
-fx works through a repository's GitHub issues with coding agents. You file and triage issues, then start each one in its own git worktree, with an agent working on it in its own [herdr](https://herdr.dev) tab. You see what every agent is doing and what needs you, and drop work you don't want. It runs in Claude Code and Codex, as a plugin for each.
+fx works through a repository's GitHub issues with coding agents. You file and triage issues, then start each one in its own git worktree with an agent working on it. You see where every change stands and what needs you, and drop work you don't want. It runs in Claude Code and Codex, as a plugin for each.
+
+fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its own herdr tab, and `fx:issues` shows whether each agent is working or waiting on you. Elsewhere, `fx:go` prints the command to start each agent in a terminal of your own, and `fx:issues` shows each change's worktree, commits and pull request instead. fx tells which by whether it is running in a herdr terminal; `git config fx.launcher <herdr|print>` overrides it.
 
 | | Claude Code | Codex |
 | --- | --- | --- |
@@ -77,7 +79,7 @@ Last, ask your agent to run `create-verification-skill` (`/pstack:create-verific
 
 ### Tools
 
-fx runs `git`, [`gh`](https://cli.github.com/) (signed in), herdr-core's `hc` for starting and watching agents, and `openspec`. `jq` is optional: without it, `fx:issues` can't show each agent's state. On Windows, fx runs in Git Bash or WSL.
+fx runs `git`, [`gh`](https://cli.github.com/) (signed in) and `openspec`. In herdr it also runs herdr-core's `hc` to start and watch agents, and reads agents' states with `jq`; without `jq`, `fx:issues` falls back to showing each change instead. On Windows, fx runs in Git Bash or WSL.
 
 ## What fx uses from other plugins
 

@@ -29,4 +29,4 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" drop [issue]
 
 It closes the issue's open pull request, deletes its branch on origin, takes the `fx:` labels off the issue, then stops the issue's agent and removes its worktree and local branch. The issue stays open; closing it is the person's call. Tell them what it printed.
 
-If you are the issue's own agent, stopping you is the last step: say so before you run it, because the session ends and the rest finishes after you.
+If you are the issue's own agent, say what will happen before you run it. Inside herdr, stopping you is the last step: the session ends and the rest finishes after you. Elsewhere, nothing stops you: it removes the worktree you are in, and the person should close this session afterwards. On Windows it can't remove the folder you are in, so it says to run `fx:drop` again from the main checkout once this session is closed; pass that on.
