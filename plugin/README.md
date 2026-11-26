@@ -4,16 +4,16 @@ fx works through a repository's GitHub issues with coding agents. You file and t
 
 | | Claude Code | Codex |
 | --- | --- | --- |
-| file an idea as an issue, then triage it | `/fx:new-issue <idea>` | `$fx:new-issue <idea>` |
+| file an idea as an issue, then triage it | `/fx:new <idea>` | `$fx:new <idea>` |
 | triage an issue | `/fx:triage 43` | `$fx:triage 43` |
 | start an issue in its own worktree and agent | `/fx:go 43` | `$fx:go 43` |
 | list open issues and what needs you | `/fx:issues` | `$fx:issues` |
-| open an issue on GitHub | `/fx:open-issue 43` | `$fx:open-issue 43` |
+| open an issue on GitHub | `/fx:open 43` | `$fx:open 43` |
 | throw an issue's change away | `/fx:drop 43` | `$fx:drop 43` |
 | create fx's labels in a repository | `/fx:init` | `$fx:init` |
 | check what fx needs | `/fx:check` | `$fx:check` |
 
-`open-issue` and `drop` take the current worktree's issue when given no number. Asking in words, such as "start issue 43", works too.
+`open` and `drop` take the current worktree's issue when given no number. Asking in words, such as "start issue 43", works too.
 
 ## Install
 

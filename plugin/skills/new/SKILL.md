@@ -1,5 +1,5 @@
 ---
-name: new-issue
+name: new
 description: "File an idea the person describes as a GitHub issue in their own words, then triage it. Use when the person asks to file, add, raise or note down an issue, idea, bug or feature."
 argument-hint: "<idea>"
 allowed-tools: Bash(gh issue create *)

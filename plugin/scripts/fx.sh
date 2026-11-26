@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] | drop [issue] | open-issue [issue] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] | drop [issue] | open [issue] | label <issue> <stage|none> [kind label]"
 }
 
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
@@ -510,7 +510,7 @@ go)
     find_root
     go "$2" "$agent"
     ;;
-drop | open-issue)
+drop | open)
     if [[ $# -eq 1 ]]; then
         n=$(current_issue) || die "name the issue, or run $1 inside an issue's worktree"
     else
