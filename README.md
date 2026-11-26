@@ -91,12 +91,9 @@ fx runs `git`, [`gh`](https://cli.github.com/) (signed in) and `openspec`. In he
 
 ## Working on fx
 
-Load the plugin from this checkout instead of an installed copy:
+Load the plugin from this checkout instead of an installed copy, and validate it:
 
 ```bash
 claude --plugin-dir ./plugin
-```
-
-```bash
 claude plugin validate ./plugin
 ```
