@@ -71,7 +71,13 @@ case "${pos[0]:-} ${pos[1]:-}" in
 "pr comment") update "$(pr_file "${pos[2]}")" --arg b "$body" '.comments += [{body: $b}]' ;;
 "pr ready") update "$(pr_file "${pos[2]}")" '.isDraft = false' ;;
 "pr close") update "$(pr_file "${pos[2]}")" '.state = "CLOSED"' ;;
-"pr merge") update "$(pr_file "${pos[2]}")" --arg s "${subject:-}" --arg b "$body" '.state = "MERGED" | .mergedAs = {subject: $s, body: $b}' ;;
+"pr merge")
+    f=$(pr_file "${pos[2]}")
+    base=$(jq -r .baseRefName "$f")
+    tree=$(git -C "$FX_ORIGIN" rev-parse "$(jq -r .headRefName "$f")^{tree}")
+    git -C "$FX_ORIGIN" update-ref "refs/heads/$base" "$(git -C "$FX_ORIGIN" commit-tree "$tree" -p "$base" -m "${subject:-}")"
+    update "$f" --arg s "${subject:-}" --arg b "$body" '.state = "MERGED" | .mergedAs = {subject: $s, body: $b}'
+    ;;
 "pr checks") if [[ -f $S/checks ]]; then answer <"$S/checks"; else echo '[]' | answer; fi ;;
 *) echo "the fake gh doesn't know: $*" >&2; exit 1 ;;
 esac

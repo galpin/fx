@@ -34,6 +34,7 @@ It refuses unless the latest fx review of the pull request is clean and was of i
 
 1. archives the change's OpenSpec proposal into the branch, so the whole change stays one commit;
 2. squash-merges the pull request with your message, and labels the issue `fx: merged`;
-3. stops the issue's agents, and removes its worktree and branches, as `fx:drop` does.
+3. fast-forwards the main checkout's copy of the base branch to `origin`, or says to run `git pull` when it can't;
+4. stops the issue's agents, and removes its worktree and branches, as `fx:drop` does.
 
 Tell the person what it printed. If you are the issue's own agent, stopping you is the last step, as with `fx:drop`: say so before you run it.

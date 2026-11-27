@@ -11,6 +11,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 - `fx:go 43 --yolo` skips the proposal and your approval for a change too small to need them, and labels the issue `fx: yolo`; the review and the merge still apply.
 - `fx:review` has a fresh agent review the change in a fixed order: checks, OpenSpec, ponytail-review, comments, prose, the app, and how much human review it needs. `fx:merge` merges only after a clean review of the pull request's current commit.
 
+### Changed
+
+- `fx:merge` fast-forwards your local base branch to `origin` after merging, and tells you to run `git pull` when it can't.
+
 ### Removed
 
 - The `fx` command, its web UI (`fx ui`), its bundled skills and roles, and its evals. The last version with them is in the history before this entry.

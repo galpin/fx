@@ -259,6 +259,27 @@ test_merge_archives_merges_and_cleans_up() {
     is "$(labels 12)" "enhancement,fx: merged"
     is "$(branch 12)" ""
     is "$(git -C "$REPO" worktree list | grep -c fx/12)" 0
+    is "$(git -C "$REPO" log -1 --format=%s main)" "feat(reminders): snooze from the notification"
+    is "$(git -C "$REPO" status --porcelain)" ""
+}
+
+test_merge_updates_main_from_another_branch() {
+    ready_to_merge
+    git -C "$REPO" checkout -q -b other
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && lacks "$OUT" "not up to date"
+    is "$(git -C "$REPO" rev-parse main)" "$(git -C "$FX_ORIGIN" rev-parse main)"
+    is "$(git -C "$REPO" branch --show-current)" other
+}
+
+test_merge_still_counts_when_main_cannot_fast_forward() {
+    ready_to_merge
+    git -C "$REPO" commit -q --allow-empty -m local
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && has "$OUT" "your main is not up to date; run git pull"
+    is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
+    is "$(git -C "$REPO" log -1 --format=%s main)" local
+    has "$OUT" "merged #12"
 }
 
 ## drop and close
