@@ -7,6 +7,5 @@
     "url": "https://github.com/galpin"
   },
   "repository": "https://github.com/galpin/factory",
-  "license": "MIT",
-  "dependencies": ["pstack", "ponytail"]
+  "license": "MIT"
 }

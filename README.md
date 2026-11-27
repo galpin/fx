@@ -40,16 +40,29 @@ At any point, `fx:issues` shows every open issue, what each agent is doing, and 
 
 ### Claude Code
 
+fx uses skills from two other plugins, [pstack](https://github.com/painhardcore/pstack) and [ponytail](https://github.com/DietrichGebert/ponytail), so install them too. fx's marketplace lists both, at the versions fx was tested with, pstack 1.2.1 and ponytail 5.3.3:
+
 ```
 /plugin marketplace add galpin/factory
 /plugin install fx@factory
+/plugin install pstack@factory
+/plugin install ponytail@factory
 ```
 
-This also installs the two plugins fx depends on, at the versions fx was tested with: [pstack](https://github.com/painhardcore/pstack) 1.2.1 and [ponytail](https://github.com/DietrichGebert/ponytail) 5.3.3. If you already have either from its own marketplace, you'll get it twice; uninstall one copy.
+If you'd rather follow their own releases, install them from their own marketplaces instead; install each one only once:
+
+```
+/plugin marketplace add painhardcore/pstack
+/plugin install pstack@pstack
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
+```
+
+`fx:check` says if either is missing. ponytail mentions settings for its status band and a webhook; they're optional, and fx needs none of them.
 
 ### Codex
 
-Codex doesn't install dependencies, so this adds pstack and ponytail too:
+As in Claude Code, this installs pstack and ponytail too:
 
 ```bash
 codex plugin marketplace add galpin/factory
