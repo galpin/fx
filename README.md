@@ -40,18 +40,11 @@ At any point, `fx:issues` shows every open issue, what each agent is doing, and 
 
 ### Claude Code
 
-fx uses skills from two other plugins, [pstack](https://github.com/painhardcore/pstack) and [ponytail](https://github.com/DietrichGebert/ponytail), so install them too. fx's marketplace lists both, at the versions fx was tested with, pstack 1.2.1 and ponytail 5.3.3:
+fx uses skills from two other plugins, [pstack](https://github.com/painhardcore/pstack) and [ponytail](https://github.com/DietrichGebert/ponytail), so install them too, each from its own marketplace:
 
 ```
 /plugin marketplace add galpin/factory
 /plugin install fx@factory
-/plugin install pstack@factory
-/plugin install ponytail@factory
-```
-
-If you'd rather follow their own releases, install them from their own marketplaces instead; install each one only once:
-
-```
 /plugin marketplace add painhardcore/pstack
 /plugin install pstack@pstack
 /plugin marketplace add DietrichGebert/ponytail

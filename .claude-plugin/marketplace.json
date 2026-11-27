@@ -12,18 +12,6 @@
       "source": "./plugin",
       "description": "File, triage, start, list, open and drop GitHub issues, each change in its own worktree with a coding agent in a new herdr tab",
       "category": "productivity"
-    },
-    {
-      "name": "pstack",
-      "source": { "source": "github", "repo": "painhardcore/pstack", "ref": "v1.2.1" },
-      "description": "poteto's engineering skills, adapted for Claude Code and Codex; fx uses create-verification-skill, no-comments and unslop",
-      "category": "productivity"
-    },
-    {
-      "name": "ponytail",
-      "source": { "source": "github", "repo": "DietrichGebert/ponytail", "ref": "v5.3.3" },
-      "description": "Lazy senior developer mode; fx uses its ponytail-review",
-      "category": "productivity"
     }
   ]
 }

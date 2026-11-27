@@ -4,7 +4,7 @@ factory is fx: a plugin for Claude Code and Codex that works through a repositor
 
 ## Layout
 
-- `.claude-plugin/marketplace.json`: the marketplace, listing fx and, at pinned tags, the pstack and ponytail plugins it uses, which people install alongside it.
+- `.claude-plugin/marketplace.json`: the marketplace, listing fx. People install the pstack and ponytail plugins it uses from their own marketplaces.
 - `plugin/.claude-plugin/plugin.json` and `plugin/.codex-plugin/plugin.json`: the plugin's manifests for Claude Code and Codex.
 - `plugin/skills/<action>/SKILL.md`: one skill per action, invoked as `/fx:<action>` or `$fx:<action>`. Instructions for agents fx starts live in a skill's `references/`: the change agent's in `go/references/change.md`, the reviewer's in `review/references/reviewing.md`.
 - `plugin/scripts/fx.sh`: every step that is the same every time, run by the skills with bash.
