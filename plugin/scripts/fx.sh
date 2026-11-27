@@ -545,6 +545,11 @@ Fixes #$n"
         die "GitHub refused to merge pull request #$pr; see it with: gh pr view $pr --web"
     printf 'merged pull request #%s as: %s\n' "$pr" "$subject"
     label "$n" merged
+    if [[ $(git -C "$root" symbolic-ref -q --short HEAD) == "$base" ]]; then
+        git -C "$root" fetch -q origin "$base" && git -C "$root" merge -q --ff-only FETCH_HEAD
+    else
+        git -C "$root" fetch -q origin "$base:$base"
+    fi >/dev/null 2>&1 || printf 'the change merged, but your %s is not up to date; run git pull on it\n' "$base"
     remove_change "$n" merged
 }
 
