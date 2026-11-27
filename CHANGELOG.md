@@ -13,6 +13,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Changed
 
+- The change agent asks you its questions with its agent's ask tool, such as `AskUserQuestion` in Claude Code, and in plain text when it has none.
 - `fx:merge` fast-forwards your local base branch to `origin` after merging, and tells you to run `git pull` when it can't.
 
 ### Removed
