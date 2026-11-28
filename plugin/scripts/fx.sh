@@ -308,7 +308,7 @@ go() {
     [[ $state == OPEN ]] || die "#$n is closed"
     case ",$labels," in
     *",fx: parent,"*) die "#$n is a parent; start one of its sub-issues instead" ;;
-    *",fx: needs info,"*) die "#$n needs information first; answer its questions on the issue, then triage it again" ;;
+    *",fx: needs info,"*) die "#$n needs information first; run fx:triage $n to answer its questions" ;;
     esac
 
     local term
@@ -762,7 +762,7 @@ next_step() {
     exited) echo "fx:go $n to restart its agent" ;;
     *)
         case "$stage" in
-        "needs info") echo "needs you: answer on the issue, then fx:triage $n" ;;
+        "needs info") echo "needs you: fx:triage $n" ;;
         parent) echo "break it into sub-issues" ;;
         ready | queued) echo "fx:go $n" ;;
         merged) echo "close it" ;;

@@ -399,6 +399,7 @@ test_issues_outside_herdr_shows_each_change() {
     issue 13 "Proposal" enhancement "fx: proposed" "fx: needs you"
     issue 14 "Untriaged"
     issue 15 "Yolo" bug "fx: building" "fx: yolo"
+    issue 16 "Vague" enhancement "fx: needs info"
     fx go 12
     pr 7 "$(branch 12)"
     fx issues
@@ -407,6 +408,7 @@ test_issues_outside_herdr_shows_each_change() {
     has "$(grep '^13 ' <<<"$OUT")" "needs you: approve its proposal"
     has "$(grep '^14 ' <<<"$OUT")" "fx:triage 14"
     has "$(grep '^15 ' <<<"$OUT")" "yolo: Yolo"
+    has "$(grep '^16 ' <<<"$OUT")" "needs you: fx:triage 16"
 }
 
 test_issues_inside_herdr_shows_agent_states() {

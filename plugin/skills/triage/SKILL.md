@@ -19,6 +19,8 @@ gh issue view <issue> --json number,title,body,comments,labels,state,url
 
 Read every comment, including fx's own earlier verdicts and the answers people gave to them. You may read and search the repository. Don't change files, run the project or commit.
 
+If the issue is labelled `fx: needs info` and no comment follows fx's latest verdict, its questions have no answers yet: ask them first, as in 5, then read the issue again. Any comment after the verdict counts as an answer for you to weigh.
+
 ## 2. Decide
 
 Work out the verdict as `triage-issue` describes: the state (`ready`, `needs info`, `explore` or `not planned`), the kind, a one-sentence summary, any questions, the body in the issue format, a new title only if the current one is unclear, notes for whoever builds it, and for `ready` or `needs info` the `spec` and `human` decisions with a reason each.
@@ -105,4 +107,23 @@ gh issue comment <issue> --body-file <file>
 
 ## 4. Report
 
-Tell the person, for each issue, the verdict and summary in one line, with the issue's link. For `needs info`, list the questions and offer to answer them here: if they do, post their answers as a comment on the issue and triage it again. For `ready`, say they can start it with fx's `go`.
+Tell the person, for each issue, the verdict and summary in one line, with the issue's link. For `ready`, say they can start it with fx's `go`. For `needs info`, ask its questions, as in 5.
+
+With several issues, finish each, asking its questions and triaging it again, before the next.
+
+## 5. Ask the questions
+
+Ask the person the verdict's questions with your agent's tool for asking a question if it has one, such as `AskUserQuestion` in Claude Code or `request_user_input` in Codex. Otherwise ask in plain text, numbered, with each question's options.
+
+Give each question its options with the recommended one first, and let the person answer in their own words. `AskUserQuestion` takes up to four questions a call, each with two to four options and a header of up to 12 characters, and adds its own choice for a free answer; ask more than four questions over several calls, and give a question with fewer than two options as plain text.
+
+If the person declines to answer now, stop: the issue stays `needs info`. Otherwise post their answers as one comment, then triage the issue again from 1:
+
+```markdown
+**Answers**
+1. <question> <answer>
+```
+
+```bash
+gh issue comment <issue> --body-file <file>
+```

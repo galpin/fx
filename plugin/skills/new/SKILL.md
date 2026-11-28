@@ -15,4 +15,4 @@ Write it in their words, inventing nothing: a title that says plainly what the i
 gh issue create --title "<title>" --body-file <file>
 ```
 
-It prints the issue's address, which ends in its number. Then triage it: read `../triage/SKILL.md` beside this skill's folder and follow it. Tell the person the number and the verdict. If it is ready, say they can start it with fx's `go`.
+It prints the issue's address, which ends in its number. Then triage it: read `../triage/SKILL.md` beside this skill's folder and follow it. Tell the person the number and the verdict. If it is ready, say they can start it with fx's `go`; if it needs information, ask its questions as triage says.
