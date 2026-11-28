@@ -70,13 +70,15 @@ ponytail's Codex plugin also asks you to trust its two hooks in `/hooks`.
 
 ### pi
 
-[pi](https://pi.dev) loads fx's skills from this repository's `package.json`:
+[pi](https://pi.dev) loads fx's skills from this repository's `package.json`. As in Claude Code, this installs pstack and ponytail too:
 
 ```bash
 pi install git:github.com/galpin/factory
+pi install git:github.com/painhardcore/pstack
+pi install git:github.com/DietrichGebert/ponytail
 ```
 
-`pi update --extensions` picks up new commits. pi needs pstack's and ponytail's skills too; `fx:check` doesn't look for them in pi yet. pi has no tool for asking you questions, so the skills ask in chat.
+`pi update --extensions` picks up new commits. `fx:check` doesn't look for pstack's or ponytail's skills in pi yet. pi has no tool for asking you questions, so the skills ask in chat.
 
 ### In each repository
 
