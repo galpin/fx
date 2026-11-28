@@ -29,7 +29,7 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 ## 3. Triage
 
 - [ ] `fx:triage` on all four. The bug and the feature end up `fx: ready`, each body in fx's format with the original kept, and a comment with `spec:` and `human:` lines. The typo gets `spec: no`.
-- [ ] "make paging better" ends up `fx: needs info`, with a few focused questions. Answering them in the chat posts your answers and triages it again.
+- [ ] "make paging better" ends up `fx: needs info`, with a few focused questions. Triage asks them with the agent's ask tool, posts your answers as one `**Answers**` comment and triages it again.
 - [ ] `fx:new add a page_size default of 10` files a fifth issue and triages it.
 
 ## 4. A change with a proposal

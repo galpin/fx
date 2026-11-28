@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Changed
+
+- When an issue needs information, `fx:triage` and `fx:new` ask you its questions with the agent's ask tool, or in plain text without one, post your answers on the issue and triage it again. `fx:triage` on a `needs info` issue asks its unanswered questions first, and `fx:issues` shows `fx:triage <n>` as its next step.
+
 ## 0.2.0 - 2026-11-28
 
 ### Added
