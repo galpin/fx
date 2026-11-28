@@ -67,7 +67,7 @@ If the script prints a command instead of starting the reviewer, because this is
 
 The review is the latest pull request comment that ends with `<!-- fx:review …`. Read it with `gh pr view <pull request> --comments`.
 
-- **Clean:** nothing more to do. Tell the person; they merge it with `fx:merge`.
+- **Clean:** nothing more to do. Tell the person. They can merge it with `fx:merge`, here or from their main checkout.
 - **Findings:** fix each one, or waive it with a reason when it shouldn't change. Then tidy (4), run the checks, commit and push. Reply on the pull request with one comment that lists each finding as fixed or as waived, with the reason. Then ask for a review again (5).
 
 After a third review with findings, stop and ask the person what to do instead.
@@ -82,6 +82,7 @@ bash fx.sh stage <issue> building needs-you
 
 ## Never
 
-- merge, or mark the pull request ready;
+- merge, unless the person asks you to run `fx:merge`;
+- mark the pull request ready;
 - push to any branch but yours;
 - skip the review.
