@@ -358,6 +358,18 @@ review() {
     [[ -z $(git -C "$wt" status --porcelain) ]] || die "#$n's worktree has uncommitted changes; commit them, so the review sees what will merge"
     base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
     term=$(review_terminal "$n")
+    local reviewer='' idle='"status":\{[^}]*"state":"done"'
+    [[ $(launcher) != herdr ]] || reviewer=$(hc get "$term" --json 2>/dev/null || true)
+    # A reviewer that has handed in its review stays open, idle, so it reviews the new commit itself.
+    if [[ $reviewer == *'"state":"live"'* && $reviewer =~ $idle ]]; then
+        local head last
+        head=$(git -C "$wt" rev-parse HEAD)
+        last=$(latest_review "$pr")
+        hc send "$term" "The change on \`$branch\` is now at $head${last:+, after your review of ${last#* }}. Review it again as $(native "$PLUGIN/skills/review/references/reviewing.md") says under \"Reviewing again\"." >/dev/null 2>&1 ||
+            die "could not reach $term, #$n's reviewer; close it, then run fx:review $n again"
+        printf 'asked %s to review #%s again, at %s\n' "$term" "$n" "${head:0:12}"
+        return
+    fi
     if ! ready_to_start "$term" "$agent"; then
         printf '#%s is already being reviewed in herdr as %s\n' "$n" "$term"
         return

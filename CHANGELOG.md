@@ -10,6 +10,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Changed
 
+- In herdr, asking `fx:review` again while the last reviewer is still open sends it the new commit, and it re-reviews: checks its findings were fixed, reads what changed since and runs the checks again. Before, fx refused with `already being reviewed`.
 - When an issue needs information, `fx:triage` and `fx:new` ask you its questions with the agent's ask tool, or in plain text without one, post your answers on the issue and triage it again. `fx:triage` on a `needs info` issue asks its unanswered questions first, and `fx:issues` shows `fx:triage <n>` as its next step.
 - A clean review tells the issue's change agent, so you hear in that chat that it can be merged with `fx:merge`.
 - Inside herdr, when a change agent merges with `fx:merge`, the session that started it with `fx:go` hears `#<n> merged as <subject>`, if it is still open.

@@ -38,3 +38,13 @@ bash fx.sh reviewed <issue> clean <file>
 ```
 
 It posts the review on the pull request, marked with the commit you reviewed. A clean review marks the pull request ready and tells the person it can merge; findings go back to the change agent. Tell the person the verdict in a line, and stop.
+
+## Reviewing again
+
+fx may send you the change again at a new commit, after the change agent has acted on your review. Review it the way a person re-reviews:
+
+- Read your last review and the change agent's reply to it on the pull request, with `gh pr view <pull request> --comments`. Check that each finding was fixed, or that the reason for waiving it holds. One that is neither is a finding again.
+- Read `git diff <the commit you reviewed>..HEAD` for what changed since, and go through passes 2 to 7 over it.
+- Run every check again on the new commit (pass 1).
+
+Then hand in a review of the new commit as above, with the verdict for the whole change.

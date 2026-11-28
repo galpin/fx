@@ -17,7 +17,7 @@ bash fx.sh review <issue>
 
 If the person names an agent for the review, such as "review 43 with codex", add `--agent <name>`. A review by a different agent from the one that built the change is often a good idea. Without one, it uses `git config fx.reviewAgent`, then `fx.agent`, then Claude Code.
 
-It needs the issue's worktree, with everything committed, and an open pull request for its branch. It starts a fresh agent there, following `references/reviewing.md` in this skill's folder: the checks, then whether the change does what was agreed, whether it's correct and no bigger than it needs to be, its comments and prose, the app itself, and how much human review it needs. That agent posts its verdict on the pull request and hands it back to fx.
+It needs the issue's worktree, with everything committed, and an open pull request for its branch. It starts a fresh agent there, following `references/reviewing.md` in this skill's folder: the checks, then whether the change does what was agreed, whether it's correct and no bigger than it needs to be, its comments and prose, the app itself, and how much human review it needs. That agent posts its verdict on the pull request and hands it back to fx. When a reviewer that has handed in its review is still open in herdr, fx sends that reviewer the new commit to review again instead.
 
 As with `fx:go`, outside herdr it prints a command instead; give it to the person exactly as printed, to run in a new terminal. If it exits with status 3, no herdr space is set: see "No herdr space yet" in fx's `go` skill.
 
