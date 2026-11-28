@@ -31,8 +31,8 @@ fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its
 2. **You** ask for `fx:go 43`. fx makes the issue's worktree and branch, and opens a tab, **fx #43**, with an agent that has the issue as its first message.
 3. **fx #43** writes an OpenSpec proposal, puts it in a draft pull request, and asks you to approve it. **You** approve it, or say what to change, in that tab. A small change that triage says needs no proposal skips this step, and so does one you start with `fx:go 43 --yolo`, which is labelled `fx: yolo`.
 4. **fx #43** builds it, running the project's checks and, when the app's behaviour changes, its verify skill. It tidies its own work with `no-comments` and `unslop`, then asks for a review with `fx:review 43`.
-5. A second tab, **review #43**, opens with an agent that didn't write the change. It runs the checks, compares the change with its proposal, reviews it with `ponytail-review`, reads its comments and prose, tries it in the app, and decides how much human review it needs. It posts its verdict on the pull request. Findings go back to **fx #43**, which fixes or waives each one and asks for a fresh review.
-6. Once a review is clean, **you** ask for `fx:merge 43`. It lands as one Conventional Commit, with the proposal archived, and both tabs, the worktree and the branch go.
+5. **review #43** starts under **fx #43** in herdr, with an agent that didn't write the change. It runs the checks, compares the change with its proposal, reviews it with `ponytail-review`, reads its comments and prose, tries it in the app, and decides how much human review it needs. It posts its verdict on the pull request. Findings go back to **fx #43**, which fixes or waives each one and asks for a fresh review.
+6. Once a review is clean, **you** ask for `fx:merge 43`. It lands as one Conventional Commit, with the proposal archived, and the agents, the worktree and the branch go.
 
 At any point, `fx:issues` shows every open issue, what each agent is doing, and what needs you.
 
