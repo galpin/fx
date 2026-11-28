@@ -289,6 +289,42 @@ test_merge_archives_merges_and_cleans_up() {
     is "$(git -C "$REPO" status --porcelain)" ""
 }
 
+test_merge_skip_checks_passes_each_review_and_check_gate() {
+    issue 12 "Snooze" enhancement "fx: building"
+    fx go 12
+    pr 7 "$(branch 12)"
+    echo "Why it matters." >"$T/message"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "has no fx review"
+    echo "**fx review: 1 finding**" >"$T/review"
+    fx reviewed 12 findings "$T/review"
+    git -C "$(worktree_of "$(branch 12)")" commit -q --allow-empty -m "fix: later"
+    git -C "$(worktree_of "$(branch 12)")" push -q origin HEAD
+    echo '[{"bucket": "fail"}, {"bucket": "pending"}]' >"$FX_STATE/checks"
+    fx merge 12 "feat(reminders): snooze" "$T/message" --skip-checks
+    ok && has "$OUT" "merged pull request #7"
+    is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
+    is "$(labels 12)" "enhancement,fx: merged"
+    is "$(branch 12)" ""
+}
+
+test_merge_skip_checks_still_archives_and_keeps_the_worktree_guards() {
+    ready_to_merge
+    echo '[{"bucket": "fail"}]' >"$FX_STATE/checks"
+    echo wip >"$WT/wip"
+    fx merge 12 "feat(reminders): snooze" "$T/message" --skip-checks
+    refused "uncommitted changes"
+    rm "$WT/wip"
+    git -C "$WT" commit -q --allow-empty -m "fix: unpushed"
+    fx merge 12 "feat(reminders): snooze" "$T/message" --skip-checks
+    refused "isn't at the pull request's commit"
+    git -C "$WT" push -q origin HEAD
+    IN=$WT fx merge "feat(reminders): snooze" "$T/message" --skip-checks
+    ok && has "$OUT" "archived snooze"
+    is "$(labels 12)" "enhancement,fx: merged"
+    is "$(git -C "$REPO" worktree list | grep -c fx/12)" 0
+}
+
 test_merge_updates_main_from_another_branch() {
     ready_to_merge
     git -C "$REPO" checkout -q -b other

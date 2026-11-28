@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -499,7 +499,7 @@ latest_review() {
 }
 
 merge() {
-    local n=$1 subject=$2 file=$3 branch wt pr head verdict sha
+    local n=$1 subject=$2 file=$3 skip=${4:-} branch wt pr head verdict sha
     [[ $subject =~ ^(feat|fix|perf|docs|chore|refactor|test|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]] ||
         die "the subject isn't a Conventional Commit, such as 'fix(delivery): send each reminder once': $subject"
     ((${#subject} <= 72)) || die "the subject is ${#subject} characters; keep it to 72"
@@ -512,14 +512,18 @@ merge() {
     [[ -z $(git -C "$wt" status --porcelain) ]] || die "#$n's worktree has uncommitted changes, which the review hasn't seen"
 
     head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
-    read -r verdict sha <<<"$(latest_review "$pr")"
-    [[ -n $verdict ]] || die "pull request #$pr has no fx review; run fx:review $n"
-    [[ $verdict == clean ]] || die "the latest review of pull request #$pr found things to change; fix them and run fx:review $n again"
-    [[ $sha == "$head" ]] || die "pull request #$pr has commits since its last review; run fx:review $n again"
+    if [[ -z $skip ]]; then
+        read -r verdict sha <<<"$(latest_review "$pr")"
+        [[ -n $verdict ]] || die "pull request #$pr has no fx review; run fx:review $n"
+        [[ $verdict == clean ]] || die "the latest review of pull request #$pr found things to change; fix them and run fx:review $n again"
+        [[ $sha == "$head" ]] || die "pull request #$pr has commits since its last review; run fx:review $n again"
+    fi
     [[ $(git -C "$wt" rev-parse HEAD) == "$head" ]] || die "#$n's worktree isn't at the pull request's commit; push or pull it first"
-    local failing
-    failing=$(gh pr checks "$pr" --json bucket --jq '[.[] | select(.bucket == "fail" or .bucket == "pending")] | length' 2>/dev/null || echo 0)
-    [[ ${failing:-0} == 0 ]] || die "pull request #$pr has checks that failed or haven't finished; see them with: gh pr checks $pr"
+    if [[ -z $skip ]]; then
+        local failing
+        failing=$(gh pr checks "$pr" --json bucket --jq '[.[] | select(.bucket == "fail" or .bucket == "pending")] | length' 2>/dev/null || echo 0)
+        [[ ${failing:-0} == 0 ]] || die "pull request #$pr has checks that failed or haven't finished; see them with: gh pr checks $pr"
+    fi
 
     # The proposal is archived into the same commit, so the change stays one commit.
     local base name archived=()
@@ -862,13 +866,18 @@ reviewed)
     reviewed "$2" "$3" "$4"
     ;;
 merge)
+    skip=
+    if [[ ${!#} == --skip-checks ]]; then
+        skip=1
+        set -- "${@:1:$#-1}"
+    fi
     if [[ $# -eq 3 ]]; then
         n=$(current_issue) || die "name the issue, or run merge inside an issue's worktree"
         set -- merge "$n" "$2" "$3"
     fi
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 4 ]] || usage
     find_root
-    merge "$2" "$3" "$4"
+    merge "$2" "$3" "$4" "$skip"
     ;;
 close)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
