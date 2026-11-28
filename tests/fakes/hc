@@ -8,7 +8,11 @@ printf 'hc' >>"$FX_STATE/hc.log"
 printf ' [%s]' "$@" >>"$FX_STATE/hc.log"
 printf '\n' >>"$FX_STATE/hc.log"
 case "${1:-}" in
-get) [[ -f $T/$2 ]] && printf '{"name":"%s","state":"%s"}\n' "$2" "$(sed 's/running/live/' "$T/$2")" ;;
+get)
+    [[ -f $T/$2 ]] || exit 1
+    printf '{"name":"%s","state":"%s","labels":{%s}}\n' "$2" "$(sed 's/running/live/' "$T/$2")" \
+        "$(sed -n 's/^--label \([^=]*\)=\(.*\)$/"\1":"\2"/p' "$T/$2.flags" 2>/dev/null | paste -sd, -)"
+    ;;
 rm) [[ $(cat "$T/$2" 2>/dev/null) == finished ]] && rm "$T/$2" "$T/$2".* 2>/dev/null; [[ ! -f $T/$2 ]] ;;
 kill) [[ -f $T/$2 ]] && echo finished >"$T/$2" ;;
 send) [[ -f $T/$2 ]] && printf '%s\n' "$3" >>"$T/$2.inbox" ;;

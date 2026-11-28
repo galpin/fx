@@ -33,7 +33,7 @@ bash fx.sh merge <issue> "<subject>" <file>
 It refuses unless the latest fx review of the pull request is clean and was of its current commit, and no check on the pull request has failed or is still running. If it refuses, tell the person why, as it says. Otherwise it:
 
 1. archives the change's OpenSpec proposal into the branch, so the whole change stays one commit;
-2. squash-merges the pull request with your message, and labels the issue `fx: merged`;
+2. squash-merges the pull request with your message, labels the issue `fx: merged` and, inside herdr, tells the session that ran `fx:go` for it, unless that is this session;
 3. fast-forwards the main checkout's copy of the base branch to `origin`, or says to run `git pull` when it can't;
 4. stops the issue's agents, and removes its worktree and branches, as `fx:drop` does.
 
