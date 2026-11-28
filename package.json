@@ -1,0 +1,6 @@
+{
+  "name": "fx",
+  "private": true,
+  "keywords": ["pi-package"],
+  "pi": { "skills": ["./plugin/skills"] }
+}

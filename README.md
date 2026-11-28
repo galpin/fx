@@ -68,6 +68,16 @@ codex plugin add ponytail@ponytail
 
 ponytail's Codex plugin also asks you to trust its two hooks in `/hooks`.
 
+### pi
+
+[pi](https://pi.dev) loads fx's skills from this repository's `package.json`:
+
+```bash
+pi install git:github.com/galpin/factory
+```
+
+`pi update --extensions` picks up new commits. pi needs pstack's and ponytail's skills too; `fx:check` doesn't look for them in pi yet. pi has no tool for asking you questions, so the skills ask in chat.
+
 ### In each repository
 
 fx needs the repository's `origin` on GitHub, and [OpenSpec](https://github.com/Fission-AI/OpenSpec) set up in it:
