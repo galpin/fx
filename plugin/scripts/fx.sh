@@ -260,7 +260,7 @@ start_agent() {
             where="in a new herdr tab"
         fi
         hc run --bg --keep "${place[@]}" --name "$term" --cwd "$(native "$wt")" \
-            --label "fx.issue=$n" --label "fx.agent=$agent" -- "${argv[@]}" >/dev/null
+            --label "fx.issue=$n" --label "fx.agent=$agent" --label "fx.from=${HC_TERMINAL_ID:-}" -- "${argv[@]}" >/dev/null
         printf '%s started %s\n  agent:    %s\n  terminal: %s\n' "$name" "$where" "$agent" "$term"
         return
     fi
@@ -396,6 +396,15 @@ reviewed() {
     else
         printf 'tell #%s'"'"'s change agent: %s\n' "$n" "$msg"
     fi
+}
+
+tell_starter() {
+    local n=$1 msg=$2 from pattern='"fx\.from":"([^"]+)"'
+    [[ $(launcher) == herdr && $(hc get "$(terminal "$n")" --json 2>/dev/null) =~ $pattern ]] || return 0
+    from=${BASH_REMATCH[1]}
+    [[ $from != "${HC_TERMINAL_ID:-}" && $(hc get "$from" --json 2>/dev/null) == *'"state":"live"'* ]] || return 0
+    hc send "$from" "$msg" >/dev/null 2>&1 && printf 'told %s, which started #%s\n' "$from" "$n"
+    return 0
 }
 
 # The issue whose worktree this is, from its fx/<issue>-… branch.
@@ -557,6 +566,7 @@ Fixes #$n"
     else
         git -C "$root" fetch -q origin "$base:$base"
     fi >/dev/null 2>&1 || printf 'the change merged, but your %s is not up to date; run git pull on it\n' "$base"
+    tell_starter "$n" "#$n merged as $subject"
     remove_change "$n" merged
 }
 

@@ -356,6 +356,31 @@ test_merge_still_counts_when_main_cannot_fast_forward() {
     has "$OUT" "merged #12"
 }
 
+test_merge_tells_the_live_terminal_that_ran_go() {
+    git -C "$REPO" config fx.herdrSpace sp1
+    export HC_TERMINAL_ID=t1
+    mkdir -p "$FX_STATE/hc" && echo running >"$FX_STATE/hc/t1"
+    ready_to_merge
+    HC_TERMINAL_ID=repo-12 fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && has "$OUT" "told t1, which started #12"
+    is "$(cat "$FX_STATE/hc/t1.inbox")" "#12 merged as feat(reminders): snooze"
+}
+
+test_merge_tells_no_one_when_go_ran_here_or_its_terminal_is_gone() {
+    git -C "$REPO" config fx.herdrSpace sp1
+    export HC_TERMINAL_ID=t1
+    mkdir -p "$FX_STATE/hc" && echo running >"$FX_STATE/hc/t1"
+    ready_to_merge
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && lacks "$OUT" "told t1"
+    [[ ! -f $FX_STATE/hc/t1.inbox ]] || fail "sent to the terminal running merge"
+    ready_to_merge
+    echo finished >"$FX_STATE/hc/t1"
+    HC_TERMINAL_ID=t2 fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && lacks "$OUT" "told t1"
+    [[ ! -f $FX_STATE/hc/t1.inbox ]] || fail "sent to a finished terminal"
+}
+
 ## drop and close
 
 test_drop_cleans_up_from_the_main_checkout() {
