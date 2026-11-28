@@ -129,6 +129,12 @@ test_go_on_windows_prints_a_powershell_command() {
     has "$OUT" "claude -n 'fx #12' 'Your instructions and the GitHub issue to work on are in "
 }
 
+test_go_knows_how_to_start_pi() {
+    issue 12 "Typo" bug
+    fx go 12 --agent pi
+    ok && has "$OUT" "&& pi --name \"fx #12\" \"\$(cat "
+}
+
 test_go_refuses_an_unknown_agent_and_launcher() {
     issue 12 "Typo" bug
     fx go 12 --agent grok
