@@ -4,6 +4,8 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.3.0 - 2026-11-28
+
 ### Added
 
 - `pi install git:github.com/galpin/factory` installs fx's skills in [pi](https://pi.dev).
@@ -11,8 +13,8 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Changed
 
-- In herdr, asking `fx:review` again while the last reviewer is still open sends it the new commit, and it re-reviews: checks its findings were fixed, reads what changed since and runs the checks again. Before, fx refused with `already being reviewed`.
-- When an issue needs information, `fx:triage` and `fx:new` ask you its questions with the agent's ask tool, or in plain text without one, post your answers on the issue and triage it again. `fx:triage` on a `needs info` issue asks its unanswered questions first, and `fx:issues` shows `fx:triage <n>` as its next step.
+- In herdr, asking `fx:review` again while the last reviewer is still open sends it the new commit, and it re-reviews: it checks that its findings were fixed, reads what changed since and runs the checks again. Before, fx refused with `already being reviewed`.
+- When an issue needs information, `fx:triage` and `fx:new` ask you its questions with the agent's ask tool, or in plain text without one. They post your answers on the issue and triage it again. `fx:triage` on a `needs info` issue asks its unanswered questions first, and `fx:issues` shows `fx:triage <n>` as its next step.
 - A clean review tells the issue's change agent, so you hear in that chat that it can be merged with `fx:merge`.
 - Inside herdr, when a change agent merges with `fx:merge`, the session that started it with `fx:go` hears `#<n> merged as <subject>`, if it is still open.
 - `fx:merge` merges with the commit message it writes, without asking you to confirm it first.

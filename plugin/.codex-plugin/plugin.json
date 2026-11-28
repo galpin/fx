@@ -1,6 +1,6 @@
 {
   "name": "fx",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "File, triage, start, list, open and drop GitHub issues, each change in its own worktree with a coding agent in a new herdr tab",
   "author": {
     "name": "galpin",
