@@ -239,26 +239,29 @@ shell_word() {
     if [[ $1 =~ ^[A-Za-z0-9_./=:@%+,-]+$ ]]; then printf '%s' "$1"; else printf '"%s"' "$(dquote "$1")"; fi
 }
 
-# Starts an agent, or says how, after ready_to_start has checked it can: in a new herdr tab, or by
-# printing the command for the person to run, with its first prompt in a file of the worktree's own
-# git folder, where it is never committed.
+# Outside herdr the first prompt goes in a file of the worktree's own git folder, where it is never committed.
 start_agent() {
-    local n=$1 term=$2 name=$3 wt=$4 text=$5 agent=$6 file=$7 words word how
+    local n=$1 term=$2 name=$3 wt=$4 text=$5 agent=$6 file=$7 parent=${8:-} words word how
     read -ra words <<<"$(launch_template "$agent")"
     how=$(launcher)
     if [[ $how == herdr ]]; then
-        local tab argv=()
-        tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        local place where argv=()
         for word in "${words[@]}"; do
             word=${word//"{name}"/"$name"}
             word=${word//"{prompt}"/"$text"}
             argv+=("$word")
         done
-        # --no-parent: the agent must outlive the session that started it.
-        hc run --bg --keep --no-parent --name "$term" --cwd "$(native "$wt")" \
-            --label "herdr.space=$(herdr_space)" --label "herdr.tab=$tab" --label "fx.issue=$n" --label "fx.agent=$agent" \
-            -- "${argv[@]}" >/dev/null
-        printf '%s started in a new herdr tab\n  agent:    %s\n  terminal: %s\n' "$name" "$agent" "$term"
+        if [[ -n $parent && $(hc get "$parent" --json 2>/dev/null) == *'"state":"live"'* ]]; then
+            place=(--parent "$parent" --outlive-parent --no-notify)
+            where="in herdr under $parent"
+        else
+            # --no-parent: the agent must outlive the session that started it.
+            place=(--no-parent --label "herdr.space=$(herdr_space)" --label "herdr.tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')")
+            where="in a new herdr tab"
+        fi
+        hc run --bg --keep "${place[@]}" --name "$term" --cwd "$(native "$wt")" \
+            --label "fx.issue=$n" --label "fx.agent=$agent" -- "${argv[@]}" >/dev/null
+        printf '%s started %s\n  agent:    %s\n  terminal: %s\n' "$name" "$where" "$agent" "$term"
         return
     fi
     file="$(git -C "$wt" rev-parse --absolute-git-dir)/$file"
@@ -359,7 +362,7 @@ review() {
         printf '#%s is already being reviewed in herdr as %s\n' "$n" "$term"
         return
     fi
-    start_agent "$n" "$term" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr")" "$agent" fx-review-prompt.md
+    start_agent "$n" "$term" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr")" "$agent" fx-review-prompt.md "$(terminal "$n")"
 }
 
 # Posts a review on #n's pull request, marked with the commit it reviewed, and acts on its verdict.

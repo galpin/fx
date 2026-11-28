@@ -14,6 +14,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 ### Changed
 
 - The change agent asks you its questions with its agent's ask tool, such as `AskUserQuestion` in Claude Code, and in plain text when it has none.
+- In herdr, `fx:review` starts the reviewer under the issue's change agent when that agent is running, instead of in a new tab. Closing the agent's tab doesn't end the review.
 - `fx:merge` fast-forwards your local base branch to `origin` after merging, and tells you to run `git pull` when it can't.
 
 ### Removed

@@ -8,7 +8,7 @@ printf 'hc' >>"$FX_STATE/hc.log"
 printf ' [%s]' "$@" >>"$FX_STATE/hc.log"
 printf '\n' >>"$FX_STATE/hc.log"
 case "${1:-}" in
-get) [[ -f $T/$2 ]] ;;
+get) [[ -f $T/$2 ]] && printf '{"name":"%s","state":"%s"}\n' "$2" "$(sed 's/running/live/' "$T/$2")" ;;
 rm) [[ $(cat "$T/$2" 2>/dev/null) == finished ]] && rm "$T/$2" "$T/$2".* 2>/dev/null; [[ ! -f $T/$2 ]] ;;
 kill) [[ -f $T/$2 ]] && echo finished >"$T/$2" ;;
 send) [[ -f $T/$2 ]] && printf '%s\n' "$3" >>"$T/$2.inbox" ;;
@@ -18,7 +18,8 @@ run)
     while (($#)); do
         case "$1" in
         --name) name=$2; shift 2 ;;
-        --cwd | --label) printf '%s %s\n' "$1" "$2" >>"$T/.pending"; shift 2 ;;
+        --cwd | --label | --parent) printf '%s %s\n' "$1" "$2" >>"$T/.pending"; shift 2 ;;
+        --no-parent | --outlive-parent | --no-notify) printf '%s\n' "$1" >>"$T/.pending"; shift ;;
         --) shift; argv=("$@"); break ;;
         *) shift ;;
         esac
