@@ -15,6 +15,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 - Inside herdr, when a change agent merges with `fx:merge`, the session that started it with `fx:go` hears `#<n> merged as <subject>`, if it is still open.
 - `fx:merge` merges with the commit message it writes, without asking you to confirm it first.
 
+### Fixed
+
+- `fx.sh` runs under macOS's `/bin/bash` 3.2 again.
+
 ## 0.2.0 - 2026-11-28
 
 ### Added

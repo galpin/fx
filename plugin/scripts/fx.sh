@@ -683,7 +683,7 @@ check() {
             printf '  %-9s ok\n' "$tool"
         fi
     done
-    printf '\nfx:go: %s\n' "$(case "$(launcher)" in herdr) echo "opens a herdr tab for each agent" ;; *) echo "prints the command to start each agent (no herdr terminal detected)" ;; esac)"
+    printf '\nfx:go: %s\n' "$(case "$(launcher)" in (herdr) echo "opens a herdr tab for each agent" ;; (*) echo "prints the command to start each agent (no herdr terminal detected)" ;; esac)"
     [[ -z $missing ]]
 }
 
