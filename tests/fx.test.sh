@@ -238,6 +238,18 @@ test_review_refuses_while_the_reviewer_is_working() {
     [[ ! -f $FX_STATE/hc/repo-12-rv.inbox ]]
 }
 
+test_review_with_another_agent_does_not_reuse_the_reviewer() {
+    issue 12 "Typo" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    HC_TERMINAL_ID=t1 fx review 12
+    echo "done" >"$FX_STATE/hc/repo-12-rv.status"
+    HC_TERMINAL_ID=t1 fx review 12 --agent codex
+    ok && has "$OUT" "already being reviewed in herdr as repo-12-rv"
+    [[ ! -f $FX_STATE/hc/repo-12-rv.inbox ]]
+}
+
 test_reviewed_findings_go_to_the_change_agent() {
     issue 12 "Typo" bug "fx: building"
     git -C "$REPO" config fx.herdrSpace sp1

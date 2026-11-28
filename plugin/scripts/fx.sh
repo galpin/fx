@@ -361,7 +361,7 @@ review() {
     local reviewer='' idle='"status":\{[^}]*"state":"done"'
     [[ $(launcher) != herdr ]] || reviewer=$(hc get "$term" --json 2>/dev/null || true)
     # A reviewer that has handed in its review stays open, idle, so it reviews the new commit itself.
-    if [[ $reviewer == *'"state":"live"'* && $reviewer =~ $idle ]]; then
+    if [[ $reviewer == *'"state":"live"'* && $reviewer == *"\"fx.agent\":\"$agent\""* && $reviewer =~ $idle ]]; then
         local head last
         head=$(git -C "$wt" rev-parse HEAD)
         last=$(latest_review "$pr")
