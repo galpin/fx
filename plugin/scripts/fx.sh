@@ -113,6 +113,7 @@ launch_template() {
         case "$agent" in
         claude) template='claude -n {name} {prompt}' ;;
         codex) template='codex {prompt}' ;;
+        pi) template='pi --name {name} {prompt}' ;;
         *) die "no command is set for starting '$agent'; set one with: git config fx.agents.$agent '<command> {prompt}'" ;;
         esac
     fi
@@ -683,7 +684,11 @@ check() {
             printf '  %-9s ok\n' "$tool"
         fi
     done
-    printf '\nfx:go: %s\n' "$(case "$(launcher)" in herdr) echo "opens a herdr tab for each agent" ;; *) echo "prints the command to start each agent (no herdr terminal detected)" ;; esac)"
+    if [[ $(launcher) == herdr ]]; then
+        printf '\nfx:go: opens a herdr tab for each agent\n'
+    else
+        printf '\nfx:go: prints the command to start each agent (no herdr terminal detected)\n'
+    fi
     [[ -z $missing ]]
 }
 
