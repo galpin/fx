@@ -227,8 +227,20 @@ test_reviewed_clean_marks_it_ready_to_merge() {
     pr 7 "$(branch 12)"
     echo "**fx review: clean**" >"$T/review"
     fx reviewed 12 clean "$T/review"
-    ok && is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" false
+    ok && has "$OUT" "tell #12's change agent: The review of #12 is clean"
+    is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" false
     is "$(labels 12)" "bug,fx: needs you,fx: ready to merge"
+}
+
+test_reviewed_clean_tells_the_change_agent() {
+    issue 12 "Typo" bug "fx: building"
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    echo "**fx review: clean**" >"$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review"
+    ok && has "$OUT" "told repo-12"
+    has "$(cat "$FX_STATE/hc/repo-12.inbox")" "merge it with fx:merge 12"
 }
 
 ## merge

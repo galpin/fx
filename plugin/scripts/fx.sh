@@ -381,16 +381,16 @@ reviewed() {
 <sub>fx review of ${sha:0:12}</sub> <!-- fx:review verdict=$verdict sha=$sha -->"
     gh pr comment "$pr" --body "$body" >/dev/null || die "could not post the review on pull request #$pr"
     printf 'posted the review on pull request #%s\n' "$pr"
+    local term msg
     if [[ $verdict == clean ]]; then
         gh pr ready "$pr" >/dev/null 2>&1 || true
         label "$n" "ready to merge" "" needs-you
-        printf '#%s is ready to merge: the person merges it with fx:merge %s\n' "$n" "$n"
-        return
+        msg="The review of #$n is clean; tell the person they can merge it with fx:merge $n."
+    else
+        label "$n" building
+        msg="The review of #$n found things to change; it is the latest comment on pull request #$pr. Act on it as your instructions say under 'After a review'."
     fi
-    label "$n" building
-    local term msg
     term=$(terminal "$n")
-    msg="The review of #$n found things to change; it is the latest comment on pull request #$pr. Act on it as your instructions say under 'After a review'."
     if [[ $(launcher) == herdr ]] && hc get "$term" >/dev/null 2>&1 && hc send "$term" "$msg" >/dev/null 2>&1; then
         printf 'told %s, #%s'"'"'s change agent\n' "$term" "$n"
     else
