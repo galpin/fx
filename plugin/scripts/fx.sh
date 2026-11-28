@@ -398,8 +398,6 @@ reviewed() {
     fi
 }
 
-# Sends msg to the terminal that ran fx:go for #n, read from its change agent's fx.from label,
-# unless that terminal is gone or is the one running this.
 tell_starter() {
     local n=$1 msg=$2 from pattern='"fx\.from":"([^"]+)"'
     [[ $(launcher) == herdr && $(hc get "$(terminal "$n")" --json 2>/dev/null) =~ $pattern ]] || return 0
