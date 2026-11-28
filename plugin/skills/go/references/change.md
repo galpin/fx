@@ -59,7 +59,7 @@ Push. If there's no pull request yet, because you skipped the proposal, open the
 bash fx.sh review <issue>
 ```
 
-It starts a fresh agent, which didn't write your change, to review it. That agent posts its verdict on the pull request. Tell the person the review has started, and wait. Don't review your own work, and don't mark the pull request ready.
+It starts a fresh agent, which didn't write your change, to review it. When you ask again after fixing findings and that reviewer is still open in herdr, fx sends that reviewer your new commit to review again. That agent posts its verdict on the pull request. Tell the person the review has started, and wait. Don't review your own work, and don't mark the pull request ready.
 
 If the script prints a command instead of starting the reviewer, because this isn't running in herdr, give the person that command exactly as printed and ask them to run it in a new terminal.
 

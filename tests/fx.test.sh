@@ -214,6 +214,48 @@ test_review_gets_its_own_tab_when_the_change_agent_has_finished() {
     has "$flags" "--no-parent" && has "$flags" "--label herdr.space=sp1" && lacks "$flags" "--parent "
 }
 
+test_review_again_goes_to_the_idle_reviewer() {
+    issue 12 "Typo" bug "fx: building"
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    HC_TERMINAL_ID=t1 fx review 12
+    echo "**fx review: 1 finding**" >"$T/review"
+    fx reviewed 12 findings "$T/review"
+    local first
+    first=$(git -C "$(worktree_of "$(branch 12)")" rev-parse HEAD)
+    echo "done" >"$FX_STATE/hc/repo-12-rv.status"
+    git -C "$(worktree_of "$(branch 12)")" commit -q --allow-empty -m "fix: the finding"
+    HC_TERMINAL_ID=t1 fx review 12
+    ok && has "$OUT" "asked repo-12-rv to review #12 again"
+    has "$(cat "$FX_STATE/hc/repo-12-rv.inbox")" "after your review of $first"
+    has "$(cat "$FX_STATE/hc/repo-12-rv.inbox")" "Reviewing again"
+}
+
+test_review_refuses_while_the_reviewer_is_working() {
+    issue 12 "Typo" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    HC_TERMINAL_ID=t1 fx review 12
+    echo working >"$FX_STATE/hc/repo-12-rv.status"
+    HC_TERMINAL_ID=t1 fx review 12
+    ok && has "$OUT" "already being reviewed in herdr as repo-12-rv"
+    [[ ! -f $FX_STATE/hc/repo-12-rv.inbox ]]
+}
+
+test_review_with_another_agent_does_not_reuse_the_reviewer() {
+    issue 12 "Typo" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    HC_TERMINAL_ID=t1 fx review 12
+    echo "done" >"$FX_STATE/hc/repo-12-rv.status"
+    HC_TERMINAL_ID=t1 fx review 12 --agent codex
+    ok && has "$OUT" "already being reviewed in herdr as repo-12-rv"
+    [[ ! -f $FX_STATE/hc/repo-12-rv.inbox ]]
+}
+
 test_reviewed_findings_go_to_the_change_agent() {
     issue 12 "Typo" bug "fx: building"
     git -C "$REPO" config fx.herdrSpace sp1

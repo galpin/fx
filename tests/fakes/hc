@@ -10,7 +10,9 @@ printf '\n' >>"$FX_STATE/hc.log"
 case "${1:-}" in
 get)
     [[ -f $T/$2 ]] || exit 1
-    printf '{"name":"%s","state":"%s","labels":{%s}}\n' "$2" "$(sed 's/running/live/' "$T/$2")" \
+    st=null
+    [[ ! -f $T/$2.status ]] || st="{\"app\":\"claude-code\",\"state\":\"$(cat "$T/$2.status")\"}"
+    printf '{"name":"%s","state":"%s","status":%s,"labels":{%s}}\n' "$2" "$(sed 's/running/live/' "$T/$2")" "$st" \
         "$(sed -n 's/^--label \([^=]*\)=\(.*\)$/"\1":"\2"/p' "$T/$2.flags" 2>/dev/null | paste -sd, -)"
     ;;
 rm) [[ $(cat "$T/$2" 2>/dev/null) == finished ]] && rm "$T/$2" "$T/$2".* 2>/dev/null; [[ ! -f $T/$2 ]] ;;
