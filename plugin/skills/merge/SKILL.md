@@ -20,8 +20,6 @@ Read the issue, the pull request and its diff (`gh pr view <pull request>`, `gh 
 - **Subject:** what the change does, in the imperative, in under 72 characters.
 - **Body:** why, in a few plain lines. fx adds `Fixes #<issue>` itself.
 
-Show the person the message, and wait for their word.
-
 ## 2. Merge
 
 Write the body to a temporary file, then:
