@@ -30,15 +30,13 @@ Write the body to a temporary file, then:
 bash fx.sh merge <issue> "<subject>" <file>
 ```
 
-It refuses unless the latest fx review of the pull request is clean and was of its current commit, and no check on the pull request has failed or is still running. If it refuses, tell the person why, as it says.
-
-Add `--skip-checks` at the end only when the person asks to merge anyway, such as when the checks can't run at all. It merges without a clean review of the current commit and with checks that failed or are still running. Before you use it, tell the person what it skips: which checks failed or are running (`gh pr checks <pull request>`) and whether the latest review is missing, found things or is of an older commit. GitHub can still refuse the merge if its branch protection requires the checks.
-
-Otherwise it:
+It refuses unless the latest fx review of the pull request is clean and was of its current commit, and no check on the pull request has failed or is still running. If it refuses, tell the person why, as it says. Otherwise it:
 
 1. archives the change's OpenSpec proposal into the branch, so the whole change stays one commit;
 2. squash-merges the pull request with your message, and labels the issue `fx: merged`;
 3. fast-forwards the main checkout's copy of the base branch to `origin`, or says to run `git pull` when it can't;
 4. stops the issue's agents, and removes its worktree and branches, as `fx:drop` does.
+
+Add `--skip-checks` at the end only when the person asks to merge anyway, such as when the checks can't run at all. It merges without a clean review of the current commit and with checks that failed or are still running, and still does all four steps above. Before you use it, tell the person what it skips: which checks failed or are running (`gh pr checks <pull request>`) and whether the latest review is missing, found things or is of an older commit. GitHub can still refuse the merge if its branch protection requires the checks.
 
 Tell the person what it printed. If you are the issue's own agent, stopping you is the last step, as with `fx:drop`: say so before you run it.
