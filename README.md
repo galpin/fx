@@ -68,6 +68,20 @@ codex plugin add ponytail@ponytail
 
 ponytail's Codex plugin also asks you to trust its two hooks in `/hooks`.
 
+### pi
+
+[pi](https://pi.dev) loads fx's skills from this repository's `package.json`. As in Claude Code, this installs pstack and ponytail too:
+
+```bash
+pi install git:github.com/galpin/factory
+pi install git:github.com/painhardcore/pstack
+pi install git:github.com/DietrichGebert/ponytail
+```
+
+In each repository, choose pi when `openspec init` asks for your tools, or run `openspec init --tools pi`, so pi gets OpenSpec's skills.
+
+`pi update --extensions` picks up new commits. `fx:check` doesn't look for pstack's or ponytail's skills in pi yet. pi has no tool for asking you questions, so the skills ask in chat.
+
 ### In each repository
 
 fx needs the repository's `origin` on GitHub, and [OpenSpec](https://github.com/Fission-AI/OpenSpec) set up in it:
