@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Start an independent review of an issue's change: a fresh agent, which didn't write it, reviews it in its own herdr tab and posts its verdict on the pull request. Use when the person or a change agent asks for a review."
+description: "Start an independent review of an issue's change: a fresh agent, which didn't write it, reviews it in herdr, under the change agent when it is running, and posts its verdict on the pull request. Use when the person or a change agent asks for a review."
 argument-hint: "<issue> [with <agent>]"
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 ---

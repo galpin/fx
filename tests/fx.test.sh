@@ -182,6 +182,32 @@ test_review_starts_its_own_agent_with_the_review_agent() {
     has "$(cat "$FX_STATE/hc/repo-12-rv.argv")" "skills/review/references/reviewing.md"
 }
 
+test_review_starts_under_a_live_change_agent() {
+    issue 12 "Typo" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    pr 7 "$(branch 12)"
+    HC_TERMINAL_ID=t1 fx review 12
+    ok && has "$OUT" "review #12 started in herdr under repo-12"
+    local flags
+    flags=$(cat "$FX_STATE/hc/repo-12-rv.flags")
+    has "$flags" "--parent repo-12" && has "$flags" "--outlive-parent" && has "$flags" "--no-notify"
+    lacks "$flags" "--no-parent" && lacks "$flags" "herdr.space" && lacks "$flags" "herdr.tab"
+}
+
+test_review_gets_its_own_tab_when_the_change_agent_has_finished() {
+    issue 12 "Typo" bug
+    git -C "$REPO" config fx.herdrSpace sp1
+    HC_TERMINAL_ID=t1 fx go 12
+    echo finished >"$FX_STATE/hc/repo-12"
+    pr 7 "$(branch 12)"
+    HC_TERMINAL_ID=t1 fx review 12
+    ok && has "$OUT" "review #12 started in a new herdr tab"
+    local flags
+    flags=$(cat "$FX_STATE/hc/repo-12-rv.flags")
+    has "$flags" "--no-parent" && has "$flags" "--label herdr.space=sp1" && lacks "$flags" "--parent "
+}
+
 test_reviewed_findings_go_to_the_change_agent() {
     issue 12 "Typo" bug "fx: building"
     git -C "$REPO" config fx.herdrSpace sp1
