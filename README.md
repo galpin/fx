@@ -93,11 +93,12 @@ openspec init
 
 Then, in your agent, run `fx:init` to create fx's labels on GitHub, and `fx:check` to see that nothing is missing.
 
-To change the sections triage writes for a kind of issue, commit `.fx/triage-issue.md` with a table like fx's in [triage-issue.md](plugin/skills/triage/references/triage-issue.md):
+To change the sections triage writes for a kind of issue, such as giving bugs a Severity section or features an Acceptance section, commit `.fx/triage-issue.md` with a table like fx's in [triage-issue.md](plugin/skills/triage/references/triage-issue.md):
 
 ```markdown
 | Kind | Sections |
 | --- | --- |
+| bug | Summary, Steps to reproduce, Expected, Actual, Severity, Evidence |
 | feature | Summary, Outcome, Acceptance, Out of scope |
 ```
 
