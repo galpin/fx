@@ -6,7 +6,7 @@ fx's agents get an issue as text, so a screenshot reaches them only as its link.
 
 - Triage, the change agent and the reviewer each download the issue's attachments with `gh api <link> > <file>` into a temporary folder and open them.
 - Triage says it can't read an attachment only when the download fails or the file can't be opened.
-- The triage skill allows `gh api` in Claude Code, so it can download without asking.
+- The triage skill allows `gh api https://github.com/user-attachments/*` in Claude Code, so it can download without asking, and no other `gh api` call.
 
 The download is a sentence in each agent's instructions rather than a step in `fx.sh`. A script step would also need to find links in the text, pick a folder and tell the agent where the files are; the agents already find links in the issue and choose which to open.
 
