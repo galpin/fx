@@ -13,6 +13,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 - fx's skills answer in Markdown, with Markdown tables for `fx:issues` and `fx:check`, and `fx:issues` shows full titles, in its last column.
 
+### Fixed
+
+- fx finds an issue's agents in herdr by their labels, not by name, so two repositories whose names match, such as `galpin/factory` and `someone/factory`, no longer share agents. Agents started by an older fx aren't found; close them in herdr and run `fx:go` again.
+
 ## 0.3.0 - 2026-11-28
 
 ### Added
