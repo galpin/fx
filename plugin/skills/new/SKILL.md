@@ -7,7 +7,7 @@ allowed-tools: Bash(gh issue create *)
 
 # File a new issue
 
-File what the person describes as a GitHub issue, then triage it. Several separate ideas make one issue each.
+File what the person describes as a GitHub issue, then triage it. Several separate ideas make one issue each. Answer the person in Markdown, with a Markdown table for anything that is a table.
 
 Write it in their words, inventing nothing: a title that says plainly what the issue is about, and a body that says what they want and why, what it is done when, and what is out of scope, as far as they said. Leave gaps as gaps; triage asks for what is missing. Write the body to a temporary file, then:
 
