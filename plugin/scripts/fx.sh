@@ -719,6 +719,21 @@ check() {
             printf '  %-9s ok\n' "$tool"
         fi
     done
+    if command -v pi >/dev/null; then
+        printf '\npi:\n'
+        local package lost
+        for package in @juicesharp/rpiv-ask-user-question pi-herdr-ask-user-bridge; do
+            if [[ -d $HOME/.pi/agent/npm/node_modules/$package ]]; then
+                printf '  %-26s ok\n' "${package#*/}"
+            else
+                case "$package" in
+                pi-herdr*) lost="in herdr, a pi agent waiting on a question doesn't show as blocked" ;;
+                *) lost='pi asks its questions in chat' ;;
+                esac
+                printf '  %-26s missing: optional; %s. Install it with `pi install npm:%s`\n' "${package#*/}" "$lost" "$package"
+            fi
+        done
+    fi
     if [[ $(launcher) == herdr ]]; then
         printf '\nfx:go: opens a herdr tab for each agent\n'
     else

@@ -627,6 +627,22 @@ test_check_shows_pi_only_when_it_is_on_path() {
     has "$OUT" "claude    codex     pi"
 }
 
+test_check_warns_when_pi_cannot_show_questions_as_blocked() {
+    only_on_path pi gh openspec
+    skills "$HOME/.pi/agent/skills" create-verification-skill no-comments unslop ponytail-review openspec-propose openspec-apply-change openspec-verify-change
+    fx check
+    ok
+    has "$OUT" "rpiv-ask-user-question     missing: optional; pi asks its questions in chat. Install it with \`pi install npm:@juicesharp/rpiv-ask-user-question\`"
+    has "$OUT" "pi-herdr-ask-user-bridge   missing: optional; in herdr, a pi agent waiting on a question doesn't show as blocked. Install it with \`pi install npm:pi-herdr-ask-user-bridge\`"
+    mkdir -p "$HOME/.pi/agent/npm/node_modules/@juicesharp/rpiv-ask-user-question" "$HOME/.pi/agent/npm/node_modules/pi-herdr-ask-user-bridge"
+    fx check
+    has "$OUT" "rpiv-ask-user-question     ok"
+    has "$OUT" "pi-herdr-ask-user-bridge   ok"
+    only_on_path claude gh
+    fx check
+    lacks "$OUT" "rpiv-ask-user-question"
+}
+
 test_check_says_pi_reads_the_codex_verify_folder() {
     skills "$REPO/.claude/skills" verify-app
     fx check
