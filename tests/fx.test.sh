@@ -15,7 +15,7 @@ setup() {
     # The origin is named after the repository, as fx names its terminals: repo-12.
     export FX_STATE=$T/state FX_ORIGIN=$T/repo.git HOME=$T/home
     export PATH=$HERE/fakes:$ORIGINAL_PATH
-    unset HC_TERMINAL_ID FX_NO_BROWSER
+    unset HC_TERMINAL_ID FX_NO_BROWSER FX_HOME FACTORY_HOME
     mkdir -p "$FX_STATE" "$HOME"
     printf '%s\n' bug enhancement performance documentation chore question "fx: ready" "fx: building" \
         "fx: proposed" "fx: ready to merge" "fx: merged" "fx: needs you" "fx: yolo" "fx: needs info" "fx: parent" >"$FX_STATE/labels"
@@ -70,6 +70,16 @@ test_go_prints_a_command_that_passes_the_prompt_intact() {
     is "$(cat "$FX_STATE/agent/1")" "fx #12"
     has "$(cat "$FX_STATE/agent/2")" 'It sends twice & breaks $HOME, `date` and "quotes".'
     has "$(cat "$FX_STATE/agent/2")" "skills/go/references/change.md"
+}
+
+test_go_makes_the_worktree_under_fx_home() {
+    issue 12 "Reminders send twice" bug
+    git -C "$REPO" config fx.shell bash
+    FACTORY_HOME=$T/factory fx go 12
+    ok && has "$(worktree_of "$(branch 12)")" "/home/.fx/${T##*/}__repo/worktrees/12"
+    issue 13 "Snooze is lost" bug
+    FX_HOME=$T/elsewhere fx go 13
+    ok && has "$(worktree_of "$(branch 13)")" "/elsewhere/${T##*/}__repo/worktrees/13"
 }
 
 test_go_in_herdr_opens_a_tab() {

@@ -90,7 +90,7 @@ human: <none|merge|full> (<reason>)
 
 </details>
 
-<sub>factory</sub> <!-- fx -->
+<sub>fx</sub> <!-- fx -->
 ```
 
 The headline is `is ready to propose`, `needs information`, `is too big for one change` or `is not planned`. Leave out the Questions section when there are none, the Duplicate line unless it is one, and the `spec` and `human` lines and the notes for explore and not planned. `go` gives the agent the issue's comments, so the notes reach whoever builds it. For explore, the comment is only:
@@ -98,7 +98,7 @@ The headline is `is ready to propose`, `needs information`, `is too big for one 
 ```markdown
 **This issue is too big for one change.** <reason> Break it down into sub-issues before building it.
 
-<sub>factory</sub> <!-- fx -->
+<sub>fx</sub> <!-- fx -->
 ```
 
 ```bash

@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  factory is fx, a plugin for Claude Code and Codex: a skill per action in plugin/skills, and the
+  fx is a plugin for Claude Code and Codex: a skill per action in plugin/skills, and the
   steps that are the same every time in plugin/scripts/fx.sh, in bash. README.md says what fx does.
   We use Conventional Commits. Keep changes small: an MVP that works beats a complete one.
 

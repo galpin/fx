@@ -12,4 +12,4 @@ fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in th
 bash fx.sh check
 ```
 
-Show the person its output in Markdown, its skills as a Markdown table. For anything missing, give them the install line from galpin/factory's README.
+Show the person its output in Markdown, its skills as a Markdown table. For anything missing, give them the install line from galpin/fx's README.

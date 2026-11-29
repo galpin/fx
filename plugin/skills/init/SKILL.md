@@ -18,4 +18,4 @@ bash fx.sh init
 bash fx.sh check
 ```
 
-Show the person both outputs in Markdown, the skills `check` lists as a Markdown table. For anything `check` reports missing, give them the install line from galpin/factory's README.
+Show the person both outputs in Markdown, the skills `check` lists as a Markdown table. For anything `check` reports missing, give them the install line from galpin/fx's README.

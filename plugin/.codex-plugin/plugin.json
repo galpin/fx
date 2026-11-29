@@ -6,7 +6,7 @@
     "name": "galpin",
     "url": "https://github.com/galpin"
   },
-  "repository": "https://github.com/galpin/factory",
+  "repository": "https://github.com/galpin/fx",
   "license": "MIT",
   "skills": "./skills/",
   "interface": {
