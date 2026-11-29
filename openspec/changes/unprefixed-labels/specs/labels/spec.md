@@ -14,7 +14,7 @@ fx SHALL mark issues with the labels `needs info`, `parent`, `ready`, `queued`, 
 
 ### Requirement: init upgrades prefixed labels
 
-`fx:init` SHALL, before creating missing labels, upgrade each `fx: <name>` label for each of fx's label names, matching names in any case. When the repository has no `<name>` label, it SHALL rename `fx: <name>` to `<name>`. When `<name>` exists, it SHALL add `<name>` to every issue and pull request, open or closed, labelled `fx: <name>`, then delete `fx: <name>`. It SHALL say which labels it renamed and which it merged.
+`fx:init` SHALL, before creating missing labels, upgrade each `fx: <name>` label for each of fx's label names, matching names in any case. When the repository has no `<name>` label, it SHALL rename `fx: <name>` to `<name>`. When `<name>` exists, it SHALL add `<name>` to every issue and pull request, open or closed, labelled `fx: <name>`, then delete `fx: <name>`. Since fx compares its labels exactly, it SHALL rename a label that matches one of fx's names in a different case, such as the repository's own `Ready`, to fx's spelling. It SHALL say which labels it renamed and which it merged.
 
 #### Scenario: Renaming
 - **WHEN** the repository has `fx: building` on issue 12 and no `building` label
@@ -27,3 +27,7 @@ fx SHALL mark issues with the labels `needs info`, `parent`, `ready`, `queued`, 
 #### Scenario: Running again
 - **WHEN** `fx:init` has upgraded the repository's labels
 - **THEN** running it again renames, merges and creates nothing
+
+#### Scenario: A label in a different case
+- **WHEN** the repository has its own `Ready` label on issue 13
+- **THEN** `fx:init` renames it to `ready`, and starting issue 13 replaces `ready` with `building`

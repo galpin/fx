@@ -205,6 +205,24 @@ test_init_merges_prefixed_labels_into_existing_ones() {
     is "$OUT" "labels: all there"
 }
 
+test_init_gives_the_repositorys_own_labels_fxs_spelling() {
+    grep -vxF -e ready -e parent "$FX_STATE/labels" >"$T/labels"
+    printf '%s\n' Ready "fx: ready" Parent >>"$T/labels"
+    mv "$T/labels" "$FX_STATE/labels"
+    issue 12 "Old" bug "fx: ready"
+    issue 13 "Own" bug Ready
+    issue 14 "Big" enhancement Parent
+    fx init
+    ok && has "$OUT" "merged labels into existing ones: ready"
+    has "$OUT" "renamed labels: parent, ready"
+    lacks "$(cat "$FX_STATE/labels")" "Ready"
+    is "$(labels 12)" "bug,ready"
+    fx stage 13 building
+    ok && is "$(labels 13)" "bug,building"
+    fx go 14
+    refused "#14 is a parent"
+}
+
 test_stage_keeps_labels_that_are_not_stages() {
     issue 12 "Typo" bug urgent ready
     fx stage 12 building

@@ -52,7 +52,11 @@ case "${pos[0]:-} ${pos[1]:-}" in
 "label list") jq -R . "$S/labels" | jq -s 'map({name: .})' | answer ;;
 "label create") printf '%s\n' "${pos[2]}" >>"$S/labels" ;;
 "label edit")
-    grep -qixF "$name" "$S/labels" && { echo "label '$name' already exists" >&2; exit 1; }
+    lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
+    if [[ $(lower "$name") != "$(lower "${pos[2]}")" ]] && grep -qixF "$name" "$S/labels"; then
+        echo "label '$name' already exists" >&2
+        exit 1
+    fi
     relabel "${pos[2]}" "$name"
     ;;
 "label delete") relabel "${pos[2]}" ;;

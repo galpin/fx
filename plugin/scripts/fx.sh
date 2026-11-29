@@ -745,45 +745,38 @@ check() {
     [[ -z $missing ]]
 }
 
-say_labels() {
-    local heading=$1
-    shift
-    printf '%s: %s\n' "$heading" "$(IFS=,; printf '%s' "$*" | sed 's/,/, /g')"
-}
-
-# Creates the labels fx uses that the repository lacks, matching names in any case. First it upgrades
-# labels an earlier fx named `fx: <name>`: renamed to <name>, or, when <name> exists, merged into it.
+# Creates the labels fx uses that the repository lacks, matching names in any case. First it renames an
+# earlier fx's `fx: <name>` to <name>, or merges it into an existing <name>, renamed to fx's spelling
+# since fx compares labels exactly.
 init() {
-    local have wanted entry name colour old new kind numbers n created=() renamed=() merged=()
-    wanted=(
-        "needs info=d93f0b" "parent=5319e7" "ready=0e8a16" "queued=c5def5"
-        "proposing=bfd4f2" "proposed=fef2c0" "building=1d76db" "ready to merge=0e8a16"
-        "failed=b60205" "merged=6f42c1" "needs you=e99695" "yolo=fbca04"
-    )
+    local have wanted entry name colour old new kind numbers n created='' renamed='' merged=''
+    wanted=("needs info=d93f0b" "parent=5319e7" "ready=0e8a16" "queued=c5def5" "proposing=bfd4f2" "proposed=fef2c0"
+        "building=1d76db" "ready to merge=0e8a16" "failed=b60205" "merged=6f42c1" "needs you=e99695" "yolo=fbca04")
     have=$(gh label list --limit 1000 --json name --jq '.[].name') ||
         die "could not read this repository's labels from GitHub"
     for entry in "${wanted[@]}"; do
         name=${entry%=*}
         old=$(grep -ixF "fx: $name" <<<"$have" | head -n 1 || true)
-        [[ -n $old ]] || continue
         new=$(grep -ixF "$name" <<<"$have" | head -n 1 || true)
-        if [[ -z $new ]]; then
-            gh label edit "$old" --name "$name" >/dev/null || die "could not rename the label '$old' to '$name'"
-            renamed+=("$name")
-            have+=$'\n'$name
-            continue
-        fi
-        # Deleting the old label last lets a run that fails partway be finished by running init again.
-        # shortcut: lists at most 1000 issues and 1000 pull requests per label; page with gh api if a repository needs more.
-        for kind in issue pr; do
-            numbers=$(gh "$kind" list --label "$old" --state all --limit 1000 --json number --jq '.[].number') ||
-                die "could not list what is labelled '$old'; run fx:init again"
-            for n in $numbers; do
-                gh "$kind" edit "$n" --add-label "$new" >/dev/null || die "could not label #$n '$new'; run fx:init again"
+        if [[ -n $old && -n $new ]]; then
+            # Deleted last, so running init again finishes a run that failed partway. shortcut: lists at
+            # most 1000 issues and 1000 pull requests per label; page with gh api if a repository needs more.
+            for kind in issue pr; do
+                numbers=$(gh "$kind" list --label "$old" --state all --limit 1000 --json number --jq '.[].number') ||
+                    die "could not list what is labelled '$old'; run fx:init again"
+                for n in $numbers; do
+                    gh "$kind" edit "$n" --add-label "$new" >/dev/null || die "could not label #$n '$new'; run fx:init again"
+                done
             done
-        done
-        gh label delete "$old" --yes >/dev/null || die "could not delete the label '$old'; run fx:init again"
-        merged+=("$name")
+            gh label delete "$old" --yes >/dev/null || die "could not delete the label '$old'; run fx:init again"
+            merged+="${merged:+, }$name"
+        fi
+        old=${new:-$old}
+        if [[ -n $old && $old != "$name" ]]; then
+            gh label edit "$old" --name "$name" >/dev/null || die "could not rename the label '$old' to '$name'"
+            renamed+="${renamed:+, }$name"
+            have+=$'\n'$name
+        fi
     done
     have=$(tr '[:upper:]' '[:lower:]' <<<"$have")
     for name in "${KINDS[@]}"; do wanted+=("$name=ededed"); done
@@ -792,16 +785,13 @@ init() {
         colour=${entry##*=}
         if ! grep -qxF "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" <<<"$have"; then
             gh label create "$name" --color "$colour" >/dev/null || die "could not create the label '$name'"
-            created+=("$name")
+            created+="${created:+, }$name"
         fi
     done
-    ((${#renamed[@]} == 0)) || say_labels "renamed labels" "${renamed[@]}"
-    ((${#merged[@]} == 0)) || say_labels "merged labels into existing ones" "${merged[@]}"
-    if ((${#created[@]})); then
-        say_labels "created labels" "${created[@]}"
-    elif ((${#renamed[@]} + ${#merged[@]} == 0)); then
-        printf 'labels: all there\n'
-    fi
+    [[ -z $merged ]] || printf 'merged labels into existing ones: %s\n' "$merged"
+    [[ -z $renamed ]] || printf 'renamed labels: %s\n' "$renamed"
+    [[ -z $created ]] || printf 'created labels: %s\n' "$created"
+    [[ -n $merged$renamed$created ]] || printf 'labels: all there\n'
 }
 
 # Each of this repository's change agents as `<issue> TAB <address> TAB <state>`: blocked, working,
