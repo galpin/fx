@@ -518,6 +518,67 @@ test_open_uses_the_worktree_issue_and_falls_back_to_the_address() {
     refused "inside an issue's worktree"
 }
 
+## check
+
+# Leaves only git, the system's folders and the named fakes on PATH, so no real agent is found.
+only_on_path() {
+    local bin=$T/bin fake
+    rm -rf "$bin" && mkdir "$bin"
+    printf '#!/bin/sh\nexec "%s" "$@"\n' "$(PATH=$ORIGINAL_PATH command -v git)" >"$bin/git"
+    chmod +x "$bin/git"
+    for fake in "$@"; do cp "$HERE/fakes/$fake" "$bin/"; done
+    PATH=$bin:/usr/bin:/bin
+}
+
+skills() { # skills <folder> <skill...>
+    local dir=$1 name
+    shift
+    for name in "$@"; do mkdir -p "$dir/$name" && : >"$dir/$name/SKILL.md"; done
+}
+
+row() { grep "^$1 " <<<"$OUT"; }
+
+test_check_finds_pi_packages_and_misses_openspec() {
+    only_on_path pi gh openspec
+    skills "$HOME/.pi/agent/git/github.com/painhardcore/pstack/skills" create-verification-skill no-comments unslop
+    skills "$HOME/.pi/agent/npm/node_modules/ponytail/skills" ponytail-review
+    fx check
+    [[ $STATUS != 0 ]] || fail "expected check to fail" "$OUT"
+    has "$(head -1 <<<"$OUT")" " pi"
+    lacks "$(head -1 <<<"$OUT")" claude
+    has "$(row no-comments)" " ok"
+    has "$(row ponytail-review)" " ok"
+    has "$(row openspec-propose)" " missing"
+}
+
+test_check_finds_skills_in_the_folders_pi_reads() {
+    only_on_path pi gh openspec
+    skills "$REPO/.pi/skills" openspec-propose openspec-apply-change openspec-verify-change
+    skills "$REPO/.agents/skills" create-verification-skill
+    skills "$HOME/.agents/skills" no-comments
+    skills "$HOME/.pi/agent/skills" unslop ponytail-review
+    fx check
+    ok
+}
+
+test_check_shows_pi_only_when_it_is_on_path() {
+    only_on_path claude gh
+    fx check
+    has "$(head -1 <<<"$OUT")" claude
+    lacks "$(head -1 <<<"$OUT")" " pi"
+    only_on_path gh
+    fx check
+    has "$OUT" "none of claude, codex and pi is on PATH, so all are shown"
+    has "$OUT" "claude    codex     pi"
+}
+
+test_check_says_pi_reads_the_codex_verify_folder() {
+    skills "$REPO/.claude/skills" verify-app
+    fx check
+    has "$OUT" "Codex and pi read .agents/skills; copy it there too"
+    lacks "$OUT" "Claude Code reads only"
+}
+
 ## run
 
 ORIGINAL_PATH=$PATH

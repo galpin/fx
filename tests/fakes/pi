@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# A stand-in for an agent's command: records its arguments, one per file, in $FX_STATE/agent.
+mkdir -p "$FX_STATE/agent"
+i=0
+for a in "$@"; do printf '%s' "$a" >"$FX_STATE/agent/$i"; i=$((i + 1)); done

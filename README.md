@@ -80,7 +80,7 @@ pi install git:github.com/DietrichGebert/ponytail
 
 In each repository, choose pi when `openspec init` asks for your tools, or run `openspec init --tools pi`, so pi gets OpenSpec's skills.
 
-`pi update --extensions` picks up new commits. `fx:check` doesn't look for pstack's or ponytail's skills in pi yet. pi has no tool for asking you questions, so the skills ask in chat.
+`pi update --extensions` picks up new commits. pi has no tool for asking you questions, so the skills ask in chat.
 
 ### In each repository
 

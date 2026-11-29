@@ -1,6 +1,6 @@
 ---
 name: check
-description: "Check whether Claude Code and Codex have the skills fx needs, and whether the tools fx runs are installed. Use when the person asks what fx needs or whether it is set up."
+description: "Check whether Claude Code, Codex and pi have the skills fx needs, and whether the tools fx runs are installed. Use when the person asks what fx needs or whether it is set up."
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 ---
 

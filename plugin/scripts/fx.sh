@@ -618,6 +618,7 @@ skill_dirs() {
     case "$1" in
     claude) printf '%s\n' "$root/.claude/skills" "$HOME/.claude/skills" ;;
     codex) printf '%s\n' "$root/.agents/skills" "$HOME/.agents/skills" /etc/codex/skills ;;
+    pi) printf '%s\n' "$root/.pi/skills" "$root/.agents/skills" "$HOME/.pi/agent/skills" "$HOME/.agents/skills" ;;
     esac
 }
 
@@ -625,6 +626,7 @@ plugin_dirs() {
     case "$1" in
     claude) printf '%s\n' "$HOME/.claude/plugins" ;;
     codex) printf '%s\n' "$HOME/.codex" ;;
+    pi) printf '%s\n' "$HOME/.pi/agent/git" "$HOME/.pi/agent/npm" ;;
     esac
 }
 
@@ -642,12 +644,12 @@ sees_skill() {
 
 check() {
     local agents=() agent entry name from row missing=
-    for agent in claude codex; do
+    for agent in claude codex pi; do
         command -v "$agent" >/dev/null && agents+=("$agent")
     done
     if ((${#agents[@]} == 0)); then
-        agents=(claude codex)
-        printf 'neither claude nor codex is on PATH, so both are shown\n\n'
+        agents=(claude codex pi)
+        printf 'none of claude, codex and pi is on PATH, so all are shown\n\n'
     fi
 
     printf '%-28s %-10s' SKILL FROM
@@ -677,7 +679,7 @@ check() {
     else
         printf '%s\n' "${verify[*]}"
         [[ ${verify[*]} == *.claude/skills/* ]] || printf '  Claude Code reads only .claude/skills; copy it there too\n'
-        [[ ${verify[*]} == *.agents/skills/* ]] || printf '  Codex reads only .agents/skills; copy it there too\n'
+        [[ ${verify[*]} == *.agents/skills/* ]] || printf '  Codex and pi read .agents/skills; copy it there too\n'
     fi
 
     printf '\ntools:\n'
