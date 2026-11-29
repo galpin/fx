@@ -496,6 +496,12 @@ test_issues_outside_herdr_shows_each_change() {
     has "$(grep '^16 ' <<<"$OUT")" "needs you: fx:triage 16"
 }
 
+test_issues_shows_full_titles() {
+    issue 12 "A title well over forty characters long, kept whole to its end"
+    fx issues
+    ok && has "$(grep '^12 ' <<<"$OUT")" "A title well over forty characters long, kept whole to its end"
+}
+
 test_issues_inside_herdr_shows_agent_states() {
     issue 12 "Typo" bug "fx: building"
     git -C "$REPO" config fx.herdrSpace sp1

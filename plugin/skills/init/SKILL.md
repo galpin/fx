@@ -6,7 +6,7 @@ allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 
 # Set up fx here
 
-fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in this plugin's folder, two folders above this skill's folder. Run it with bash, by its full path: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh"` in Claude Code, which fills in that folder. If `${CLAUDE_PLUGIN_ROOT}` appears here as written, your agent doesn't fill it in: work the path out from this skill's folder instead. The script's errors say what to do next; show them to the person.
+fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in this plugin's folder, two folders above this skill's folder. Run it with bash, by its full path: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh"` in Claude Code, which fills in that folder. If `${CLAUDE_PLUGIN_ROOT}` appears here as written, your agent doesn't fill it in: work the path out from this skill's folder instead. The script's errors say what to do next; show them to the person. Answer the person in Markdown, with a Markdown table for anything that is a table.
 
 Create the labels fx uses that the repository lacks on GitHub, then check what else fx needs:
 
@@ -18,4 +18,4 @@ bash fx.sh init
 bash fx.sh check
 ```
 
-Show the person both outputs as they are. For anything `check` reports missing, give them the install line from galpin/factory's README.
+Show the person both outputs in Markdown, the skills `check` lists as a Markdown table. For anything `check` reports missing, give them the install line from galpin/factory's README.

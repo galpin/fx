@@ -8,6 +8,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 - `fx:check` shows a `pi` column when pi is on PATH, saying whether pi has each skill fx needs.
 
+### Changed
+
+- fx's skills answer in Markdown, with Markdown tables for `fx:issues` and `fx:check`, and `fx:issues` shows full titles, in its last column.
+
 ## 0.3.0 - 2026-11-28
 
 ### Added

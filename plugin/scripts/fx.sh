@@ -838,7 +838,7 @@ issues() {
 
     local width=8
     [[ $column == CHANGE ]] && width=20
-    printf "%-6s %-13s %-15s %-${width}s %-42s %s\n" "#" KIND STAGE "$column" TITLE NEXT
+    printf "%-6s %-13s %-15s %-${width}s %-48s %s\n" "#" KIND STAGE "$column" NEXT TITLE
     local stage needs_you triaged title s pr
     # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
     while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
@@ -847,9 +847,8 @@ issues() {
         [[ $s == - ]] && s=running
         text=$(lookup "$table" "$n" 3)
         pr=${text#draft }
-        ((${#title} <= 40)) || title="${title:0:37}..."
-        printf "%-6s %-13s %-15s %-${width}s %-42s %s\n" "$n" "$kind" "$stage" "$text" "$title" \
-            "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")"
+        printf "%-6s %-13s %-15s %-${width}s %-48s %s\n" "$n" "$kind" "$stage" "$text" \
+            "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")" "$title"
     done <<<"$rows"
 
     if [[ $column == AGENT ]]; then
