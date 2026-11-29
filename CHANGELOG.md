@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `fx:check` shows a `pi` column when pi is on PATH, saying whether pi has each skill fx needs.
+
 ## 0.3.0 - 2026-11-28
 
 ### Added
