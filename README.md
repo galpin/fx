@@ -93,6 +93,16 @@ openspec init
 
 Then, in your agent, run `fx:init` to create fx's labels on GitHub, and `fx:check` to see that nothing is missing.
 
+To change the sections triage writes for a kind of issue, commit `.fx/triage-issue.md` with a table like fx's in [triage-issue.md](plugin/skills/triage/references/triage-issue.md):
+
+```markdown
+| Kind | Sections |
+| --- | --- |
+| feature | Summary, Outcome, Acceptance, Out of scope |
+```
+
+A kind you leave out keeps fx's sections. Only the sections change: the kinds, the `<!-- fx:issue v1 <kind> -->` marker, the triage comment, and the `spec` and `human` rules stay fx's.
+
 Last, ask your agent to run `create-verification-skill` (`/pstack:create-verification-skill` in Claude Code). It writes a `verify-<app>` skill that lets agents drive your app to prove a change works. It writes it into the folder of the agent you run it in, `.claude/skills/` or `.agents/skills/`; if you use both agents, copy it to the other folder too. `fx:check` says when it's missing from one.
 
 ### Tools

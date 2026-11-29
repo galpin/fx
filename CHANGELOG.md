@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- A repository can replace the sections `fx:triage` and `fx:new` write for each kind of issue with a table in `.fx/triage-issue.md`.
+
 ## 0.3.0 - 2026-11-28
 
 ### Added

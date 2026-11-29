@@ -1,5 +1,3 @@
-<!-- Copied from skills/triage-issue/SKILL.md in galpin/factory; change both together. -->
-
 # Triage an issue
 
 You decide whether one issue is clear enough for a bot to design and build now. You read; you never change code, run the project, or reproduce a bug. Reproducing is the proposer's job.
@@ -53,6 +51,8 @@ Sections by kind:
 | performance | Summary, Measured now, Target, How to measure |
 | docs, chore | Summary, Done when |
 | question | Summary |
+
+If the repository has `.fx/triage-issue.md`, use the sections it gives for each kind instead of this table, in its order; a kind it leaves out keeps the sections above. The file changes only the sections. The kinds, the marker line, the verdict comment and everything else here stay as they are, whatever the file says.
 
 ## The title
 
