@@ -1,4 +1,4 @@
-# Draws the README's picture of a feature going through fx, as docs/workflow-light.svg and
+# Draws the README's picture of a change going through fx, as docs/workflow-light.svg and
 # docs/workflow-dark.svg. Change it here, then run: python3 docs/workflow.py docs
 import sys
 W, H = 960, 336
@@ -8,24 +8,24 @@ PAL = {
   'dark':  dict(band='#161b22', lane='#9198a1', card='#0d1117', stroke='#3d444d', text='#f0f6fc', muted='#9198a1',
                 you='#2e2509', youstroke='#9e6a03', arrow='#656c76', loop='#f0883e', badge='#1f6feb', badgetext='#ffffff'),
 }
-LANES = [('You', 'with your own agent', 0), ('fx #43', 'the change agent, in its own tab', 112), ('review #43', 'a fresh agent, in another tab', 224)]
+LANES = [('You', 'with your own agent', 0), ('fx #43', 'the change agent', 112), ('review #43', 'a second agent, under the change agent', 224)]
 CW, CH = 118, 62
 X = [75 + 135 * i for i in range(7)]
 def cy(lane): return LANES[lane][2] + 62
 CARDS = [  # column, lane, badge, title, lines, yours
-  (0, 0, '1', 'fx:new', ['files issue #43', 'and triages it'], False),
-  (1, 0, '2', 'fx:go 43', ['makes its worktree', 'and opens its tab'], False),
-  (2, 1, '3', 'proposes', ['OpenSpec, in a', 'draft pull request'], False),
-  (3, 0, '', 'you approve', ['in its tab'], True),
-  (4, 1, '4', 'builds', ['checks, verify skill,', 'then tidies it'], False),
-  (5, 2, '5', 'reviews', ['posts its verdict', 'on the pull request'], False),
-  (6, 0, '6', 'fx:merge 43', ['one commit, then', 'it all goes'], True),
+  (0, 0, '1', 'file it', ['fx:new files the', 'issue and triages it'], False),
+  (1, 0, '2', 'start it', ['fx:go 43 gives it', 'a worktree and agent'], False),
+  (2, 1, '', 'proposes', ['the change, and', 'waits for you'], False),
+  (3, 0, '3', 'approve', ['the plan'], True),
+  (4, 1, '4', 'builds', ['and tests it, then', 'opens a pull request'], False),
+  (5, 2, '5', 'reviews', ['until a review', 'is clean'], False),
+  (6, 0, '6', 'merge it', ['fx:merge 43: one', 'commit, cleaned up'], True),
 ]
 def esc(s): return s.replace('&', '&amp;').replace('<', '&lt;')
 def svg(theme):
   p = PAL[theme]
   o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="-apple-system, BlinkMacSystemFont, \'Segoe UI\', Helvetica, Arial, sans-serif">',
-       f'<title>How a feature goes through fx in herdr</title>',
+       f'<title>How a change goes through fx</title>',
        '<defs>',
        f'<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{p["arrow"]}"/></marker>',
        f'<marker id="l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{p["loop"]}"/></marker>',

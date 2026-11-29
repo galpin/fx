@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="336" viewBox="0 0 960 336" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-<title>How a feature goes through fx in herdr</title>
+<title>How a change goes through fx</title>
 <defs>
 <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#656c76"/></marker>
 <marker id="l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0883e"/></marker>
@@ -7,9 +7,9 @@
 <rect x="0" y="0" width="960" height="104" rx="10" fill="#161b22"/>
 <text x="14" y="20" font-size="12" font-weight="600" fill="#9198a1">You<tspan font-weight="400" dx="6">with your own agent</tspan></text>
 <rect x="0" y="112" width="960" height="104" rx="10" fill="#161b22"/>
-<text x="14" y="132" font-size="12" font-weight="600" fill="#9198a1">fx #43<tspan font-weight="400" dx="6">the change agent, in its own tab</tspan></text>
+<text x="14" y="132" font-size="12" font-weight="600" fill="#9198a1">fx #43<tspan font-weight="400" dx="6">the change agent</tspan></text>
 <rect x="0" y="224" width="960" height="104" rx="10" fill="#161b22"/>
-<text x="14" y="244" font-size="12" font-weight="600" fill="#9198a1">review #43<tspan font-weight="400" dx="6">a fresh agent, in another tab</tspan></text>
+<text x="14" y="244" font-size="12" font-weight="600" fill="#9198a1">review #43<tspan font-weight="400" dx="6">a second agent, under the change agent</tspan></text>
 <path d="M134.0,62 L149.0,62" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M210,93.0 C210,118.0 315.5,118.0 315.5,141.0" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M374.5,143.0 C374.5,118.0 450.5,118.0 450.5,95.0" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#a)"/>
@@ -22,40 +22,40 @@
 <rect x="16.0" y="31.0" width="118" height="62" rx="8" fill="#0d1117" stroke="#3d444d"/>
 <circle cx="33.0" cy="48.0" r="8.5" fill="#1f6feb"/>
 <text x="33.0" y="52.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
-<text x="47.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">fx:new</text>
-<text x="26.0" y="70.0" font-size="11" fill="#9198a1">files issue #43</text>
-<text x="26.0" y="84.0" font-size="11" fill="#9198a1">and triages it</text>
+<text x="47.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">file it</text>
+<text x="26.0" y="70.0" font-size="11" fill="#9198a1">fx:new files the</text>
+<text x="26.0" y="84.0" font-size="11" fill="#9198a1">issue and triages it</text>
 <rect x="151.0" y="31.0" width="118" height="62" rx="8" fill="#0d1117" stroke="#3d444d"/>
 <circle cx="168.0" cy="48.0" r="8.5" fill="#1f6feb"/>
 <text x="168.0" y="52.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
-<text x="182.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">fx:go 43</text>
-<text x="161.0" y="70.0" font-size="11" fill="#9198a1">makes its worktree</text>
-<text x="161.0" y="84.0" font-size="11" fill="#9198a1">and opens its tab</text>
+<text x="182.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">start it</text>
+<text x="161.0" y="70.0" font-size="11" fill="#9198a1">fx:go 43 gives it</text>
+<text x="161.0" y="84.0" font-size="11" fill="#9198a1">a worktree and agent</text>
 <rect x="286.0" y="143.0" width="118" height="62" rx="8" fill="#0d1117" stroke="#3d444d"/>
-<circle cx="303.0" cy="160.0" r="8.5" fill="#1f6feb"/>
-<text x="303.0" y="164.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
-<text x="317.0" y="164.5" font-size="12.5" font-weight="600" fill="#f0f6fc">proposes</text>
-<text x="296.0" y="182.0" font-size="11" fill="#9198a1">OpenSpec, in a</text>
-<text x="296.0" y="196.0" font-size="11" fill="#9198a1">draft pull request</text>
+<text x="296.0" y="164.5" font-size="12.5" font-weight="600" fill="#f0f6fc">proposes</text>
+<text x="296.0" y="182.0" font-size="11" fill="#9198a1">the change, and</text>
+<text x="296.0" y="196.0" font-size="11" fill="#9198a1">waits for you</text>
 <rect x="421.0" y="31.0" width="118" height="62" rx="8" fill="#2e2509" stroke="#9e6a03"/>
-<text x="431.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">you approve</text>
-<text x="431.0" y="70.0" font-size="11" fill="#9198a1">in its tab</text>
+<circle cx="438.0" cy="48.0" r="8.5" fill="#1f6feb"/>
+<text x="438.0" y="52.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="452.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">approve</text>
+<text x="431.0" y="70.0" font-size="11" fill="#9198a1">the plan</text>
 <rect x="556.0" y="143.0" width="118" height="62" rx="8" fill="#0d1117" stroke="#3d444d"/>
 <circle cx="573.0" cy="160.0" r="8.5" fill="#1f6feb"/>
 <text x="573.0" y="164.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
 <text x="587.0" y="164.5" font-size="12.5" font-weight="600" fill="#f0f6fc">builds</text>
-<text x="566.0" y="182.0" font-size="11" fill="#9198a1">checks, verify skill,</text>
-<text x="566.0" y="196.0" font-size="11" fill="#9198a1">then tidies it</text>
+<text x="566.0" y="182.0" font-size="11" fill="#9198a1">and tests it, then</text>
+<text x="566.0" y="196.0" font-size="11" fill="#9198a1">opens a pull request</text>
 <rect x="691.0" y="255.0" width="118" height="62" rx="8" fill="#0d1117" stroke="#3d444d"/>
 <circle cx="708.0" cy="272.0" r="8.5" fill="#1f6feb"/>
 <text x="708.0" y="276.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
 <text x="722.0" y="276.5" font-size="12.5" font-weight="600" fill="#f0f6fc">reviews</text>
-<text x="701.0" y="294.0" font-size="11" fill="#9198a1">posts its verdict</text>
-<text x="701.0" y="308.0" font-size="11" fill="#9198a1">on the pull request</text>
+<text x="701.0" y="294.0" font-size="11" fill="#9198a1">until a review</text>
+<text x="701.0" y="308.0" font-size="11" fill="#9198a1">is clean</text>
 <rect x="826.0" y="31.0" width="118" height="62" rx="8" fill="#2e2509" stroke="#9e6a03"/>
 <circle cx="843.0" cy="48.0" r="8.5" fill="#1f6feb"/>
 <text x="843.0" y="52.0" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
-<text x="857.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">fx:merge 43</text>
-<text x="836.0" y="70.0" font-size="11" fill="#9198a1">one commit, then</text>
-<text x="836.0" y="84.0" font-size="11" fill="#9198a1">it all goes</text>
+<text x="857.0" y="52.5" font-size="12.5" font-weight="600" fill="#f0f6fc">merge it</text>
+<text x="836.0" y="70.0" font-size="11" fill="#9198a1">fx:merge 43: one</text>
+<text x="836.0" y="84.0" font-size="11" fill="#9198a1">commit, cleaned up</text>
 </svg>
