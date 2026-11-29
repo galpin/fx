@@ -4,21 +4,23 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.4.0 - 2026-11-29
+
 ### Added
 
 - `fx:check` shows a `pi` column when pi is on PATH, saying whether pi has each skill fx needs.
-- `fx:check` warns when pi lacks `rpiv-ask-user-question` or `pi-herdr-ask-user-bridge`, without which a pi agent waiting on a question doesn't show as blocked in herdr.
+- `fx:check` warns when pi lacks `rpiv-ask-user-question` or `pi-herdr-ask-user-bridge`. Without them, a pi agent waiting on a question doesn't show as blocked in herdr.
 - Triage, the change agent and the reviewer download an issue's attachments, such as screenshots, with `gh api` and look at them, in private repositories too.
 
 ### Changed
 
+- The repository is now galpin/fx, and its marketplace is `fx`: reinstall with `/plugin marketplace add galpin/fx` and `/plugin install fx@fx`, or as the README says for Codex and pi. Worktrees move from `~/.factory` to `~/.fx`, and `FX_HOME` replaces `FACTORY_HOME`, so merge or drop open changes before upgrading.
 - OpenSpec is optional: fx uses it only in a repository with an `openspec` folder. Without one, the change agent builds without a proposal, triage and review write `spec: n/a`, and `fx:check` doesn't need OpenSpec.
 - fx's skills answer in Markdown, with Markdown tables for `fx:issues` and `fx:check`, and `fx:issues` shows full titles, in its last column.
-- fx is now galpin/fx, and its marketplace is `fx`: reinstall with `/plugin marketplace add galpin/fx` and `/plugin install fx@fx`, or as the README says for Codex and pi. Worktrees move from `~/.factory` to `~/.fx`, and `FX_HOME` replaces `FACTORY_HOME`, so merge or drop open changes before upgrading.
 
 ### Fixed
 
-- fx finds an issue's agents in herdr by their labels, not by name, so two repositories whose names match, such as `galpin/factory` and `someone/factory`, no longer share agents. Agents started by an older fx aren't found; close them in herdr and run `fx:go` again.
+- fx finds an issue's agents in herdr by their labels, not by name, so two repositories with matching names, such as `galpin/factory` and `someone/factory`, no longer share agents. fx can't find agents started by an older version; close them in herdr and run `fx:go` again.
 
 ## 0.3.0 - 2026-11-28
 
