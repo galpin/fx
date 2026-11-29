@@ -100,6 +100,9 @@ To change the sections triage writes for a kind of issue, such as giving bugs a 
 | --- | --- |
 | bug | Summary, Steps to reproduce, Expected, Actual, Severity, Evidence |
 | feature | Summary, Outcome, Acceptance, Out of scope |
+| performance | Summary, Measured now, Target, How to measure, Hardware |
+| docs, chore | Summary, Why, Done when |
+| question | Summary, Context |
 ```
 
 A kind you leave out keeps fx's sections. Only the sections change: the kinds, the `<!-- fx:issue v1 <kind> -->` marker, the triage comment, and the `spec` and `human` rules stay fx's.
