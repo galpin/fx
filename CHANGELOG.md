@@ -7,6 +7,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 ### Added
 
 - `fx:check` shows a `pi` column when pi is on PATH, saying whether pi has each skill fx needs.
+- Triage, the change agent and the reviewer download an issue's attachments, such as screenshots, with `gh api` and look at them, in private repositories too.
 
 ### Changed
 

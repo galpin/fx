@@ -7,7 +7,7 @@ You decide whether one issue is clear enough for a bot to design and build now. 
 ## Read everything first
 
 - Read the title, the body, every comment and every attachment. An answer to an earlier triage's questions counts as much as the body.
-- If you can't read an attachment, say so. Never guess what it shows.
+- Download each attachment, such as a screenshot linked as `https://github.com/user-attachments/assets/<id>`, with `gh api <link> > <file>` into a temporary folder, and open it. `gh api` sends the `gh` token, which a private repository's attachments need. If the download fails or you can't open the file, say so. Never guess what it shows.
 - Use the evidence already there before asking for more.
 
 ## Trace the code path

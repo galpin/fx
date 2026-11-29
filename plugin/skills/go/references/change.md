@@ -10,7 +10,7 @@ Your first message gives the issue, your branch, the base branch, and the path o
 
 - If the branch already has commits, read `git log <base>..HEAD` and `git status`, and carry on from where they leave off. If its pull request has an fx review newer than your last commit, go straight to "After a review".
 - Read `AGENTS.md` (or `CLAUDE.md`) and follow it, including how this project checks a change.
-- Read the issue again with its latest comments: `gh issue view <issue> --comments`.
+- Read the issue again with its latest comments: `gh issue view <issue> --comments`. Download its attachments, such as screenshots, with `gh api <link> > <file>` into a temporary folder, and open them. `gh api` sends the `gh` token, which a private repository's attachments need.
 
 ## 2. Propose, unless triage said `spec: no` or this is a yolo change
 
