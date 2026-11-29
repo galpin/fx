@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A stand-in for herdr-core's hc: each terminal is a file in $FX_STATE/hc holding its state
-# (running or finished), with its status, if any, in <name>.status. Calls go to $FX_STATE/hc.log.
+# (running or finished), with its status, if any, in <name>.status. A terminal's address is its
+# name, or t<n> when it has none. Calls go to $FX_STATE/hc.log.
 set -euo pipefail
 T=$FX_STATE/hc
 mkdir -p "$T"
@@ -12,7 +13,8 @@ get)
     [[ -f $T/$2 ]] || exit 1
     st=null
     [[ ! -f $T/$2.status ]] || st="{\"app\":\"claude-code\",\"state\":\"$(cat "$T/$2.status")\"}"
-    printf '{"name":"%s","state":"%s","status":%s,"labels":{%s}}\n' "$2" "$(sed 's/running/live/' "$T/$2")" "$st" \
+    printf '{"address":"%s","cwd":"%s","state":"%s","status":%s,"labels":{%s}}\n' "$2" \
+        "$(sed -n 's/^--cwd //p' "$T/$2.flags" 2>/dev/null)" "$(sed 's/running/live/' "$T/$2")" "$st" \
         "$(sed -n 's/^--label \([^=]*\)=\(.*\)$/"\1":"\2"/p' "$T/$2.flags" 2>/dev/null | paste -sd, -)"
     ;;
 rm) [[ $(cat "$T/$2" 2>/dev/null) == finished ]] && rm "$T/$2" "$T/$2".* 2>/dev/null; [[ ! -f $T/$2 ]] ;;
@@ -30,16 +32,29 @@ run)
         *) shift ;;
         esac
     done
+    [[ -n $name ]] || name=t$(find "$T" -type f | wc -l | tr -d ' ')
     echo running >"$T/$name"
     mv "$T/.pending" "$T/$name.flags"
     printf '%s\n' ${argv[@]+"${argv[@]}"} >"$T/$name.argv"
+    printf '{"address":"%s"}\n' "$name"
     ;;
 ls)
+    shift
+    all='' want=()
+    while (($#)); do
+        case "$1" in
+        --all) all=1; shift ;;
+        --label) want+=("--label $2"); shift 2 ;;
+        *) shift ;;
+        esac
+    done
     for f in "$T"/*; do
         n=$(basename "$f")
         [[ -f $f && $n != *.* ]] || continue
-        jq -n --arg n "$n" --arg s "$(cat "$f")" --arg st "$(cat "$f.status" 2>/dev/null)" '{name: $n, state: $s, status: (if $st == "" then null else {state: $st} end)}'
-    done | jq -s '{terminals: ., hidden_finished: 0, machines: []}'
+        [[ -n $all || $(cat "$f") == running ]] || continue
+        for w in ${want[@]+"${want[@]}"}; do grep -qxF -- "$w" "$f.flags" 2>/dev/null || continue 2; done
+        jq -n --arg n "$n" --arg s "$(cat "$f")" --arg st "$(cat "$f.status" 2>/dev/null)" '{address: $n, state: $s, status: (if $st == "" then null else {state: $st} end)}'
+    done | jq -cs '{terminals: ., hidden_finished: 0, machines: []}'
     ;;
 *) echo "the fake hc doesn't know: $*" >&2; exit 1 ;;
 esac

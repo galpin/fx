@@ -19,7 +19,7 @@ It prints every open issue, newest first, with its kind and `fx:` stage, a colum
 
 Show the person the table as a Markdown table. Under it, list what needs them, most urgent first:
 
-1. **Blocked agents,** in the AGENT column. Read the end of each one's screen with `hc read <terminal> --lines 40` and say in one line what it is waiting for. The line under the table names the terminals, such as `factory-47` for #47.
+1. **Blocked agents,** in the AGENT column. Read the end of each one's screen with `hc read <terminal> --lines 40` and say in one line what it is waiting for. The line under the table names each agent's terminal, such as `#47 t4b`.
 2. **Agents that are done or idle,** with what each says it did, read the same way, or, in the CHANGE column, **pull requests** waiting for them.
 3. **Everything else whose next step starts with `needs you`.**
 

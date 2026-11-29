@@ -291,6 +291,38 @@ test_reviewed_clean_tells_the_change_agent() {
     has "$(cat "$FX_STATE/hc/repo-12.inbox")" "merge it with fx:merge 12"
 }
 
+test_another_repositorys_agent_of_the_same_name_is_left_alone() {
+    issue 12 "Typo" bug "fx: building"
+    git -C "$REPO" config fx.herdrSpace sp1
+    mkdir -p "$FX_STATE/hc" && echo running >"$FX_STATE/hc/repo-12"
+    printf -- '--label %s\n' fx.repo=someone/repo fx.issue=12 fx.role=change >"$FX_STATE/hc/repo-12.flags"
+    HC_TERMINAL_ID=t1 fx go 12
+    ok && has "$OUT" "fx #12 started in a new herdr tab"
+    local mine
+    mine=$(sed -n 's/^  terminal: //p' <<<"$OUT")
+    [[ -n $mine && $mine != repo-12 ]] || fail "started as $mine"
+    lacks "$(cat "$FX_STATE/hc/$mine.flags")" "--name"
+    pr 7 "$(branch 12)"
+    echo "**fx review: 1 finding**" >"$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review"
+    ok && has "$OUT" "told $mine"
+    [[ ! -f $FX_STATE/hc/repo-12.inbox ]] || fail "told the other repository's agent"
+    HC_TERMINAL_ID=t1 fx drop 12
+    ok && has "$OUT" "stopped $mine" && lacks "$OUT" "repo-12"
+    is "$(cat "$FX_STATE/hc/repo-12")" running
+}
+
+test_go_refuses_beside_its_agent_from_an_older_fx() {
+    issue 12 "Typo" bug "fx: building"
+    fx go 12
+    git -C "$REPO" config fx.herdrSpace sp1
+    echo running >"$FX_STATE/hc/repo-12"
+    printf -- '--cwd %s\n--label fx.issue=12\n' "$(worktree_of "$(branch 12)")" >"$FX_STATE/hc/repo-12.flags"
+    HC_TERMINAL_ID=t1 fx go 12
+    refused "repo-12, started by an older fx, is still running"
+    is "$(find "$FX_STATE/hc" -name '*.argv' | wc -l | tr -d ' ')" 0
+}
+
 ## merge
 
 ready_to_merge() { # a change with a proposal, pushed, with a clean review of its head
@@ -511,6 +543,7 @@ test_issues_inside_herdr_shows_agent_states() {
     ok && has "$OUT" AGENT
     has "$(grep '^12 ' <<<"$OUT")" "blocked"
     has "$(grep '^12 ' <<<"$OUT")" "needs you: answer in its tab"
+    has "$OUT" "agents' terminals: #12 repo-12"
 }
 
 test_open_uses_the_worktree_issue_and_falls_back_to_the_address() {

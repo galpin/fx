@@ -39,8 +39,8 @@ worktree() {
     printf '%s/%s__%s/worktrees/%s' "${FACTORY_HOME:-$HOME/.factory}" "$REPO_OWNER" "$REPO_NAME" "$1"
 }
 
-# hc names are global to the machine, so the repository's name keeps two projects' #12 apart. A
-# name is at most 32 characters, which leaves room for a review's -rv.
+# The name an agent's terminal shows in herdr. hc names are global to the machine, so fx finds
+# agents by label, with agent_of. A name is at most 32 characters, which leaves room for -rv.
 terminal() {
     repo_name
     local name
@@ -50,6 +50,22 @@ terminal() {
 
 review_terminal() {
     printf '%s-rv' "$(terminal "$1")"
+}
+
+repo_label() {
+    repo_name
+    printf '%s/%s' "$REPO_OWNER" "$REPO_NAME" | tr '[:upper:]' '[:lower:]'
+}
+
+address() {
+    grep -o '"address":"[^"]*"' | head -n 1 | cut -d'"' -f4
+}
+
+# The address of #n's change or review agent in hc, live before finished, or nothing.
+agent_of() { # agent_of <issue> change|review
+    command -v hc >/dev/null || return 0
+    local labels=(--label "fx.repo=$(repo_label)" --label "fx.issue=$1" --label "fx.role=$2")
+    { hc ls --json "${labels[@]}"; hc ls --all --json "${labels[@]}"; } 2>/dev/null | address || true
 }
 
 branch_of() {
@@ -242,7 +258,7 @@ shell_word() {
 
 # Outside herdr the first prompt goes in a file of the worktree's own git folder, where it is never committed.
 start_agent() {
-    local n=$1 term=$2 name=$3 wt=$4 text=$5 agent=$6 file=$7 parent=${8:-} words word how
+    local n=$1 role=$2 term=$3 name=$4 wt=$5 text=$6 agent=$7 file=$8 parent=${9:-} words word how
     read -ra words <<<"$(launch_template "$agent")"
     how=$(launcher)
     if [[ $how == herdr ]]; then
@@ -252,6 +268,15 @@ start_agent() {
             word=${word//"{prompt}"/"$text"}
             argv+=("$word")
         done
+        local named=(--name "$term") holder
+        holder=$(hc get "$term" --json 2>/dev/null || true)
+        # hc keeps names unique among live terminals, and another repository's agent may hold this
+        # one. A holder in this worktree without fx.repo is this issue's agent, from an older fx.
+        if [[ $holder == *'"state":"live"'* ]]; then
+            [[ $holder == *'"fx.repo"'* || $holder != *"\"cwd\":\"$(native "$wt")\""* ]] ||
+                die "$term, started by an older fx, is still running in $wt; close it in herdr, then run this again"
+            named=()
+        fi
         if [[ -n $parent && $(hc get "$parent" --json 2>/dev/null) == *'"state":"live"'* ]]; then
             place=(--parent "$parent" --outlive-parent --no-notify)
             where="in herdr under $parent"
@@ -260,8 +285,9 @@ start_agent() {
             place=(--no-parent --label "herdr.space=$(herdr_space)" --label "herdr.tab=tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')")
             where="in a new herdr tab"
         fi
-        hc run --bg --keep "${place[@]}" --name "$term" --cwd "$(native "$wt")" \
-            --label "fx.issue=$n" --label "fx.agent=$agent" --label "fx.from=${HC_TERMINAL_ID:-}" -- "${argv[@]}" >/dev/null
+        term=$(hc run --bg --keep --json "${place[@]}" ${named[@]+"${named[@]}"} --cwd "$(native "$wt")" \
+            --label "fx.repo=$(repo_label)" --label "fx.issue=$n" --label "fx.role=$role" \
+            --label "fx.agent=$agent" --label "fx.from=${HC_TERMINAL_ID:-}" -- "${argv[@]}" | address)
         printf '%s started %s\n  agent:    %s\n  terminal: %s\n' "$name" "$where" "$agent" "$term"
         return
     fi
@@ -285,15 +311,15 @@ herdr_space() {
     printf '%s' "$space"
 }
 
-# Succeeds when an agent can be started as `term`: outside herdr always; in herdr when the agent's
-# command is there, a space is set, and no agent of that name is running.
+# Succeeds when an agent can be started in place of `term`, the previous agent's address or empty:
+# outside herdr always; in herdr when the agent's command is there, a space is set, and `term` has finished.
 ready_to_start() {
     local term=$1 agent=$2 words
     [[ $(launcher) == herdr ]] || return 0
     read -ra words <<<"$(launch_template "$agent")"
     command -v "${words[0]}" >/dev/null || die "'${words[0]}', the command that starts $agent, is not installed or not on PATH"
     herdr_space >/dev/null
-    if hc get "$term" >/dev/null 2>&1; then
+    if [[ -n $term ]]; then
         # rm removes only a finished terminal, so a failure means the agent is still there.
         hc rm "$term" >/dev/null 2>&1 || return 1
     fi
@@ -313,7 +339,7 @@ go() {
     esac
 
     local term
-    term=$(terminal "$n")
+    term=$(agent_of "$n" change)
     if ! ready_to_start "$term" "$agent"; then
         printf '#%s is already running in herdr as %s\n' "$n" "$term"
         return
@@ -339,7 +365,7 @@ go() {
         gh issue edit "$n" --add-label "fx: yolo" >/dev/null || die "could not label #$n 'fx: yolo'; if the label is missing, run fx:init"
     fi
     printf '#%s has its worktree%s\n  branch:   %s\n  worktree: %s\n' "$n" "${yolo:+, as a yolo change: no proposal}" "$branch" "$wt"
-    start_agent "$n" "$term" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo")" "$agent" fx-prompt.md
+    start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo")" "$agent" fx-prompt.md
 }
 
 # The open pull request of #n's branch, or nothing.
@@ -358,9 +384,9 @@ review() {
     [[ -n $pr ]] || die "#$n's branch has no open pull request for the review to go on; push $branch and open a draft one"
     [[ -z $(git -C "$wt" status --porcelain) ]] || die "#$n's worktree has uncommitted changes; commit them, so the review sees what will merge"
     base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
-    term=$(review_terminal "$n")
+    term=$(agent_of "$n" review)
     local reviewer='' idle='"status":\{[^}]*"state":"done"'
-    [[ $(launcher) != herdr ]] || reviewer=$(hc get "$term" --json 2>/dev/null || true)
+    [[ $(launcher) != herdr || -z $term ]] || reviewer=$(hc get "$term" --json 2>/dev/null || true)
     # A reviewer that has handed in its review stays open, idle, so it reviews the new commit itself.
     if [[ $reviewer == *'"state":"live"'* && $reviewer == *"\"fx.agent\":\"$agent\""* && $reviewer =~ $idle ]]; then
         local head last
@@ -375,7 +401,7 @@ review() {
         printf '#%s is already being reviewed in herdr as %s\n' "$n" "$term"
         return
     fi
-    start_agent "$n" "$term" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr")" "$agent" fx-review-prompt.md "$(terminal "$n")"
+    start_agent "$n" review "$(review_terminal "$n")" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr")" "$agent" fx-review-prompt.md "$(agent_of "$n" change)"
 }
 
 # Posts a review on #n's pull request, marked with the commit it reviewed, and acts on its verdict.
@@ -403,8 +429,8 @@ reviewed() {
         label "$n" building
         msg="The review of #$n found things to change; it is the latest comment on pull request #$pr. Act on it as your instructions say under 'After a review'."
     fi
-    term=$(terminal "$n")
-    if [[ $(launcher) == herdr ]] && hc get "$term" >/dev/null 2>&1 && hc send "$term" "$msg" >/dev/null 2>&1; then
+    term=$(agent_of "$n" change)
+    if [[ $(launcher) == herdr && -n $term ]] && hc send "$term" "$msg" >/dev/null 2>&1; then
         printf 'told %s, #%s'"'"'s change agent\n' "$term" "$n"
     else
         printf 'tell #%s'"'"'s change agent: %s\n' "$n" "$msg"
@@ -412,8 +438,9 @@ reviewed() {
 }
 
 tell_starter() {
-    local n=$1 msg=$2 from pattern='"fx\.from":"([^"]+)"'
-    [[ $(launcher) == herdr && $(hc get "$(terminal "$n")" --json 2>/dev/null) =~ $pattern ]] || return 0
+    local n=$1 msg=$2 from term pattern='"fx\.from":"([^"]+)"'
+    term=$(agent_of "$n" change)
+    [[ $(launcher) == herdr && -n $term && $(hc get "$term" --json 2>/dev/null) =~ $pattern ]] || return 0
     from=${BASH_REMATCH[1]}
     [[ $from != "${HC_TERMINAL_ID:-}" && $(hc get "$from" --json 2>/dev/null) == *'"state":"live"'* ]] || return 0
     hc send "$from" "$msg" >/dev/null 2>&1 && printf 'told %s, which started #%s\n' "$from" "$n"
@@ -436,11 +463,7 @@ remove_change() {
     local n=$1 done=$2 branch wt inside='' terms=() t
     branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
-    if command -v hc >/dev/null; then
-        for t in "$(terminal "$n")" "$(review_terminal "$n")"; do
-            hc get "$t" >/dev/null 2>&1 && terms+=("$t")
-        done
-    fi
+    for t in $(agent_of "$n" change) $(agent_of "$n" review); do terms+=("$t"); done
     if [[ -n $wt ]]; then
         case "$(pwd -P)/" in "$(cd "$wt" && pwd -P)/"*) inside=1 ;; esac
     fi
@@ -490,13 +513,7 @@ remove_change() {
 }
 
 has_change() {
-    local t
-    [[ -n $(branch_of "$1") ]] && return 0
-    command -v hc >/dev/null || return 1
-    for t in "$(terminal "$1")" "$(review_terminal "$1")"; do
-        hc get "$t" >/dev/null 2>&1 && return 0
-    done
-    return 1
+    [[ -n $(branch_of "$1")$(agent_of "$1" change)$(agent_of "$1" review) ]]
 }
 
 drop() {
@@ -732,19 +749,16 @@ init() {
     fi
 }
 
-# Each of this repository's agents as `<issue> TAB <state>`: blocked, working, done, idle, exited,
-# or empty when hc knows no status for it.
+# Each of this repository's change agents as `<issue> TAB <address> TAB <state>`: blocked, working,
+# done, idle, exited, or empty when hc knows no status for it.
 agents() {
-    local prefix
-    prefix="$(terminal "")"
-    hc ls --all --json 2>/dev/null | jq -r --arg prefix "$prefix" '
-        (.terminals // .)[]
-        | select((.name // "") | startswith($prefix))
-        | (.name | ltrimstr($prefix)) as $n
-        | select($n | test("^[0-9]+$"))
-        | (.status | if type == "object" then (.state // .status // "") elif type == "string" then . else "" end) as $status
+    local t
+    for t in $(hc ls --all --json --label "fx.repo=$(repo_label)" --label fx.role=change 2>/dev/null | jq -r '(.terminals // .)[].address'); do
+        hc get "$t" --json 2>/dev/null | jq -r '
+        (.status | if type == "object" then (.state // .status // "") elif type == "string" then . else "" end) as $status
         | (if (.state // "") | test("finished|exited|dead"; "i") then "exited" else $status end) as $agent
-        | "\($n)\t\($agent)"'
+        | "\(.labels["fx.issue"])\t\(.address)\t\($agent)"' || true
+    done
 }
 
 # Each issue's change as `<issue> TAB <kind> TAB <description>`, from git and GitHub, for when
@@ -814,10 +828,13 @@ next_step() {
 # where its change stands in git and GitHub.
 issues() {
     # Each issue's change as a line of `<issue> TAB <state> TAB <what the column shows>`.
-    local n kind text column known=1 table
+    local n kind text column known=1 table found=''
     if [[ $(launcher) == herdr ]] && command -v jq >/dev/null; then
         column=AGENT
-        table=$(agents | while IFS=$'\t' read -r n text; do printf '%s\t%s\t%s\n' "$n" "${text:--}" "${text:-running}"; done)
+        found=$(agents)
+        table=$(while IFS=$'\t' read -r n _ text; do
+            [[ -z $n ]] || printf '%s\t%s\t%s\n' "$n" "${text:--}" "${text:-running}"
+        done <<<"$found")
     else
         column=CHANGE
         table=$(changes)
@@ -852,7 +869,7 @@ issues() {
     done <<<"$rows"
 
     if [[ $column == AGENT ]]; then
-        [[ -z $table ]] || printf '\nagents are hc terminals named %s<issue>\n' "$(terminal "")"
+        [[ -z $found ]] || printf '\nagents'"'"' terminals: %s\n' "$(awk -F'\t' '{ printf "%s#%s %s", sep, $1, $2; sep = ", " }' <<<"$found")"
     elif [[ $(launcher) == herdr ]]; then
         printf '\njq is not installed, so agents'"'"' states are not shown; install it, e.g. `winget install jqlang.jq` on Windows\n'
     fi
