@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '^(fx: )?ready$'
+pattern: '^ready$'
 flags: m
 target:
   source: file

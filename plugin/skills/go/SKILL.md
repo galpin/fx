@@ -15,9 +15,9 @@ Start each issue the person named:
 bash fx.sh go <issue>
 ```
 
-If they name an agent for it, such as "go 43 with codex", add `--agent <name>`. If they say yolo, such as "go 43, yolo", add `--yolo`: the agent skips the proposal and the wait for their approval, and goes straight to building, and the issue is labelled `fx: yolo`. The review and the merge still apply. Use it only when the person asks for it.
+If they name an agent for it, such as "go 43 with codex", add `--agent <name>`. If they say yolo, such as "go 43, yolo", add `--yolo`: the agent skips the proposal and the wait for their approval, and goes straight to building, and the issue is labelled `yolo`. The review and the merge still apply. Use it only when the person asks for it.
 
-It makes the issue's worktree and branch where fx keeps them, labels the issue `fx: building`, and then starts the agent one of two ways:
+It makes the issue's worktree and branch where fx keeps them, labels the issue `building`, and then starts the agent one of two ways:
 
 - **Inside herdr,** when this session runs in a herdr terminal, it starts the agent as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt. On an issue whose agent is still running, it says so and does nothing.
 - **Anywhere else,** it prints a command that starts the agent in the worktree, reading its first prompt from a file: a PowerShell command on Windows, a bash one elsewhere. Give the person that command exactly as printed, in a code block, and tell them to run it in a new terminal. Don't run it yourself.

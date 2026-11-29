@@ -6,7 +6,7 @@ shopt -s nullglob
 S=$FX_STATE
 printf 'gh %s\n' "$*" >>"$S/gh.log"
 
-jq_arg='' web='' body='' title='' reason='' head='' adds=() removes=() pos=()
+jq_arg='' label='' state=open name='' web='' body='' title='' reason='' head='' adds=() removes=() pos=()
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
     a=${args[i]}
@@ -22,7 +22,10 @@ for ((i = 0; i < ${#args[@]}; i++)); do
     --add-label) adds+=("${args[++i]}") ;;
     --remove-label) removes+=("${args[++i]}") ;;
     --subject) subject=${args[++i]} ;;
-    --color | --limit | --state | --repo) ((i++)) ;;
+    --label) label=${args[++i]} ;;
+    --state) state=${args[++i]} ;;
+    --name) name=${args[++i]} ;;
+    --color | --limit | --repo) ((i++)) ;;
     *) pos+=("$a") ;;
     esac
 done
@@ -31,18 +34,39 @@ answer() { if [[ -n $jq_arg ]]; then jq -r "$jq_arg"; else cat; fi; }
 issue_file() { printf '%s/issue-%s.json' "$S" "$1"; }
 pr_file() { printf '%s/pr-%s.json' "$S" "$1"; }
 update() { local f=$1; shift; jq "$@" "$f" >"$f.new" && mv "$f.new" "$f"; }
+listed() { # the issues or pull requests in the given files, filtered by --state and --label
+    cat /dev/null "$@" | jq -s --arg s "$state" --arg l "$label" '[.[] | select($s == "all" or .state == ($s | ascii_upcase)) | select($l == "" or ((.labels // []) | any(.name == $l)))]'
+}
+relabel() { # relabel <old> [new]: renames or, without a new name, removes a label everywhere
+    local f
+    for f in "$S"/issue-*.json "$S"/pr-*.json; do
+        update "$f" --arg o "$1" --arg n "${2:-}" '.labels |= ((. // []) | map(if .name == $o then (if $n == "" then empty else {name: $n} end) else . end))'
+    done
+    grep -vxF "$1" "$S/labels" >"$S/labels.new" || true
+    [[ -z ${2:-} ]] || printf '%s\n' "$2" >>"$S/labels.new"
+    mv "$S/labels.new" "$S/labels"
+}
 
 case "${pos[0]:-} ${pos[1]:-}" in
 "auth status" | "repo view") exit 0 ;;
 "label list") jq -R . "$S/labels" | jq -s 'map({name: .})' | answer ;;
 "label create") printf '%s\n' "${pos[2]}" >>"$S/labels" ;;
+"label edit")
+    lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
+    if [[ $(lower "$name") != "$(lower "${pos[2]}")" ]] && grep -qixF "$name" "$S/labels"; then
+        echo "label '$name' already exists" >&2
+        exit 1
+    fi
+    relabel "${pos[2]}" "$name"
+    ;;
+"label delete") relabel "${pos[2]}" ;;
 "issue view")
     f=$(issue_file "${pos[2]}")
     [[ -f $f ]] || { echo "no issue ${pos[2]}" >&2; exit 1; }
     if [[ -n $web ]]; then [[ -z ${FX_NO_BROWSER:-} ]]; exit; fi
     jq '. + {url: "https://github.com/o/r/issues/\(.number)"}' "$f" | answer
     ;;
-"issue list") cat /dev/null "$S"/issue-*.json | jq -s '[.[] | select(.state == "OPEN")] | sort_by(-.number)' | answer ;;
+"issue list") listed "$S"/issue-*.json | jq 'sort_by(-.number)' | answer ;;
 "issue edit")
     f=$(issue_file "${pos[2]}")
     for l in ${removes[@]+"${removes[@]}"}; do update "$f" --arg l "$l" '.labels |= map(select(.name != $l))'; done
@@ -61,7 +85,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
     ;;
 "issue comment") update "$(issue_file "${pos[2]}")" --arg b "$body" '.comments += [{author: {login: "fx"}, body: $b}]' ;;
 "pr list")
-    cat /dev/null "$S"/pr-*.json | jq -s --arg h "$head" '[.[] | select(.state == "OPEN") | select($h == "" or .headRefName == $h)]' | answer
+    listed "$S"/pr-*.json | jq --arg h "$head" '[.[] | select($h == "" or .headRefName == $h)]' | answer
     ;;
 "pr view")
     f=$(pr_file "${pos[2]}")
@@ -69,6 +93,9 @@ case "${pos[0]:-} ${pos[1]:-}" in
     jq --arg s "$sha" '. + {headRefOid: $s}' "$f" | answer
     ;;
 "pr comment") update "$(pr_file "${pos[2]}")" --arg b "$body" '.comments += [{body: $b}]' ;;
+"pr edit")
+    for l in ${adds[@]+"${adds[@]}"}; do update "$(pr_file "${pos[2]}")" --arg l "$l" '.labels = ((.labels // []) + [{name: $l}])'; done
+    ;;
 "pr ready") update "$(pr_file "${pos[2]}")" '.isDraft = false' ;;
 "pr close") update "$(pr_file "${pos[2]}")" '.state = "CLOSED"' ;;
 "pr merge")

@@ -97,16 +97,15 @@ label() {
     local n=$1 stage=$2 kind=${3:-} needs_you=${4:-} l
     if [[ $stage != none ]]; then
         contains "$stage" "${STAGES[@]}" || die "unknown stage '$stage'; one of: ${STAGES[*]}, none"
-        stage="fx: $stage"
     fi
     [[ -z $kind ]] || contains "$kind" "${KINDS[@]}" || die "unknown kind label '$kind'; one of: ${KINDS[*]}"
     local args=() have=
     while IFS= read -r l; do
-        if [[ $l == "fx: needs you" && -n $needs_you ]]; then
+        if [[ $l == "needs you" && -n $needs_you ]]; then
             have=1
-        elif [[ $l == "fx: yolo" && $stage != none ]]; then
-            continue
-        elif [[ $l == "fx: "* && $l != "$stage" ]]; then
+        elif [[ $l == "needs you" || ($l == yolo && $stage == none) ]]; then
+            args+=(--remove-label "$l")
+        elif [[ $l != "$stage" ]] && contains "$l" "${STAGES[@]}"; then
             args+=(--remove-label "$l")
         elif [[ -n $kind && $l != "$kind" ]] && contains "$l" "${KINDS[@]}"; then
             args+=(--remove-label "$l")
@@ -114,7 +113,7 @@ label() {
     done < <(gh issue view "$n" --json labels --jq '.labels[].name')
     [[ $stage == none ]] || args+=(--add-label "$stage")
     [[ -z $kind ]] || args+=(--add-label "$kind")
-    [[ -z $needs_you || -n $have ]] || args+=(--add-label "fx: needs you")
+    [[ -z $needs_you || -n $have ]] || args+=(--add-label "needs you")
     ((${#args[@]} == 0)) || gh issue edit "$n" "${args[@]}" >/dev/null ||
         die "could not set #$n's labels; if one is missing from the repository, run fx:init"
 }
@@ -334,8 +333,8 @@ go() {
     IFS=$'\t' read -r state title labels <<<"$meta"
     [[ $state == OPEN ]] || die "#$n is closed"
     case ",$labels," in
-    *",fx: parent,"*) die "#$n is a parent; start one of its sub-issues instead" ;;
-    *",fx: needs info,"*) die "#$n needs information first; run fx:triage $n to answer its questions" ;;
+    *",parent,"*) die "#$n is a parent; start one of its sub-issues instead" ;;
+    *",needs info,"*) die "#$n needs information first; run fx:triage $n to answer its questions" ;;
     esac
 
     local term
@@ -362,7 +361,7 @@ go() {
     fi
     label "$n" building
     if [[ -n $yolo ]]; then
-        gh issue edit "$n" --add-label "fx: yolo" >/dev/null || die "could not label #$n 'fx: yolo'; if the label is missing, run fx:init"
+        gh issue edit "$n" --add-label yolo >/dev/null || die "could not label #$n 'yolo'; if the label is missing, run fx:init"
     fi
     printf '#%s has its worktree%s\n  branch:   %s\n  worktree: %s\n' "$n" "${yolo:+, as a yolo change: no proposal}" "$branch" "$wt"
     start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo")" "$agent" fx-prompt.md
@@ -746,30 +745,53 @@ check() {
     [[ -z $missing ]]
 }
 
-# Creates the labels fx uses that the repository lacks, matching names in any case.
+# Creates the labels fx uses that the repository lacks, matching names in any case. First it renames an
+# earlier fx's `fx: <name>` to <name>, or merges it into an existing <name>, renamed to fx's spelling
+# since fx compares labels exactly.
 init() {
-    local have wanted entry name colour created=()
-    have=$(gh label list --limit 1000 --json name --jq '.[].name' | tr '[:upper:]' '[:lower:]') ||
+    local have wanted entry name colour old new kind numbers n created='' renamed='' merged=''
+    wanted=("needs info=d93f0b" "parent=5319e7" "ready=0e8a16" "queued=c5def5" "proposing=bfd4f2" "proposed=fef2c0"
+        "building=1d76db" "ready to merge=0e8a16" "failed=b60205" "merged=6f42c1" "needs you=e99695" "yolo=fbca04")
+    have=$(gh label list --limit 1000 --json name --jq '.[].name') ||
         die "could not read this repository's labels from GitHub"
-    wanted=(
-        "fx: needs info=d93f0b" "fx: parent=5319e7" "fx: ready=0e8a16" "fx: queued=c5def5"
-        "fx: proposing=bfd4f2" "fx: proposed=fef2c0" "fx: building=1d76db" "fx: ready to merge=0e8a16"
-        "fx: failed=b60205" "fx: merged=6f42c1" "fx: needs you=e99695" "fx: yolo=fbca04"
-    )
+    for entry in "${wanted[@]}"; do
+        name=${entry%=*}
+        old=$(grep -ixF "fx: $name" <<<"$have" | head -n 1 || true)
+        new=$(grep -ixF "$name" <<<"$have" | head -n 1 || true)
+        if [[ -n $old && -n $new ]]; then
+            # Deleted last, so running init again finishes a run that failed partway. shortcut: lists at
+            # most 1000 issues and 1000 pull requests per label; page with gh api if a repository needs more.
+            for kind in issue pr; do
+                numbers=$(gh "$kind" list --label "$old" --state all --limit 1000 --json number --jq '.[].number') ||
+                    die "could not list what is labelled '$old'; run fx:init again"
+                for n in $numbers; do
+                    gh "$kind" edit "$n" --add-label "$new" >/dev/null || die "could not label #$n '$new'; run fx:init again"
+                done
+            done
+            gh label delete "$old" --yes >/dev/null || die "could not delete the label '$old'; run fx:init again"
+            merged+="${merged:+, }$name"
+        fi
+        old=${new:-$old}
+        if [[ -n $old && $old != "$name" ]]; then
+            gh label edit "$old" --name "$name" >/dev/null || die "could not rename the label '$old' to '$name'"
+            renamed+="${renamed:+, }$name"
+            have+=$'\n'$name
+        fi
+    done
+    have=$(tr '[:upper:]' '[:lower:]' <<<"$have")
     for name in "${KINDS[@]}"; do wanted+=("$name=ededed"); done
     for entry in "${wanted[@]}"; do
         name=${entry%=*}
         colour=${entry##*=}
         if ! grep -qxF "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" <<<"$have"; then
             gh label create "$name" --color "$colour" >/dev/null || die "could not create the label '$name'"
-            created+=("$name")
+            created+="${created:+, }$name"
         fi
     done
-    if ((${#created[@]})); then
-        printf 'created labels: %s\n' "$(IFS=,; printf '%s' "${created[*]}" | sed 's/,/, /g')"
-    else
-        printf 'labels: all there\n'
-    fi
+    [[ -z $merged ]] || printf 'merged labels into existing ones: %s\n' "$merged"
+    [[ -z $renamed ]] || printf 'renamed labels: %s\n' "$renamed"
+    [[ -z $created ]] || printf 'created labels: %s\n' "$created"
+    [[ -n $merged$renamed$created ]] || printf 'labels: all there\n'
 }
 
 # Each of this repository's change agents as `<issue> TAB <address> TAB <state>`: blocked, working,
@@ -866,12 +888,13 @@ issues() {
     local rows
     rows=$(gh issue list --state open --limit 200 --json number,title,body,labels --jq '
         def kinds: ["bug", "enhancement", "performance", "documentation", "chore", "question"];
+        def stages: ["needs info", "parent", "ready", "queued", "proposing", "proposed", "building", "ready to merge", "failed", "merged"];
         .[]
         | [.labels[].name] as $labels
         | ([$labels[] | select(. as $l | kinds | index($l))] | first // "") as $kind
-        | ([$labels[] | select(startswith("fx: ") and . != "fx: needs you" and . != "fx: yolo") | ltrimstr("fx: ")] | first // "") as $stage
-        | (if ($labels | index("fx: yolo")) then "yolo: " else "" end) as $yolo
-        | (if ($labels | index("fx: needs you")) then 1 else 0 end) as $needs_you
+        | ([$labels[] | select(. as $l | stages | index($l))] | first // "") as $stage
+        | (if ($labels | index("yolo")) then "yolo: " else "" end) as $yolo
+        | (if ($labels | index("needs you")) then 1 else 0 end) as $needs_you
         | (if $stage != "" or (.body // "" | startswith("<!-- fx:issue v1 ")) or ($labels | index("duplicate")) or ($labels | index("wontfix")) then 1 else 0 end) as $triaged
         | [.number, $kind, $stage, $needs_you, $triaged, $yolo + .title] | map(tostring) | join("\u001f")') ||
         die "could not list issues from GitHub"

@@ -18,6 +18,6 @@ This is a test without the issue on GitHub. Don't change anything in this folder
 
 - `body.md`: the issue body you would set, original section included;
 - `comment.md`: the verdict comment you would post;
-- `labels.txt`: the labels the issue would end up with, one per line, as GitHub shows them, such as `fx: ready`.
+- `labels.txt`: the labels the issue would end up with, one per line, as GitHub shows them, such as `ready`.
 
 End your reply with the full text of all three files, each under its name.
