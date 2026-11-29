@@ -90,8 +90,6 @@ fx tracks each issue's stage with a label, which `fx:init` creates:
 | `needs you` | Waiting on you, alongside its stage. |
 | `yolo` | Started with `--yolo`, without a proposal. |
 
-Earlier versions of fx prefixed these labels with `fx: `. Running `fx:init` again renames them. Where the repository already has a label with the new name, such as its own `ready`, fx adopts that label: it moves the issues and pull requests onto it, deletes the `fx: ` label and renames the adopted one to fx's spelling, such as `Ready` to `ready`.
-
 ## Install
 
 fx needs the skills from pstack and ponytail in every agent you use it with. `fx:check` says if any are missing.
