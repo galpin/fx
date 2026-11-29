@@ -17,8 +17,8 @@ setup() {
     export PATH=$HERE/fakes:$ORIGINAL_PATH
     unset HC_TERMINAL_ID FX_NO_BROWSER FX_HOME FACTORY_HOME
     mkdir -p "$FX_STATE" "$HOME"
-    printf '%s\n' bug enhancement performance documentation chore question "fx: ready" "fx: building" \
-        "fx: proposed" "fx: ready to merge" "fx: merged" "fx: needs you" "fx: yolo" "fx: needs info" "fx: parent" >"$FX_STATE/labels"
+    printf '%s\n' bug enhancement performance documentation chore question "ready" "building" \
+        "proposed" "ready to merge" "merged" "needs you" "yolo" "needs info" "parent" >"$FX_STATE/labels"
     git init -q --bare "$FX_ORIGIN"
     REPO=$T/repo
     git init -q -b main "$REPO"
@@ -57,12 +57,12 @@ refused() { [[ $STATUS != 0 ]] || fail "expected a refusal" "output: $OUT"; has 
 ## go
 
 test_go_prints_a_command_that_passes_the_prompt_intact() {
-    issue 12 "Reminders send twice" bug "fx: ready"
+    issue 12 "Reminders send twice" bug "ready"
     git -C "$REPO" config fx.shell bash
     fx go 12
     ok && has "$OUT" "start fx #12 in a new terminal, with bash or zsh"
     is "$(branch 12)" fx/12-reminders-send-twice
-    is "$(labels 12)" "bug,fx: building"
+    is "$(labels 12)" "bug,building"
     local command
     command=$(sed -n 's/^  cd /cd /p' <<<"$OUT")
     (bash -c "$command")
@@ -108,10 +108,10 @@ test_go_leaves_a_running_agent_alone() {
 }
 
 test_go_refuses_closed_parent_and_needs_info_issues() {
-    issue 12 "Parent" "fx: parent"
+    issue 12 "Parent" "parent"
     fx go 12
     refused "is a parent"
-    issue 13 "Unclear" "fx: needs info"
+    issue 13 "Unclear" "needs info"
     fx go 13
     refused "needs information first"
 }
@@ -120,7 +120,7 @@ test_go_yolo_tells_the_agent_and_labels_the_issue() {
     issue 12 "Typo" bug
     fx go 12 --yolo --agent codex
     ok && has "$OUT" "as a yolo change"
-    is "$(labels 12)" "bug,fx: building,fx: yolo"
+    is "$(labels 12)" "bug,building,yolo"
     has "$(cat "$(prompt_file 12 fx-prompt.md)")" "This is a yolo change"
     has "$OUT" "&& codex "
 }
@@ -157,20 +157,58 @@ test_go_refuses_an_unknown_agent_and_launcher() {
 ## stage and labels
 
 test_stage_keeps_yolo_and_adds_needs_you() {
-    issue 12 "Typo" bug "fx: building" "fx: yolo"
+    issue 12 "Typo" bug "building" "yolo"
     fx stage 12 proposed needs-you
-    ok && is "$(labels 12)" "bug,fx: needs you,fx: proposed,fx: yolo"
+    ok && is "$(labels 12)" "bug,needs you,proposed,yolo"
     fx stage 12 building
-    is "$(labels 12)" "bug,fx: building,fx: yolo"
+    is "$(labels 12)" "bug,building,yolo"
 }
 
 test_init_creates_only_missing_labels() {
-    printf '%s\n' BUG "fx: Ready" >"$FX_STATE/labels"
+    printf '%s\n' BUG "Ready" >"$FX_STATE/labels"
     fx init
-    ok && lacks "$OUT" "bug," && lacks "$OUT" "fx: ready,"
-    has "$OUT" "fx: yolo"
+    ok && lacks "$OUT" "bug," && lacks "$OUT" "ready,"
+    has "$OUT" "yolo"
     fx init
     is "$OUT" "labels: all there"
+}
+
+test_init_renames_prefixed_labels() {
+    grep -vxF -e building -e "needs you" "$FX_STATE/labels" >"$T/labels"
+    printf '%s\n' "fx: Building" "fx: needs you" >>"$T/labels"
+    mv "$T/labels" "$FX_STATE/labels"
+    issue 12 "Typo" bug "fx: Building" "fx: needs you"
+    fx init
+    ok && has "$OUT" "renamed labels: building, needs you"
+    is "$(labels 12)" "bug,building,needs you"
+    lacks "$(cat "$FX_STATE/labels")" "fx: "
+    fx init
+    is "$OUT" "labels: all there"
+}
+
+test_init_merges_prefixed_labels_into_existing_ones() {
+    printf '%s\n' "fx: ready" >>"$FX_STATE/labels"
+    issue 12 "Open" bug "fx: ready"
+    issue 13 "Closed" bug "fx: ready"
+    jq '.state = "CLOSED"' "$FX_STATE/issue-13.json" >"$T/13" && mv "$T/13" "$FX_STATE/issue-13.json"
+    issue 14 "Other" bug
+    pr 15 fx/12-open
+    jq '.labels = [{name: "fx: ready"}]' "$FX_STATE/pr-15.json" >"$T/15" && mv "$T/15" "$FX_STATE/pr-15.json"
+    fx init
+    ok && has "$OUT" "merged labels into existing ones: ready"
+    is "$(labels 12)" "bug,ready"
+    is "$(labels 13)" "bug,ready"
+    is "$(labels 14)" "bug"
+    is "$(jq -r '[.labels[].name] | join(",")' "$FX_STATE/pr-15.json")" "ready"
+    lacks "$(cat "$FX_STATE/labels")" "fx: "
+    fx init
+    is "$OUT" "labels: all there"
+}
+
+test_stage_keeps_labels_that_are_not_stages() {
+    issue 12 "Typo" bug urgent ready
+    fx stage 12 building
+    ok && is "$(labels 12)" "bug,building,urgent"
 }
 
 ## review
@@ -225,7 +263,7 @@ test_review_gets_its_own_tab_when_the_change_agent_has_finished() {
 }
 
 test_review_again_goes_to_the_idle_reviewer() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     git -C "$REPO" config fx.herdrSpace sp1
     HC_TERMINAL_ID=t1 fx go 12
     pr 7 "$(branch 12)"
@@ -267,7 +305,7 @@ test_review_with_another_agent_does_not_reuse_the_reviewer() {
 }
 
 test_reviewed_findings_go_to_the_change_agent() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     git -C "$REPO" config fx.herdrSpace sp1
     HC_TERMINAL_ID=t1 fx go 12
     pr 7 "$(branch 12)"
@@ -276,22 +314,22 @@ test_reviewed_findings_go_to_the_change_agent() {
     ok && has "$OUT" "told repo-12"
     has "$(cat "$FX_STATE/hc/repo-12.inbox")" "found things to change"
     has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=findings sha="
-    is "$(labels 12)" "bug,fx: building"
+    is "$(labels 12)" "bug,building"
 }
 
 test_reviewed_clean_marks_it_ready_to_merge() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     fx go 12
     pr 7 "$(branch 12)"
     echo "**fx review: clean**" >"$T/review"
     fx reviewed 12 clean "$T/review"
     ok && has "$OUT" "tell #12's change agent: The review of #12 is clean"
     is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" false
-    is "$(labels 12)" "bug,fx: needs you,fx: ready to merge"
+    is "$(labels 12)" "bug,needs you,ready to merge"
 }
 
 test_reviewed_clean_tells_the_change_agent() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     git -C "$REPO" config fx.herdrSpace sp1
     HC_TERMINAL_ID=t1 fx go 12
     pr 7 "$(branch 12)"
@@ -302,7 +340,7 @@ test_reviewed_clean_tells_the_change_agent() {
 }
 
 test_another_repositorys_agent_of_the_same_name_is_left_alone() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     git -C "$REPO" config fx.herdrSpace sp1
     mkdir -p "$FX_STATE/hc" && echo running >"$FX_STATE/hc/repo-12"
     printf -- '--label %s\n' fx.repo=someone/repo fx.issue=12 fx.role=change >"$FX_STATE/hc/repo-12.flags"
@@ -323,7 +361,7 @@ test_another_repositorys_agent_of_the_same_name_is_left_alone() {
 }
 
 test_go_refuses_beside_its_agent_from_an_older_fx() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     fx go 12
     git -C "$REPO" config fx.herdrSpace sp1
     echo running >"$FX_STATE/hc/repo-12"
@@ -336,7 +374,7 @@ test_go_refuses_beside_its_agent_from_an_older_fx() {
 ## merge
 
 ready_to_merge() { # a change with a proposal, pushed, with a clean review of its head
-    issue 12 "Snooze" enhancement "fx: building"
+    issue 12 "Snooze" enhancement "building"
     fx go 12
     WT=$(worktree_of "$(branch 12)")
     mkdir -p "$WT/openspec/changes/snooze" && echo p >"$WT/openspec/changes/snooze/proposal.md"
@@ -384,7 +422,7 @@ test_merge_archives_merges_and_cleans_up() {
     is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
     is "$(jq -r .mergedAs.subject "$FX_STATE/pr-7.json")" "feat(reminders): snooze from the notification"
     has "$(jq -r .mergedAs.body "$FX_STATE/pr-7.json")" "Fixes #12"
-    is "$(labels 12)" "enhancement,fx: merged"
+    is "$(labels 12)" "enhancement,merged"
     is "$(branch 12)" ""
     is "$(git -C "$REPO" worktree list | grep -c fx/12)" 0
     is "$(git -C "$REPO" log -1 --format=%s main)" "feat(reminders): snooze from the notification"
@@ -392,7 +430,7 @@ test_merge_archives_merges_and_cleans_up() {
 }
 
 test_merge_skip_checks_passes_each_review_and_check_gate() {
-    issue 12 "Snooze" enhancement "fx: building"
+    issue 12 "Snooze" enhancement "building"
     fx go 12
     pr 7 "$(branch 12)"
     echo "Why it matters." >"$T/message"
@@ -406,7 +444,7 @@ test_merge_skip_checks_passes_each_review_and_check_gate() {
     fx merge 12 "feat(reminders): snooze" "$T/message" --skip-checks
     ok && has "$OUT" "merged pull request #7"
     is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
-    is "$(labels 12)" "enhancement,fx: merged"
+    is "$(labels 12)" "enhancement,merged"
     is "$(branch 12)" ""
 }
 
@@ -423,7 +461,7 @@ test_merge_skip_checks_still_archives_and_keeps_the_worktree_guards() {
     git -C "$WT" push -q origin HEAD
     IN=$WT fx merge "feat(reminders): snooze" "$T/message" --skip-checks
     ok && has "$OUT" "archived snooze"
-    is "$(labels 12)" "enhancement,fx: merged"
+    is "$(labels 12)" "enhancement,merged"
     is "$(git -C "$REPO" worktree list | grep -c fx/12)" 0
 }
 
@@ -474,7 +512,7 @@ test_merge_tells_no_one_when_go_ran_here_or_its_terminal_is_gone() {
 ## drop and close
 
 test_drop_cleans_up_from_the_main_checkout() {
-    issue 12 "Typo" bug "fx: building" "fx: yolo"
+    issue 12 "Typo" bug "building" "yolo"
     fx go 12
     pr 7 "$(branch 12)"
     fx drop 12
@@ -522,11 +560,11 @@ test_close_refuses_while_there_is_a_change() {
 ## issues and open
 
 test_issues_outside_herdr_shows_each_change() {
-    issue 12 "Typo" bug "fx: building"
-    issue 13 "Proposal" enhancement "fx: proposed" "fx: needs you"
+    issue 12 "Typo" bug "building"
+    issue 13 "Proposal" enhancement "proposed" "needs you"
     issue 14 "Untriaged"
-    issue 15 "Yolo" bug "fx: building" "fx: yolo"
-    issue 16 "Vague" enhancement "fx: needs info"
+    issue 15 "Yolo" bug "building" "yolo"
+    issue 16 "Vague" enhancement "needs info"
     fx go 12
     pr 7 "$(branch 12)"
     fx issues
@@ -545,7 +583,7 @@ test_issues_shows_full_titles() {
 }
 
 test_issues_inside_herdr_shows_agent_states() {
-    issue 12 "Typo" bug "fx: building"
+    issue 12 "Typo" bug "building"
     git -C "$REPO" config fx.herdrSpace sp1
     HC_TERMINAL_ID=t1 fx go 12
     echo blocked >"$FX_STATE/hc/repo-12.status"

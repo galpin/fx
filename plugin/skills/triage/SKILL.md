@@ -19,7 +19,7 @@ gh issue view <issue> --json number,title,body,comments,labels,state,url
 
 Read every comment, including fx's own earlier verdicts and the answers people gave to them. You may read and search the repository. Don't change files, run the project or commit.
 
-If the issue is labelled `fx: needs info` and no comment follows fx's latest verdict, its questions have no answers yet: ask them first, as in 5, then read the issue again. Any comment after the verdict counts as an answer for you to weigh.
+If the issue is labelled `needs info` and no comment follows fx's latest verdict, its questions have no answers yet: ask them first, as in 5, then read the issue again. Any comment after the verdict counts as an answer for you to weigh.
 
 ## 2. Decide
 

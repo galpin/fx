@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '^(fx: )?needs info$'
+pattern: '^needs info$'
 flags: m
 target:
   source: file

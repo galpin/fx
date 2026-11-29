@@ -28,17 +28,17 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 
 ## 3. Triage
 
-- [ ] `fx:triage` on all four. The bug and the feature end up `fx: ready`, each body in fx's format with the original kept, and a comment with `spec:` and `human:` lines. The typo gets `spec: no`.
-- [ ] "make paging better" ends up `fx: needs info`, with a few focused questions. Triage asks them with the agent's ask tool, posts your answers as one `**Answers**` comment and triages it again.
+- [ ] `fx:triage` on all four. The bug and the feature end up `ready`, each body in fx's format with the original kept, and a comment with `spec:` and `human:` lines. The typo gets `spec: no`.
+- [ ] "make paging better" ends up `needs info`, with a few focused questions. Triage asks them with the agent's ask tool, posts your answers as one `**Answers**` comment and triages it again.
 - [ ] `fx:new add a page_size default of 10` files a fifth issue and triages it.
 
 ## 4. A change with a proposal
 
 - [ ] `fx:go` on the feature. In herdr, a tab `fx #<n>` opens with an agent; elsewhere, you get a command to run in a new terminal, for PowerShell on Windows.
 - [ ] `fx:issues` shows it, with its agent working (herdr) or its worktree (elsewhere).
-- [ ] The agent writes an OpenSpec proposal, opens a draft pull request, labels the issue `fx: proposed` and `fx: needs you`, and asks you to approve. `fx:issues` says it needs you.
+- [ ] The agent writes an OpenSpec proposal, opens a draft pull request, labels the issue `proposed` and `needs you`, and asks you to approve. `fx:issues` says it needs you.
 - [ ] Ask for a change to the proposal; it revises. Approve it; it builds, runs the checks, tidies with `no-comments` and `unslop`, and starts `fx:review` itself.
-- [ ] The review runs in herdr under the change agent, as `review #<n>`, or in its own tab when no change agent is running (or prints a command), posts its verdict on the pull request, and either sends findings back, which the agent fixes and asks for a new review, or comes back clean: the pull request is marked ready and the issue `fx: ready to merge`.
+- [ ] The review runs in herdr under the change agent, as `review #<n>`, or in its own tab when no change agent is running (or prints a command), posts its verdict on the pull request, and either sends findings back, which the agent fixes and asks for a new review, or comes back clean: the pull request is marked ready and the issue `ready to merge`.
 - [ ] `fx:merge` writes a Conventional Commit, shows it, and on your word merges one commit with the proposal archived and `Fixes #<n>`. The issue closes, the tabs close, and the worktree and branch are gone.
 
 ## 5. The bug, with another agent reviewing
@@ -47,7 +47,7 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 
 ## 6. Yolo
 
-- [ ] `fx:go <typo> --yolo` labels it `fx: yolo`, skips the proposal and goes straight to the fix, then to review. `fx:issues` shows its title as `yolo: …`.
+- [ ] `fx:go <typo> --yolo` labels it `yolo`, skips the proposal and goes straight to the fix, then to review. `fx:issues` shows its title as `yolo: …`.
 
 ## 7. Throwing work away
 

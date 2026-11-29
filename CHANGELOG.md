@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Changed
+
+- fx's labels drop the `fx: ` prefix: `ready`, `building`, `needs you` and so on. Run `fx:init` to rename a repository's existing `fx:` labels. Where a label with the new name exists, fx adopts it, moving the issues onto it and deleting the `fx:` label.
+
 ## 0.4.0 - 2026-11-29
 
 ### Added
