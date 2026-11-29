@@ -80,7 +80,7 @@ pi install git:github.com/DietrichGebert/ponytail
 
 In each repository that uses OpenSpec, choose pi when `openspec init` asks for your tools, or run `openspec init --tools pi`, so pi gets OpenSpec's skills.
 
-`pi update --extensions` picks up new commits. pi has no tool for asking you questions, so the skills ask in chat unless you install one, such as [rpiv-ask-user-question](https://github.com/juicesharp/rpiv-mono): `pi install npm:@juicesharp/rpiv-ask-user-question`. In herdr, add [pi-herdr-ask-user-bridge](https://github.com/wermarter/pi-herdr-ask-user-bridge) so an agent waiting on a question shows as blocked.
+`pi update --extensions` picks up new commits. pi has no tool for asking you questions, so the skills ask in chat unless you install one, such as [rpiv-ask-user-question](https://github.com/juicesharp/rpiv-mono): `pi install npm:@juicesharp/rpiv-ask-user-question`. In herdr, add [pi-herdr-ask-user-bridge](https://github.com/wermarter/pi-herdr-ask-user-bridge) so an agent waiting on a question shows as blocked. `fx:check` says if either is missing.
 
 ### In each repository
 

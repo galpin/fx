@@ -7,6 +7,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 ### Added
 
 - `fx:check` shows a `pi` column when pi is on PATH, saying whether pi has each skill fx needs.
+- `fx:check` warns when pi lacks `rpiv-ask-user-question` or `pi-herdr-ask-user-bridge`, without which a pi agent waiting on a question doesn't show as blocked in herdr.
 - Triage, the change agent and the reviewer download an issue's attachments, such as screenshots, with `gh api` and look at them, in private repositories too.
 
 ### Changed
