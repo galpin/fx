@@ -7,7 +7,7 @@ A pi agent waiting on a question shows as blocked in herdr, and so in `fx:issues
 - When `pi` is on PATH, `fx check` adds a `pi:` section saying `ok` or `missing` for `rpiv-ask-user-question` and `pi-herdr-ask-user-bridge`, each with what is lost without it and its `pi install` line.
 - Both are optional, like `jq`: missing either is a warning and doesn't fail `fx check`.
 - Only `rpiv-ask-user-question` counts as a question tool, because the bridge reports only its waits. Other pi question extensions (`pi-ask-user`, `pi-interview`, `@fitchmultz/pi-ask-question`) have no bridge, so they wouldn't make an agent show as blocked.
-- A package counts as installed when it is under `~/.pi/agent/npm/node_modules`, where `pi install npm:<package>` puts it.
+- A package counts as installed when it is under `~/.pi/agent/npm/node_modules`, where `pi install npm:<package>` puts it, or in a repository folder of the same name under `~/.pi/agent/git`, where `pi install git:` puts it.
 
 ## Capabilities
 

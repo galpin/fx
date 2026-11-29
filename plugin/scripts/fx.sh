@@ -721,9 +721,13 @@ check() {
     done
     if command -v pi >/dev/null; then
         printf '\npi:\n'
-        local package lost
+        local package lost installed dir
         for package in @juicesharp/rpiv-ask-user-question pi-herdr-ask-user-bridge; do
-            if [[ -d $HOME/.pi/agent/npm/node_modules/$package ]]; then
+            installed=
+            for dir in "$HOME/.pi/agent/npm/node_modules/$package" "$HOME"/.pi/agent/git/*/*/"${package#*/}"; do
+                [[ -d $dir ]] && installed=1
+            done
+            if [[ -n $installed ]]; then
                 printf '  %-26s ok\n' "${package#*/}"
             else
                 case "$package" in

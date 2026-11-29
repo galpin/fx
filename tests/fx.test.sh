@@ -634,7 +634,7 @@ test_check_warns_when_pi_cannot_show_questions_as_blocked() {
     ok
     has "$OUT" "rpiv-ask-user-question     missing: optional; pi asks its questions in chat. Install it with \`pi install npm:@juicesharp/rpiv-ask-user-question\`"
     has "$OUT" "pi-herdr-ask-user-bridge   missing: optional; in herdr, a pi agent waiting on a question doesn't show as blocked. Install it with \`pi install npm:pi-herdr-ask-user-bridge\`"
-    mkdir -p "$HOME/.pi/agent/npm/node_modules/@juicesharp/rpiv-ask-user-question" "$HOME/.pi/agent/npm/node_modules/pi-herdr-ask-user-bridge"
+    mkdir -p "$HOME/.pi/agent/npm/node_modules/@juicesharp/rpiv-ask-user-question" "$HOME/.pi/agent/git/github.com/wermarter/pi-herdr-ask-user-bridge"
     fx check
     has "$OUT" "rpiv-ask-user-question     ok"
     has "$OUT" "pi-herdr-ask-user-bridge   ok"

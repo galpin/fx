@@ -2,10 +2,10 @@
 
 ### Requirement: pi's question tool and herdr bridge
 
-When `pi` is on PATH, `fx check` SHALL report whether pi has the question tool `rpiv-ask-user-question` and the `pi-herdr-ask-user-bridge` extension, saying `ok` for each that is installed and, for each that is missing, what is lost without it and the `pi install` line that installs it. A package SHALL count as installed when its folder is under `~/.pi/agent/npm/node_modules`. A missing one SHALL NOT make `fx check` fail.
+When `pi` is on PATH, `fx check` SHALL report whether pi has the question tool `rpiv-ask-user-question` and the `pi-herdr-ask-user-bridge` extension, saying `ok` for each that is installed and, for each that is missing, what is lost without it and the `pi install` line that installs it. A package SHALL count as installed when its folder is under `~/.pi/agent/npm/node_modules`, where `pi install npm:` puts it, or is a repository folder `~/.pi/agent/git/<host>/<owner>/<name>` named after it, where `pi install git:` puts it. A missing one SHALL NOT make `fx check` fail.
 
 #### Scenario: Both installed
-- **WHEN** `pi` is on PATH and `@juicesharp/rpiv-ask-user-question` and `pi-herdr-ask-user-bridge` are under `~/.pi/agent/npm/node_modules`
+- **WHEN** `pi` is on PATH, `@juicesharp/rpiv-ask-user-question` is under `~/.pi/agent/npm/node_modules`, and `pi-herdr-ask-user-bridge` was installed from git into `~/.pi/agent/git/github.com/wermarter/pi-herdr-ask-user-bridge`
 - **THEN** `fx check` says `ok` for both
 
 #### Scenario: Both missing
