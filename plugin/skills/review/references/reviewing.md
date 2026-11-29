@@ -27,7 +27,7 @@ checks: passed (`cargo test`, `cargo clippy`) (or: failed, with what failed)
    <what is wrong, with the concrete case>
    Fix: <what should change>
 
-spec: yes (<reason>)
+spec: yes (<reason>) (or no, or n/a without an `openspec` folder)
 human: merge (<reason>)
 ```
 

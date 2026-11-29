@@ -8,8 +8,9 @@ Give two decisions, each with a reason in one plain sentence. The reasons are sh
 
 - **no:** the change leaves every behaviour in `openspec/specs/` as it is. Copy, styling, docs, and small fixes that restore what a spec already says.
 - **yes:** the change adds, removes or alters behaviour a spec describes, or adds behaviour that none does and a spec should.
+- **n/a:** the repository has no `openspec` folder at its root, so it doesn't use OpenSpec and nothing is proposed. Say `n/a` whatever the change, and still decide `human`.
 
-When you can't tell, say `yes`.
+When you can't tell between `yes` and `no`, say `yes`.
 
 | Change | `spec` |
 | --- | --- |

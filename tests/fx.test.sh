@@ -579,6 +579,7 @@ row() { grep "^$1 " <<<"$OUT"; }
 
 test_check_finds_pi_packages_and_misses_openspec() {
     only_on_path pi gh openspec
+    mkdir "$REPO/openspec"
     skills "$HOME/.pi/agent/git/github.com/painhardcore/pstack/skills" create-verification-skill no-comments unslop
     skills "$HOME/.pi/agent/npm/node_modules/ponytail/skills" ponytail-review
     fx check
@@ -592,12 +593,27 @@ test_check_finds_pi_packages_and_misses_openspec() {
 
 test_check_finds_skills_in_the_folders_pi_reads() {
     only_on_path pi gh openspec
+    mkdir "$REPO/openspec"
     skills "$REPO/.pi/skills" openspec-propose openspec-apply-change openspec-verify-change
     skills "$REPO/.agents/skills" create-verification-skill
     skills "$HOME/.agents/skills" no-comments
     skills "$HOME/.pi/agent/skills" unslop ponytail-review
     fx check
     ok
+}
+
+test_check_needs_openspec_only_with_an_openspec_folder() {
+    only_on_path pi gh
+    skills "$HOME/.agents/skills" create-verification-skill no-comments unslop ponytail-review
+    fx check
+    ok
+    lacks "$OUT" openspec-propose
+    has "$OUT" "openspec  not needed: this repository has no openspec folder"
+    mkdir "$REPO/openspec"
+    fx check
+    [[ $STATUS != 0 ]] || fail "expected check to fail" "$OUT"
+    has "$(row openspec-propose)" " missing"
+    has "$OUT" "openspec  missing"
 }
 
 test_check_shows_pi_only_when_it_is_on_path() {

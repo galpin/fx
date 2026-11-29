@@ -24,7 +24,7 @@ It makes the issue's worktree and branch where fx keeps them, labels the issue `
 
 `git config fx.launcher herdr` or `git config fx.launcher print` overrides the choice, and `git config fx.shell bash` or `git config fx.shell powershell` the command's shell. On an issue that already has a worktree, either way starts a new agent that carries on from its commits.
 
-The agent follows `references/change.md` in this skill's folder: it writes an OpenSpec proposal and waits for the person's approval (unless triage said `spec: no`), builds and tidies the change, opens a draft pull request, and asks for an independent review with `fx:review`.
+The agent follows `references/change.md` in this skill's folder: it writes an OpenSpec proposal and waits for the person's approval (unless triage said `spec: no`, or the repository has no `openspec` folder), builds and tidies the change, opens a draft pull request, and asks for an independent review with `fx:review`.
 
 Tell the person what it printed, in a line or two per issue. Don't work on the issues yourself, and don't send anything to the agents.
 

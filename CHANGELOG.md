@@ -11,6 +11,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Changed
 
+- OpenSpec is optional: fx uses it only in a repository with an `openspec` folder. Without one, the change agent builds without a proposal, triage and review write `spec: n/a`, and `fx:check` doesn't need OpenSpec.
 - fx's skills answer in Markdown, with Markdown tables for `fx:issues` and `fx:check`, and `fx:issues` shows full titles, in its last column.
 
 ### Fixed

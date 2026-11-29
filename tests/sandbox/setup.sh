@@ -51,7 +51,7 @@ if command -v openspec >/dev/null; then
     openspec init
     git add -A && git commit -q -m "chore: set up OpenSpec" && git push -q
 else
-    echo "openspec isn't installed, so proposals won't work; install it and run openspec init here" >&2
+    echo "openspec isn't installed, so fx works here without proposals; to try them, install it and run openspec init here" >&2
 fi
 bash "$fx" init
 
