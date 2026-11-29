@@ -2,7 +2,7 @@
 name: triage
 description: "Triage GitHub issues the way fx does: decide whether each is clear enough to build, and rewrite it into fx's issue format. Use when the person asks to triage an issue."
 argument-hint: "<issue> [issue...]"
-allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *), Bash(gh issue view *), Bash(gh issue edit *), Bash(gh issue comment *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *), Bash(gh issue view *), Bash(gh api *), Bash(gh issue edit *), Bash(gh issue comment *)
 ---
 
 # Triage
