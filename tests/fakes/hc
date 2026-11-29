@@ -13,7 +13,8 @@ get)
     [[ -f $T/$2 ]] || exit 1
     st=null
     [[ ! -f $T/$2.status ]] || st="{\"app\":\"claude-code\",\"state\":\"$(cat "$T/$2.status")\"}"
-    printf '{"address":"%s","state":"%s","status":%s,"labels":{%s}}\n' "$2" "$(sed 's/running/live/' "$T/$2")" "$st" \
+    printf '{"address":"%s","cwd":"%s","state":"%s","status":%s,"labels":{%s}}\n' "$2" \
+        "$(sed -n 's/^--cwd //p' "$T/$2.flags" 2>/dev/null)" "$(sed 's/running/live/' "$T/$2")" "$st" \
         "$(sed -n 's/^--label \([^=]*\)=\(.*\)$/"\1":"\2"/p' "$T/$2.flags" 2>/dev/null | paste -sd, -)"
     ;;
 rm) [[ $(cat "$T/$2" 2>/dev/null) == finished ]] && rm "$T/$2" "$T/$2".* 2>/dev/null; [[ ! -f $T/$2 ]] ;;

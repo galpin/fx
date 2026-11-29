@@ -312,6 +312,17 @@ test_another_repositorys_agent_of_the_same_name_is_left_alone() {
     is "$(cat "$FX_STATE/hc/repo-12")" running
 }
 
+test_go_refuses_beside_its_agent_from_an_older_fx() {
+    issue 12 "Typo" bug "fx: building"
+    fx go 12
+    git -C "$REPO" config fx.herdrSpace sp1
+    echo running >"$FX_STATE/hc/repo-12"
+    printf -- '--cwd %s\n--label fx.issue=12\n' "$(worktree_of "$(branch 12)")" >"$FX_STATE/hc/repo-12.flags"
+    HC_TERMINAL_ID=t1 fx go 12
+    refused "repo-12, started by an older fx, is still running"
+    is "$(find "$FX_STATE/hc" -name '*.argv' | wc -l | tr -d ' ')" 0
+}
+
 ## merge
 
 ready_to_merge() { # a change with a proposal, pushed, with a clean review of its head

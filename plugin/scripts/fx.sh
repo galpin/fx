@@ -268,9 +268,15 @@ start_agent() {
             word=${word//"{prompt}"/"$text"}
             argv+=("$word")
         done
-        local named=(--name "$term")
-        # Another repository's agent may hold the name, which hc keeps unique among live terminals.
-        [[ $(hc get "$term" --json 2>/dev/null) != *'"state":"live"'* ]] || named=()
+        local named=(--name "$term") holder
+        holder=$(hc get "$term" --json 2>/dev/null || true)
+        # hc keeps names unique among live terminals, and another repository's agent may hold this
+        # one. A holder in this worktree without fx.repo is this issue's agent, from an older fx.
+        if [[ $holder == *'"state":"live"'* ]]; then
+            [[ $holder == *'"fx.repo"'* || $holder != *"\"cwd\":\"$(native "$wt")\""* ]] ||
+                die "$term, started by an older fx, is still running in $wt; close it in herdr, then run this again"
+            named=()
+        fi
         if [[ -n $parent && $(hc get "$parent" --json 2>/dev/null) == *'"state":"live"'* ]]; then
             place=(--parent "$parent" --outlive-parent --no-notify)
             where="in herdr under $parent"
