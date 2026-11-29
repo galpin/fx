@@ -36,7 +36,7 @@ repo_name() {
 
 worktree() {
     repo_name
-    printf '%s/%s__%s/worktrees/%s' "${FACTORY_HOME:-$HOME/.factory}" "$REPO_OWNER" "$REPO_NAME" "$1"
+    printf '%s/%s__%s/worktrees/%s' "${FX_HOME:-$HOME/.fx}" "$REPO_OWNER" "$REPO_NAME" "$1"
 }
 
 # The name an agent's terminal shows in herdr. hc names are global to the machine, so fx finds
@@ -619,7 +619,7 @@ open_issue() {
 }
 
 # What fx needs from each agent, as `<skill> <where it comes from>`. The README in
-# galpin/factory says why each is needed and how to install it.
+# galpin/fx says why each is needed and how to install it.
 REQUIRED=(
     "create-verification-skill pstack"
     "no-comments pstack"

@@ -14,6 +14,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 - OpenSpec is optional: fx uses it only in a repository with an `openspec` folder. Without one, the change agent builds without a proposal, triage and review write `spec: n/a`, and `fx:check` doesn't need OpenSpec.
 - fx's skills answer in Markdown, with Markdown tables for `fx:issues` and `fx:check`, and `fx:issues` shows full titles, in its last column.
+- fx is now galpin/fx, and its marketplace is `fx`: reinstall with `/plugin marketplace add galpin/fx` and `/plugin install fx@fx`, or as the README says for Codex and pi. Worktrees move from `~/.factory` to `~/.fx`, and `FX_HOME` replaces `FACTORY_HOME`, so merge or drop open changes before upgrading.
 
 ### Fixed
 

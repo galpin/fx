@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "factory",
+  "name": "fx",
   "description": "fx: work through a repository's GitHub issues with coding agents, each in its own worktree and herdr tab",
   "owner": {
     "name": "galpin",

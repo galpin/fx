@@ -62,4 +62,4 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 cd .. && gh repo delete fx-sandbox
 ```
 
-Note anything that surprised you as an issue on galpin/factory, with the platform, agent and whether it was in herdr.
+Note anything that surprised you as an issue on galpin/fx, with the platform, agent and whether it was in herdr.

@@ -1,5 +1,3 @@
-<!-- Copied from skills/triage-issue/SKILL.md in galpin/factory; change both together. -->
-
 # Triage an issue
 
 You decide whether one issue is clear enough for a bot to design and build now. You read; you never change code, run the project, or reproduce a bug. Reproducing is the proposer's job.
@@ -25,7 +23,7 @@ When you can't tell a bug from a feature, ask one focused question.
 
 ## The issue format
 
-Rewrite every `ready` or `needs_info` issue into this format. Keep every fact from the body and the comments and invent none. Where you can't fill a section, write what's missing; those gaps become your questions. factory adds the reporter's original text below your body, so leave it out.
+Rewrite every `ready` or `needs_info` issue into this format. Keep every fact from the body and the comments and invent none. Where you can't fill a section, write what's missing; those gaps become your questions. fx adds the reporter's original text below your body, so leave it out.
 
 The first line names the format and the kind:
 
@@ -58,11 +56,11 @@ Sections by kind:
 
 Propose a new title only for a `ready` or `needs_info` issue whose title is unclear, misleading or too vague. A title that already says what the issue is about stays as it is: give `null`.
 
-A new title says in plain words what the issue is about. It guesses no cause and doesn't state a verdict or the fix. factory keeps the reporter's title at the top of the Original issue section, so leave it out of the body.
+A new title says in plain words what the issue is about. It guesses no cause and doesn't state a verdict or the fix. fx keeps the reporter's title at the top of the Original issue section, so leave it out of the body.
 
 ## Review needed
 
-For a `ready` or `needs_info` issue, report `spec`, `human` and a reason for each, as the `review-required` skill defines. You have no diff, so judge from the issue and the code it points at. factory applies its own floors later; don't apply them here.
+For a `ready` or `needs_info` issue, report `spec`, `human` and a reason for each, as the `review-required` skill defines. You have no diff, so judge from the issue and the code it points at. fx applies its own floors later; don't apply them here.
 
 ## Notes for the proposer
 

@@ -1,5 +1,3 @@
-<!-- Copied from skills/review-required/SKILL.md in galpin/factory; change both together. -->
-
 # Decide what review a change needs
 
 Give two decisions, each with a reason in one plain sentence. The reasons are shown to the person on the issue, so name what you saw, not a rule.
@@ -43,4 +41,4 @@ When you can't tell, pick the higher.
 
 - **Triage** has no diff. Judge from the issue and the code it points at.
 - **The reviewer** judges again against the diff. Raise `human` when the diff is riskier than the issue let on. Never lower it: a lower value than triage gave is ignored.
-- factory raises `human` to at least `merge` itself for changes to `openspec/specs`, dependencies, `.github`, auth, or a very wide diff. Don't try to guess those; give your own reading.
+- fx raises `human` to at least `merge` itself for changes to `openspec/specs`, dependencies, `.github`, auth, or a very wide diff. Don't try to guess those; give your own reading.

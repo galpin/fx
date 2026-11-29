@@ -43,8 +43,8 @@ At any point, `fx:issues` shows every open issue, what each agent is doing, and 
 fx uses skills from two other plugins, [pstack](https://github.com/painhardcore/pstack) and [ponytail](https://github.com/DietrichGebert/ponytail), so install them too, each from its own marketplace:
 
 ```
-/plugin marketplace add galpin/factory
-/plugin install fx@factory
+/plugin marketplace add galpin/fx
+/plugin install fx@fx
 /plugin marketplace add painhardcore/pstack
 /plugin install pstack@pstack
 /plugin marketplace add DietrichGebert/ponytail
@@ -58,8 +58,8 @@ fx uses skills from two other plugins, [pstack](https://github.com/painhardcore/
 As in Claude Code, this installs pstack and ponytail too:
 
 ```bash
-codex plugin marketplace add galpin/factory
-codex plugin add fx@factory
+codex plugin marketplace add galpin/fx
+codex plugin add fx@fx
 codex plugin marketplace add painhardcore/pstack
 codex plugin add pstack@pstack
 codex plugin marketplace add DietrichGebert/ponytail
@@ -73,7 +73,7 @@ ponytail's Codex plugin also asks you to trust its two hooks in `/hooks`.
 [pi](https://pi.dev) loads fx's skills from this repository's `package.json`. As in Claude Code, this installs pstack and ponytail too:
 
 ```bash
-pi install git:github.com/galpin/factory
+pi install git:github.com/galpin/fx
 pi install git:github.com/painhardcore/pstack
 pi install git:github.com/DietrichGebert/ponytail
 ```
