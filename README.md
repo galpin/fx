@@ -77,18 +77,21 @@ Each command is a skill. In Claude Code, run it as `/fx:<command>`, and in Codex
 
 ### Labels
 
-fx tracks each issue's stage with a label, which `fx:init` creates:
+fx tracks each issue's stage with a label, which `fx:init` creates. Triage sets the first: `needs info`, `parent` or `ready`. fx sets the rest, from `fx:go` to `fx:merge`.
 
 | Label | Meaning |
 | --- | --- |
 | `needs info` | Triage has questions for you. |
 | `parent` | Too big for one change. Break it into sub-issues first. |
 | `ready` | Ready to start with `fx:go`. |
+| `proposed` | Its agent has proposed the change and waits for your approval. |
 | `building` | An agent is working on it. |
 | `ready to merge` | Its latest review is clean. |
 | `merged` | Merged. |
 | `needs you` | Waiting on you, alongside its stage. |
 | `yolo` | Started with `--yolo`, without a proposal. |
+
+Triage also labels each issue with its kind: `bug`, `enhancement`, `performance`, `documentation`, `chore` or `question`. An issue it judges not planned gets `duplicate` or `wontfix` instead of a stage, for you to close with `fx:close`.
 
 ## Install
 
