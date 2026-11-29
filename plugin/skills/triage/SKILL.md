@@ -81,7 +81,7 @@ gh issue edit <issue> --add-label wontfix
 
 Duplicate of #<n>.
 
-spec: <yes|no> (<reason>)
+spec: <yes|no|n/a> (<reason>)
 human: <none|merge|full> (<reason>)
 
 <details><summary>Notes for the builder</summary>

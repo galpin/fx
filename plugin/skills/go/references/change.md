@@ -12,9 +12,9 @@ Your first message gives the issue, your branch, the base branch, and the path o
 - Read `AGENTS.md` (or `CLAUDE.md`) and follow it, including how this project checks a change.
 - Read the issue again with its latest comments: `gh issue view <issue> --comments`. Download its attachments, such as screenshots, with `gh api <link> > <file>` into a temporary folder, and open them. `gh api` sends the `gh` token, which a private repository's attachments need.
 
-## 2. Propose, unless triage said `spec: no` or this is a yolo change
+## 2. Propose, unless there's no OpenSpec, triage said `spec: no` or this is a yolo change
 
-The latest fx comment on the issue has a `spec:` line. If it says `spec: no`, or your first message says this is a yolo change, go to 3.
+If the repository has no `openspec` folder at its root, it doesn't use OpenSpec: go to 3. The latest fx comment on the issue has a `spec:` line. If it says `spec: no` or `spec: n/a`, or your first message says this is a yolo change, go to 3.
 
 Otherwise, write an OpenSpec proposal with the `openspec-propose` skill: why, what changes, the design when it needs one, `tasks.md` in the order to build them, and the spec deltas, as small as the issue allows. Run `openspec validate <name> --strict` until it passes. Change no code yet.
 
@@ -36,7 +36,7 @@ bash fx.sh stage <issue> building
 
 ## 3. Build
 
-Work through `tasks.md` with the `openspec-apply-change` skill, ticking tasks off as you go; for `spec: no`, work from the issue. Make the smallest change that does the whole job, and fix causes rather than symptoms. Commit as you go with Conventional Commits.
+Work through `tasks.md` with the `openspec-apply-change` skill, ticking tasks off as you go; without a proposal, work from the issue. Make the smallest change that does the whole job, and fix causes rather than symptoms. Commit as you go with Conventional Commits.
 
 Run the project's checks as you work: what `AGENTS.md`, the CI workflows and the build files say. All must pass.
 

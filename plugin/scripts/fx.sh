@@ -643,7 +643,8 @@ sees_skill() {
 }
 
 check() {
-    local agents=() agent entry name from row missing=
+    local agents=() agent entry name from row missing='' openspec=''
+    [[ -d $root/openspec ]] && openspec=1
     for agent in claude codex pi; do
         command -v "$agent" >/dev/null && agents+=("$agent")
     done
@@ -657,6 +658,7 @@ check() {
     printf '\n'
     for entry in "${REQUIRED[@]}"; do
         read -r name from <<<"$entry"
+        [[ $from != OpenSpec || -n $openspec ]] || continue
         row=$(printf '%-28s %-10s' "$name" "$from")
         for agent in "${agents[@]}"; do
             if sees_skill "$agent" "$name"; then
@@ -685,7 +687,9 @@ check() {
     printf '\ntools:\n'
     local tool
     for tool in git gh hc jq openspec; do
-        if ! command -v "$tool" >/dev/null; then
+        if [[ $tool == openspec && -z $openspec ]]; then
+            printf '  %-9s not needed: this repository has no openspec folder, so fx works without OpenSpec\n' "$tool"
+        elif ! command -v "$tool" >/dev/null; then
             case "$tool" in
             hc) printf '  %-9s missing: optional; fx:go prints the command to start each agent instead of opening a herdr tab\n' "$tool" ;;
             jq) printf '  %-9s missing: optional; in herdr, fx:issues shows no agent states without it\n' "$tool" ;;

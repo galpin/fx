@@ -29,7 +29,7 @@ fx works best inside [herdr](https://herdr.dev): `fx:go` opens each agent in its
 
 1. **You** ask your agent for `fx:new snooze reminders from the notification`. It files the idea as issue #43 and triages it: rewrites it into fx's format, and decides whether it needs a proposal and how much human review.
 2. **You** ask for `fx:go 43`. fx makes the issue's worktree and branch, and opens a tab, **fx #43**, with an agent that has the issue as its first message.
-3. **fx #43** writes an OpenSpec proposal, puts it in a draft pull request, and asks you to approve it. **You** approve it, or say what to change, in that tab. A small change that triage says needs no proposal skips this step, and so does one you start with `fx:go 43 --yolo`, which is labelled `fx: yolo`.
+3. **fx #43** writes an OpenSpec proposal, puts it in a draft pull request, and asks you to approve it. **You** approve it, or say what to change, in that tab. A small change that triage says needs no proposal skips this step, and so does one you start with `fx:go 43 --yolo`, which is labelled `fx: yolo`. In a repository without OpenSpec, every change skips it.
 4. **fx #43** builds it, running the project's checks and, when the app's behaviour changes, its verify skill. It tidies its own work with `no-comments` and `unslop`, then asks for a review with `fx:review 43`.
 5. **review #43** starts under **fx #43** in herdr, with an agent that didn't write the change. It runs the checks, compares the change with its proposal, reviews it with `ponytail-review`, reads its comments and prose, tries it in the app, and decides how much human review it needs. It posts its verdict on the pull request. Findings go back to **fx #43**, which fixes or waives each one and asks for another review. In herdr the same reviewer takes it, checking that its findings were fixed and reading what changed since.
 6. Once a review is clean, **you** ask for `fx:merge 43`, or for `fx:merge` in the issue's own session. It lands as one Conventional Commit, with the proposal archived, and the agents, the worktree and the branch go.
@@ -78,13 +78,15 @@ pi install git:github.com/painhardcore/pstack
 pi install git:github.com/DietrichGebert/ponytail
 ```
 
-In each repository, choose pi when `openspec init` asks for your tools, or run `openspec init --tools pi`, so pi gets OpenSpec's skills.
+In each repository that uses OpenSpec, choose pi when `openspec init` asks for your tools, or run `openspec init --tools pi`, so pi gets OpenSpec's skills.
 
 `pi update --extensions` picks up new commits. pi has no tool for asking you questions, so the skills ask in chat unless you install one, such as [rpiv-ask-user-question](https://github.com/juicesharp/rpiv-mono): `pi install npm:@juicesharp/rpiv-ask-user-question`. In herdr, add [pi-herdr-ask-user-bridge](https://github.com/wermarter/pi-herdr-ask-user-bridge) so an agent waiting on a question shows as blocked.
 
 ### In each repository
 
-fx needs the repository's `origin` on GitHub, and [OpenSpec](https://github.com/Fission-AI/OpenSpec) set up in it:
+fx needs the repository's `origin` on GitHub.
+
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) is optional, and the repository's `openspec` folder decides whether fx uses it. With the folder, the change agent writes an OpenSpec proposal for you to approve before it builds, unless triage says the change needs none, and `fx:merge` archives it. Without it, the change agent builds straight from the issue, and triage and review write `spec: n/a`. To use OpenSpec, set it up in the repository, which creates the folder:
 
 ```bash
 npm install -g @fission-ai/openspec
@@ -97,7 +99,7 @@ Last, ask your agent to run `create-verification-skill` (`/pstack:create-verific
 
 ### Tools
 
-fx runs `git`, [`gh`](https://cli.github.com/) (signed in) and `openspec`. In herdr it also runs herdr-core's `hc` to start and watch agents, and reads agents' states with `jq`; without `jq`, `fx:issues` falls back to showing each change instead. On Windows, fx runs in Git Bash or WSL.
+fx runs `git`, [`gh`](https://cli.github.com/) (signed in) and, in a repository with an `openspec` folder, `openspec`. In herdr it also runs herdr-core's `hc` to start and watch agents, and reads agents' states with `jq`; without `jq`, `fx:issues` falls back to showing each change instead. On Windows, fx runs in Git Bash or WSL.
 
 ## What fx uses from other plugins
 
@@ -107,7 +109,7 @@ fx runs `git`, [`gh`](https://cli.github.com/) (signed in) and `openspec`. In he
 | `no-comments` | pstack | the change agent removes needless comments before review |
 | `unslop` | pstack | the change agent cuts AI tells from the prose it wrote before review |
 | `ponytail-review` | ponytail | the review: is the change correct, safe, tested, and no bigger than it needs to be |
-| `openspec-propose`, `openspec-apply-change`, `openspec-verify-change` | OpenSpec | proposals before building, and checking the build against its proposal |
+| `openspec-propose`, `openspec-apply-change`, `openspec-verify-change` | OpenSpec | proposals before building, and checking the build against its proposal; needed only in a repository with an `openspec` folder |
 
 ## Working on fx
 
