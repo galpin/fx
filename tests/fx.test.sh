@@ -861,6 +861,9 @@ test_first_prompts_end_with_the_agents_role() {
     ok && is "$(tail -n 1 "$(prompt_file 12 fx-review-prompt.md)")" "<!-- fx:agent role=review -->"
 }
 
+# shellcheck source-path=SCRIPTDIR source=stage-agents.sh
+source "$HERE/stage-agents.sh"
+
 ## run
 
 ORIGINAL_PATH=$PATH

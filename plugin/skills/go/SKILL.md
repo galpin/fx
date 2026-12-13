@@ -15,7 +15,7 @@ Start each issue the person named:
 bash fx.sh go <issue>
 ```
 
-If they name an agent for it, such as "go 43 with codex", add `--agent <name>`. If they say yolo, such as "go 43, yolo", add `--yolo`: the agent skips the proposal and the wait for their approval, and goes straight to building, and the issue is labelled `yolo`. The review and the merge still apply. Use it only when the person asks for it.
+If they name an agent for it, such as "go 43 with codex", add `--agent <name>`: that agent does the whole change. If they say yolo, such as "go 43, yolo", add `--yolo`: the agent skips the proposal and the wait for their approval, and goes straight to building, and the issue is labelled `yolo`. The review and the merge still apply. Use it only when the person asks for it.
 
 It makes the issue's worktree and branch where fx keeps them, labels the issue `building`, and then starts the agent one of two ways:
 
@@ -47,5 +47,7 @@ Without `--agent`, `go` starts the agent named by `git config fx.agent`, or Clau
 ```bash
 git config --global fx.agents.<agent> '<command> {prompt}'
 ```
+
+In a repository with an `openspec` folder, `git config fx.proposeAgent <agent>` names the agent that proposes a change and `git config fx.buildAgent <agent>` the one that builds it. Each falls back to `fx.agent`. When they differ, the proposing agent hands over once the person approves: its session ends and the build agent starts in a fresh one, in the same worktree. A change with no proposal starts with the build agent.
 
 Each placeholder stays one argument, whatever it holds. The command has no other quoting, so it can't contain arguments with spaces of its own. Only `claude` and `pi` name their session `fx #<issue>`; another agent's tab shows whatever title that agent sets.

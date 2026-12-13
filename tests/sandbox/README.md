@@ -45,18 +45,24 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 
 - [ ] `fx:go <bug> with codex` starts Codex instead (if you have it). Set `git config fx.reviewAgent claude`, and the review uses Claude Code. The review should accept a fix that rounds up, with a test for a partly filled page.
 
-## 6. Yolo
+## 6. One agent proposes, another builds
+
+- [ ] Define two agents with different models, such as `git config fx.agents.opus 'claude --model opus -n {name} {prompt}'` and `git config fx.agents.sonnet 'claude --model sonnet -n {name} {prompt}'`, and set `git config fx.proposeAgent opus` and `git config fx.buildAgent sonnet`.
+- [ ] `fx:go` on an issue that triage marked `spec: yes` starts `opus`, which proposes and asks you to approve. Approve it: in herdr, its tab closes and `fx #<n>` opens again with `sonnet`, which builds without proposing again; elsewhere, you get a command that starts `sonnet`. `fx:review` and `fx:issues` find the new agent.
+- [ ] `fx:go` on an issue that triage marked `spec: no` starts `sonnet`. Unset both settings afterwards.
+
+## 7. Yolo
 
 - [ ] `fx:go <typo> --yolo` labels it `yolo`, skips the proposal and goes straight to the fix, then to review. `fx:issues` shows its title as `yolo: …`.
 
-## 7. Throwing work away
+## 8. Throwing work away
 
 - [ ] Start the fifth issue, then `fx:drop` it from your own agent: its pull request closes, the branch goes on GitHub and locally, the worktree is removed, the labels come off.
 - [ ] Start it again and ask its own agent to drop it: it warns that its session will end, then everything is removed after it (on Windows, it says to finish with `fx:drop` from the main checkout).
 - [ ] `fx:close` it: closed as not planned. `fx:close` on an issue that still has a change refuses.
 - [ ] `fx:open <n>` opens an issue in the browser, or prints its address.
 
-## 8. Clean up
+## 9. Clean up
 
 ```bash
 cd .. && gh repo delete fx-sandbox
