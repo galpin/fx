@@ -16,21 +16,29 @@ fx SHALL work out an issue's cost from the session records that Claude Code, Cod
 - **WHEN** no agent has run in the issue's worktree
 - **THEN** the issue has no cost
 
-### Requirement: Dollars come from the agent's own figure, or from fx's prices
+### Requirement: Dollars come from the agent's own figure, or from a public price list
 
-Where a session record gives its cost in dollars, as pi's does, fx SHALL use that figure. Otherwise fx SHALL price the tokens from the table of prices per model shipped with the plugin, pricing cached tokens at their own rates. For a model the table doesn't have, fx SHALL give the tokens and no dollars, and SHALL mark the issue's dollar total as incomplete.
+Where a session record gives its cost in dollars, as pi's does, fx SHALL use that figure. Otherwise fx SHALL price the tokens from LiteLLM's public list of prices per model, pricing cached tokens at their own rates. fx SHALL download the list with `gh`, keep a copy in its home folder, and download it again only when the copy is more than a day old. When a download fails fx SHALL use the copy it has. For a model the list doesn't have, or when fx has no list, fx SHALL give the tokens and no dollars, and SHALL mark the issue's dollar total as incomplete.
 
 #### Scenario: pi session
 - **WHEN** a pi session records a cost of $0.05
-- **THEN** fx reports $0.05 for it, whatever the table says
+- **THEN** fx reports $0.05 for it, whatever the list says
 
 #### Scenario: Known model
-- **WHEN** a Claude Code session used a model in the table
-- **THEN** fx reports its dollars from the table's prices for input, cached input, cache writes and output
+- **WHEN** a Claude Code session used a model in the list
+- **THEN** fx reports its dollars from the list's prices for input, cached input, cache writes and output
 
 #### Scenario: Unknown model
-- **WHEN** a session used a model the table doesn't have
+- **WHEN** a session used a model the list doesn't have
 - **THEN** its tokens are reported, its dollars are not, and the total shows it is incomplete
+
+#### Scenario: Fresh copy
+- **WHEN** fx's copy of the list is less than a day old
+- **THEN** fx prices from the copy without downloading
+
+#### Scenario: Offline with no copy
+- **WHEN** the list can't be downloaded and fx has no copy
+- **THEN** Claude Code and Codex sessions show tokens and no dollars, and pi sessions still show their own dollars
 
 ### Requirement: fx:issues shows each open issue's cost
 

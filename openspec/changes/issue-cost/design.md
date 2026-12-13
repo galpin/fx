@@ -21,6 +21,7 @@ The change agent and the reviewers all run in the issue's worktree, `<FX_HOME>/<
 
 - A ledger of fx's own, or agents reporting their own cost.
 - A `fx:costs` command, cost for dropped changes, or an override for prices.
+- Prices kept in fx. The person turned down a table shipped with the plugin.
 - Naming each session's role. The records don't say it, and the first prompt would have to be parsed to guess.
 
 ## Decisions
@@ -37,7 +38,7 @@ The change agent and the reviewers all run in the issue's worktree, `<FX_HOME>/<
 
 Each store's folder follows the agent's own variable when set (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, pi's equivalent, to be confirmed while building), which also lets the tests point them at fixtures.
 
-**Prices in `plugin/prices.tsv`:** `<model prefix> TAB <input> TAB <cached input> TAB <cache write> TAB <output>`, in dollars per million tokens, the longest matching prefix winning. A file rather than a `case` in the script so a release can update prices without touching code. No `git config` override: nobody has asked, and one can be added when a price is wrong for someone. pi's own figure is used as recorded.
+**Prices from LiteLLM's list, fetched and kept.** Claude Code and Codex record no dollars, so a price per model has to come from somewhere. fx gets `model_prices_and_context_window.json` from the `BerriAI/litellm` repository with `gh api`, which needs no tool fx doesn't already use, and keeps it at `<FX_HOME>/prices.json`. It fetches again when the copy is more than a day old; when a fetch fails it uses the copy it has, and with no copy it gives tokens only. The list has a price per token for input, cached input, cache writes and output, keyed by the model's name as the agents record it. It is the list `ccusage` uses. The alternatives were a table in the plugin, which the person turned down and which goes stale between releases; prices set by hand in `git config`, which give no dollars until someone sets them; and no prices, which leaves Claude Code and Codex without dollars. pi's own figure is used as recorded.
 
 The dollars are what the tokens would cost through the API. On a subscription the person pays nothing extra, and the comment says "at API prices" so the figure isn't read as a bill.
 
@@ -50,7 +51,9 @@ The dollars are what the tokens would cost through the API. On a subscription th
 ## Risks / Trade-offs
 
 - An agent changes its record format → that agent's sessions show no cost; nothing else breaks. The fixtures in the tests record the formats fx reads.
-- Prices go stale between releases → dollars drift; tokens stay right. A new model shows tokens and no dollars until the table has it.
+- The price list is someone else's → a wrong or missing price there is a wrong or missing dollar figure here; tokens stay right. A model is looked up by its exact name, so one the list names differently shows tokens only.
+- The first `fx:issues` or `fx:merge` of a day downloads 5.6 MB → a second or two slower, and offline it falls back to the last copy.
+- The request goes to GitHub with the person's `gh` token, as fx's other requests do; it carries nothing about the repository or the issue.
 - The session that runs `fx:merge` is still going when the comment is posted → its last few messages are missing from the record.
 - Codex's sessions aren't filed by folder, so fx reads the first line of every Codex session file → slower for someone with thousands of sessions. Accepted for now.
 - On Windows the stores record `C:\…` paths; matching uses `native`, and is tried in CI's Git Bash through the fixtures rather than against real agents.
