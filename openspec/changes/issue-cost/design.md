@@ -22,7 +22,8 @@ The change agent and the reviewers all run in the issue's worktree, `<FX_HOME>/<
 - A ledger of fx's own, or agents reporting their own cost.
 - A `fx:costs` command, cost for dropped changes, or an override for prices.
 - Prices kept in fx. The person turned down a table shipped with the plugin.
-- Naming each session's role. The records don't say it, and the first prompt would have to be parsed to guess.
+- Stages in `fx:issues`. It shows an issue's total, and so needs no label history.
+- A stage of its own for fixes after a review. They count as Build.
 
 ## Decisions
 
@@ -30,10 +31,12 @@ The change agent and the reviewers all run in the issue's worktree, `<FX_HOME>/<
 
 **Match sessions by the worktree's path, not by fx's labels in herdr.** It works outside herdr, after an agent's terminal is gone, and for an agent defined with `fx.agents.<name>` that runs one of the three. It also counts a session the person opens in the worktree by hand, which is still spent on the issue.
 
-**One `cost <worktree>` function printing a line per session and model:** `<agent> TAB <model> TAB <tokens in> TAB <tokens out> TAB <dollars or empty>`. `issues` sums the lines; `merge` formats them as a table. Tokens in include cached ones.
+**One `cost <worktree> [approved at]` function printing a line per stage, agent and model:** `<stage> TAB <agent> TAB <model> TAB <tokens in> TAB <tokens out> TAB <dollars or empty>`. `issues` sums the lines; `merge` formats them as a table. Tokens in include cached ones.
+
+**Stages from the first prompt and one timestamp.** A session whose first prompt starts `You are fx's reviewer` is Review. Every other session, the change agent's or one the person opened by hand, is split by time: each usage record has a timestamp, and usage before the approval is Proposal, the rest Build. The approval is the first time the issue was labelled `building` after being labelled `proposed`, read by `merge` from `gh api repos/<owner>/<repo>/issues/<n>/events`. `go` labels the issue `building` when it starts, so the first `building` alone isn't the approval. With no such event, as for a yolo or `spec: no` change, or when the events can't be read, everything that isn't Review is Build. Timestamps are UTC in ISO form in all three stores and in GitHub's events, so they compare as text. Keeping the times of `fx.sh stage` calls in a file was the alternative; GitHub already has them.
 
 - Claude Code: every `*.jsonl` under the project folder, so subagents' files count; assistant messages, one per message id.
-- Codex: the last `token_count` total of each matching file, with the last model seen.
+- Codex: each `token_usage_record`, which has one response's usage and its time, with the model of the `turn_context` before it.
 - pi: the sum of each assistant message's usage and `cost.total`.
 
 Each store's folder follows the agent's own variable when set (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, pi's equivalent, to be confirmed while building), which also lets the tests point them at fixtures.
@@ -54,6 +57,7 @@ The dollars are what the tokens would cost through the API. On a subscription th
 - The price list is someone else's → a wrong or missing price there is a wrong or missing dollar figure here; tokens stay right. A model is looked up by its exact name, so one the list names differently shows tokens only.
 - The first `fx:issues` or `fx:merge` of a day downloads 5.6 MB → a second or two slower, and offline it falls back to the last copy.
 - The request goes to GitHub with the person's `gh` token, as fx's other requests do; it carries nothing about the repository or the issue.
+- A proposal revised after its approval, or work done while the issue waits on the person, lands in whichever stage the clock says → the split is close, not exact.
 - The session that runs `fx:merge` is still going when the comment is posted → its last few messages are missing from the record.
 - Codex's sessions aren't filed by folder, so fx reads the first line of every Codex session file → slower for someone with thousands of sessions. Accepted for now.
 - On Windows the stores record `C:\…` paths; matching uses `native`, and is tried in CI's Git Bash through the fixtures rather than against real agents.
@@ -61,4 +65,4 @@ The dollars are what the tokens would cost through the API. On a subscription th
 
 ## Open Questions
 
-- Should the comment name each session's role? It would mean reading each session's first prompt.
+None.

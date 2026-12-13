@@ -2,7 +2,7 @@
 
 ### Requirement: An issue's cost comes from its agents' session records
 
-fx SHALL work out an issue's cost from the session records that Claude Code, Codex and pi keep for sessions run in the issue's worktree, whichever role each had. For each session and model it SHALL give the agent, the model, the tokens in and out, and the cost in US dollars. It SHALL count a Claude Code message once however many times the record repeats it.
+fx SHALL work out an issue's cost from the session records that Claude Code, Codex and pi keep for sessions run in the issue's worktree, whichever role each had. For each stage, agent and model it SHALL give the tokens in and out and the cost in US dollars. It SHALL count a Claude Code message once however many times the record repeats it.
 
 #### Scenario: A change agent and a reviewer
 - **WHEN** an issue's worktree has a Claude Code session from its change agent and a Codex session from its reviewer
@@ -52,13 +52,29 @@ Where a session record gives its cost in dollars, as pi's does, fx SHALL use tha
 - **WHEN** an open issue has no worktree
 - **THEN** its `COST` is empty
 
+### Requirement: Cost is split by stage
+
+fx SHALL put each session's usage in a stage: Proposal, Build or Review. A session fx started as a reviewer SHALL be Review. Any other session's usage SHALL be Proposal when it came before the person approved the proposal, which is when the issue was first labelled `building` after being labelled `proposed`, and Build otherwise. When the issue has no such approval, all usage that isn't Review SHALL be Build.
+
+#### Scenario: A change with a proposal
+- **WHEN** the change agent used 3M tokens before the issue was labelled `building` after `proposed`, and 15M after
+- **THEN** Proposal has the 3M and Build the 15M
+
+#### Scenario: A change with no proposal
+- **WHEN** the issue was never labelled `proposed`
+- **THEN** the change agent's usage is all Build, and there is no Proposal
+
+#### Scenario: Reviewer
+- **WHEN** fx started a session as the issue's reviewer
+- **THEN** its usage is Review, whenever it ran
+
 ### Requirement: The cost is recorded on the issue at merge
 
-After merging an issue's change, `fx:merge` SHALL post one comment on the issue with a row for each session and model (agent, model, tokens in, tokens out, dollars) and the total, saying the dollars are at API prices. When there is no cost, or it can't be worked out or posted, the merge SHALL still complete, and fx SHALL say the cost wasn't recorded.
+After merging an issue's change, `fx:merge` SHALL post one comment on the issue with a row for each stage, agent and model (tokens in, tokens out, dollars) and the total, saying the dollars are at API prices. When there is no cost, or it can't be worked out or posted, the merge SHALL still complete, and fx SHALL say the cost wasn't recorded.
 
 #### Scenario: Merge
 - **WHEN** the person merges a change whose worktree has sessions
-- **THEN** the issue gets a comment with each session's cost and the total
+- **THEN** the issue gets a comment with the cost of each stage, by agent and model, and the total
 
 #### Scenario: No jq
 - **WHEN** the person merges and `jq` isn't installed
