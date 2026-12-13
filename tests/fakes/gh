@@ -25,7 +25,7 @@ for ((i = 0; i < ${#args[@]}; i++)); do
     --label) label=${args[++i]} ;;
     --state) state=${args[++i]} ;;
     --name) name=${args[++i]} ;;
-    --color | --limit | --repo) ((i++)) ;;
+    --color | --limit | --repo | -H) ((i++)) ;;
     *) pos+=("$a") ;;
     esac
 done
@@ -104,6 +104,16 @@ case "${pos[0]:-} ${pos[1]:-}" in
     tree=$(git -C "$FX_ORIGIN" rev-parse "$(jq -r .headRefName "$f")^{tree}")
     git -C "$FX_ORIGIN" update-ref "refs/heads/$base" "$(git -C "$FX_ORIGIN" commit-tree "$tree" -p "$base" -m "${subject:-}")"
     update "$f" --arg s "${subject:-}" --arg b "$body" '.state = "MERGED" | .mergedAs = {subject: $s, body: $b}'
+    ;;
+"api "*)
+    case "${pos[1]}" in
+    repos/BerriAI/litellm/*) cat "$S/prices.json" ;;
+    repos/*/issues/*/events*)
+        f=${pos[1]%/events*}
+        if [[ -f $S/events-${f##*/}.json ]]; then answer <"$S/events-${f##*/}.json"; else echo '[]' | answer; fi
+        ;;
+    *) echo "the fake gh doesn't know: $*" >&2; exit 1 ;;
+    esac
     ;;
 "pr checks") if [[ -f $S/checks ]]; then answer <"$S/checks"; else echo '[]' | answer; fi ;;
 *) echo "the fake gh doesn't know: $*" >&2; exit 1 ;;

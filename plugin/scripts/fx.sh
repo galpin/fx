@@ -15,6 +15,8 @@ usage() {
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 PLUGIN=$(dirname "$(dirname "$SELF")")
+# shellcheck source-path=SCRIPTDIR source=cost.sh
+source "$(dirname "$SELF")/cost.sh"
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
 KINDS=(bug enhancement performance documentation chore question)
 
@@ -154,6 +156,8 @@ This is a yolo change: the person chose to skip the proposal and their approval,
 The issue:
 
 $(issue_text "$n")
+
+$(printf "$ROLE_MARKER" change)
 EOF
 }
 
@@ -167,6 +171,8 @@ Read $(native "$PLUGIN/skills/review/references/reviewing.md") and follow it. fx
 The issue:
 
 $(issue_text "$n")
+
+$(printf "$ROLE_MARKER" review)
 EOF
 }
 
@@ -595,6 +601,7 @@ Fixes #$n"
     else
         git -C "$root" fetch -q origin "$base:$base"
     fi >/dev/null 2>&1 || printf 'the change merged, but your %s is not up to date; run git pull on it\n' "$base"
+    record_cost "$n" "$wt"
     tell_starter "$n" "#$n merged as $subject"
     remove_change "$n" merged
 }
@@ -899,9 +906,12 @@ issues() {
         | [.number, $kind, $stage, $needs_you, $triaged, $yolo + .title] | map(tostring) | join("\u001f")') ||
         die "could not list issues from GitHub"
 
+    local costs
+    costs=$(issue_costs "$root")
+
     local width=8
     [[ $column == CHANGE ]] && width=20
-    printf "%-6s %-13s %-15s %-${width}s %-48s %s\n" "#" KIND STAGE "$column" NEXT TITLE
+    printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "#" KIND STAGE "$column" COST NEXT TITLE
     local stage needs_you triaged title s pr
     # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
     while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
@@ -910,7 +920,7 @@ issues() {
         [[ $s == - ]] && s=running
         text=$(lookup "$table" "$n" 3)
         pr=${text#draft }
-        printf "%-6s %-13s %-15s %-${width}s %-48s %s\n" "$n" "$kind" "$stage" "$text" \
+        printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "$n" "$kind" "$stage" "$text" "$(lookup "$costs" "$n" 2)" \
             "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")" "$title"
     done <<<"$rows"
 

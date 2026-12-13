@@ -716,6 +716,151 @@ test_check_says_pi_reads_the_codex_verify_folder() {
     lacks "$OUT" "Claude Code reads only"
 }
 
+## cost
+
+native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+
+# Session records as each agent writes them, for a worktree: a Claude Code change agent that worked
+# either side of 10:00 with a subagent, each part way through writing a line, a pi session after
+# it, and a Codex reviewer. Dollars at the
+# prices below: Claude Code $0.05 before 10:00 and $0.06 after, pi its own $0.05, Codex $0.024.
+sessions() { # sessions <worktree>
+    local wt dir
+    wt=$(native "$1")
+    cat >"$FX_STATE/prices.json" <<'EOF'
+{"sample_spec": {"input_cost_per_token": null},
+ "claude-a": {"input_cost_per_token": 0.00001, "output_cost_per_token": 0.0001, "cache_read_input_token_cost": 0.000001,
+              "cache_creation_input_token_cost": 0.00002, "cache_creation_input_token_cost_above_1hr": 0.00004, "max_tokens": 1},
+ "gpt-x": {"input_cost_per_token": 0.00001, "output_cost_per_token": 0.00002, "cache_read_input_token_cost": 0.000001}}
+EOF
+    claude_message() { # claude_message <id> <time> <input> <cache read> <hour-long cache write> <output>
+        jq -nc --arg id "$1" --arg t "2026-01-01T$2:00.000Z" --argjson i "$3" --argjson cr "$4" --argjson cw "$5" --argjson o "$6" \
+            '{type: "assistant", sessionId: "s1", timestamp: $t, message: {id: $id, model: "claude-a", usage: {input_tokens: $i,
+                cache_read_input_tokens: $cr, cache_creation_input_tokens: $cw, cache_creation: {ephemeral_1h_input_tokens: $cw}, output_tokens: $o}}}'
+    }
+    dir=$HOME/.claude/projects/$(printf '%s' "$wt" | tr -c 'A-Za-z0-9' '-')
+    mkdir -p "$dir/s1/subagents"
+    {
+        jq -nc '{type: "user", sessionId: "s1", message: {content: "You are the change agent.\n\n<!-- fx:agent role=change -->"}}'
+        jq -nc '{type: "user", sessionId: "s1", message: {content: [{type: "tool_result", content: "<!-- fx:agent role=review -->"}]}}'
+        claude_message m1 09:00 1000 10000 500 100
+        claude_message m1 09:00 1000 10000 500 100
+        claude_message m2 11:00 2000 0 0 300
+        jq -nc '{type: "assistant", sessionId: "s1", message: {id: "m9", model: "<synthetic>", usage: {input_tokens: 0, output_tokens: 0}}}'
+        printf '{"type": "assistant", "sessionId": "s1", "mess'
+    } >"$dir/s1.jsonl"
+    { claude_message m3 11:30 1000 0 0 0; printf '{"type": "assis'; } >"$dir/s1/subagents/agent-a.jsonl"
+    mkdir -p "${dir}0" && claude_message m4 11:00 9000000 0 0 0 >"${dir}0/s2.jsonl"
+
+    codex_session() { # codex_session <folder it ran in>
+        jq -nc --arg wt "$1" '{type: "session_meta", payload: {id: "c1", cwd: $wt}},
+            {type: "response_item", payload: {type: "message", role: "user", content: [{type: "input_text", text: "# AGENTS.md instructions"}]}},
+            {type: "response_item", payload: {type: "message", role: "user", content: [{type: "input_text", text: "You are the reviewer.\n\n<!-- fx:agent role=review -->"}]}},
+            {type: "turn_context", payload: {model: "gpt-x"}},
+            {type: "token_usage_record", timestamp: "2026-01-01T09:00:00.000Z", payload: {usage: {input_tokens: 5000, cached_input_tokens: 4000, cache_write_input_tokens: 0, output_tokens: 500}}}'
+    }
+    mkdir -p "$HOME/.codex/sessions/2026/01/01"
+    codex_session "$wt" >"$HOME/.codex/sessions/2026/01/01/rollout-1.jsonl"
+    codex_session "${wt}0" >"$HOME/.codex/sessions/2026/01/01/rollout-2.jsonl"
+
+    mkdir -p "$HOME/.pi/agent/sessions/--x--"
+    jq -nc --arg wt "$wt" '{type: "session", id: "p1", cwd: $wt},
+        {type: "message", timestamp: "2026-01-01T11:00:00.000Z", message: {role: "user", content: [{type: "text", text: "Carry on."}]}},
+        {type: "message", timestamp: "2026-01-01T11:00:01.000Z", message: {role: "assistant", model: "claude-a",
+            usage: {input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: {total: 0.05}}}}' >"$HOME/.pi/agent/sessions/--x--/a.jsonl"
+}
+
+approved_at_ten() {
+    jq -n '[["building", "08:00"], ["proposed", "09:30"], ["building", "10:00"], ["building", "12:00"]]
+        | map({event: "labeled", label: {name: .[0]}, created_at: "2026-01-01T\(.[1]):00Z"})' >"$FX_STATE/events-12.json"
+}
+
+cost_comment() { jq -r '.comments[-1].body' "$FX_STATE/issue-12.json"; }
+
+test_merge_records_the_cost_of_each_stage() {
+    ready_to_merge
+    sessions "$WT"
+    approved_at_ten
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && has "$OUT" "recorded the cost of #12 on the issue"
+    local comment
+    comment=$(cost_comment)
+    has "$comment" '**This issue cost $0.18** at API prices.'
+    has "$comment" '| Proposal | Claude Code | claude-a | 11.5k | 100 | $0.05 |'
+    has "$comment" '| Build | Claude Code | claude-a | 3.0k | 300 | $0.06 |'
+    has "$comment" '| Build | pi | claude-a | 10 | 5 | $0.05 |'
+    has "$comment" '| Review | Codex | gpt-x | 5.0k | 500 | $0.02 |'
+    has "$comment" '| **Total** | | | **19.5k** | **905** | **$0.18** |'
+    has "$comment" '<!-- fx:cost -->'
+}
+
+test_merge_counts_a_change_with_no_proposal_as_build() {
+    ready_to_merge
+    sessions "$WT"
+    rm -r "$HOME/.codex/sessions/2026"
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && lacks "$(cost_comment)" Proposal
+    has "$(cost_comment)" '| Build | pi | claude-a | 10 | 5 | $0.05 |'
+    has "$(cost_comment)" '| Build | Claude Code | claude-a | 14.5k | 400 | $0.11 |'
+}
+
+test_merge_shows_a_model_with_no_price_and_leaves_it_out_of_the_total() {
+    ready_to_merge
+    sessions "$WT"
+    jq 'del(."gpt-x")' "$FX_STATE/prices.json" >"$T/prices" && mv "$T/prices" "$FX_STATE/prices.json"
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && has "$(cost_comment)" '**This issue cost at least $0.16** at API prices.'
+    has "$(cost_comment)" '| Review | Codex | gpt-x | 5.0k | 500 | ? |'
+    has "$(cost_comment)" '**>$0.16**'
+}
+
+test_merge_without_sessions_merges_and_says_no_cost_was_recorded() {
+    ready_to_merge
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && has "$OUT" "the cost of #12 was not recorded: no agent kept a record of a session in $WT"
+    is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
+    is "$(jq '.comments | length' "$FX_STATE/issue-12.json")" 0
+}
+
+test_issues_shows_the_cost_of_issues_with_a_worktree() {
+    issue 12 "Typo" bug "building"
+    issue 13 "Not started" bug "ready"
+    fx go 12
+    sessions "$(worktree_of "$(branch 12)")"
+    fx issues
+    ok && has "$OUT" " COST "
+    has "$(row 12)" ' $0.18 20.4k '
+    lacks "$(row 13)" '$'
+}
+
+fetches() { grep -c '^gh api repos/BerriAI/litellm' "$FX_STATE/gh.log"; }
+
+test_prices_are_fetched_once_a_day_and_kept_when_a_fetch_fails() {
+    issue 12 "Typo" bug "building"
+    fx go 12
+    sessions "$(worktree_of "$(branch 12)")"
+    fx issues
+    has "$(row 12)" ' $0.18 '
+    rm "$FX_STATE/prices.json"
+    fx issues
+    has "$(row 12)" ' $0.18 ' && is "$(fetches)" 1
+    touch -t 202001010000 "$HOME/.fx/prices.json"
+    fx issues
+    has "$(row 12)" ' $0.18 ' && is "$(fetches)" 2
+    rm "$HOME/.fx/prices.json"
+    fx issues
+    ok && has "$(row 12)" ' >$0.05 20.4k '
+}
+
+test_first_prompts_end_with_the_agents_role() {
+    issue 12 "Typo" bug "building"
+    fx go 12
+    is "$(tail -n 1 "$(prompt_file 12 fx-prompt.md)")" "<!-- fx:agent role=change -->"
+    pr 7 "$(branch 12)"
+    fx review 12
+    ok && is "$(tail -n 1 "$(prompt_file 12 fx-review-prompt.md)")" "<!-- fx:agent role=review -->"
+}
+
 ## run
 
 ORIGINAL_PATH=$PATH

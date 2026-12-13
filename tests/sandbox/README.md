@@ -35,11 +35,11 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 ## 4. A change with a proposal
 
 - [ ] `fx:go` on the feature. In herdr, a tab `fx #<n>` opens with an agent; elsewhere, you get a command to run in a new terminal, for PowerShell on Windows.
-- [ ] `fx:issues` shows it, with its agent working (herdr) or its worktree (elsewhere).
+- [ ] `fx:issues` shows it, with its agent working (herdr) or its worktree (elsewhere), and a `COST` such as `$0.42 310.5k` that grows as the agent works.
 - [ ] The agent writes an OpenSpec proposal, opens a draft pull request, labels the issue `proposed` and `needs you`, and asks you to approve. `fx:issues` says it needs you.
 - [ ] Ask for a change to the proposal; it revises. Approve it; it builds, runs the checks, tidies with `no-comments` and `unslop`, and starts `fx:review` itself.
 - [ ] The review runs in herdr under the change agent, as `review #<n>`, or in its own tab when no change agent is running (or prints a command), posts its verdict on the pull request, and either sends findings back, which the agent fixes and asks for a new review, or comes back clean: the pull request is marked ready and the issue `ready to merge`.
-- [ ] `fx:merge` writes a Conventional Commit, shows it, and on your word merges one commit with the proposal archived and `Fixes #<n>`. The issue closes, the tabs close, and the worktree and branch are gone.
+- [ ] `fx:merge` writes a Conventional Commit, shows it, and on your word merges one commit with the proposal archived and `Fixes #<n>`. The issue closes, the tabs close, and the worktree and branch are gone. The issue has a comment with its cost in Proposal, Build and Review rows.
 
 ## 5. The bug, with another agent reviewing
 

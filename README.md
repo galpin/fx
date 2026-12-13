@@ -10,6 +10,7 @@ fx is a plugin for [Claude Code](https://claude.com/claude-code), [Codex](https:
 - **One agent per issue.** `fx:go 43` gives issue #43 its own worktree, branch and agent, so agents can build several issues at once without touching each other's files.
 - **Plans before code.** In a repository that uses [OpenSpec](https://github.com/Fission-AI/OpenSpec), the agent writes a proposal and waits for your approval before building.
 - **Independent review.** A second agent, which didn't write the change, reviews it. The change agent fixes the findings and asks again until a review is clean.
+- **What each issue cost.** `fx:issues` shows what each issue's agents have spent so far, and `fx:merge` records it on the issue by stage: proposal, build and review.
 - **One commit per issue.** `fx:merge 43` squashes the change into one Conventional Commit and cleans up the worktree, branch and agents.
 - **A list of what needs you.** `fx:issues` lists every open issue, what its agent is doing, and what's waiting on you.
 
@@ -61,7 +62,7 @@ Each command is a skill. In Claude Code, run it as `/fx:<command>`, and in Codex
 
 | Command | What it does |
 | --- | --- |
-| `fx:issues` | Lists the open issues, each agent's state, and what needs you. |
+| `fx:issues` | Lists the open issues, each agent's state, what each has cost, and what needs you. |
 | `fx:init` | Creates fx's labels in the repository on GitHub. |
 | `fx:check` | Checks that your agents have the skills fx needs and the tools it runs are installed. |
 | `fx:new <idea>` | Files an idea as an issue in your words, then triages it. |
@@ -69,7 +70,7 @@ Each command is a skill. In Claude Code, run it as `/fx:<command>`, and in Codex
 | `fx:go 43` | Starts an issue in its own worktree with its own agent. Add `--agent codex` for another agent, or `--yolo` to skip the proposal. |
 | `fx:open 43` | Opens an issue on GitHub. |
 | `fx:review 43` | Reviews an issue's change with an agent that didn't write it. The change agent runs this itself. |
-| `fx:merge 43` | Merges a change as one commit after a clean review, and cleans up. |
+| `fx:merge 43` | Merges a change as one commit after a clean review, records what it cost on the issue, and cleans up. |
 | `fx:drop 43` | Throws an issue's change away: its agent, worktree, branch and draft pull request. |
 | `fx:close 43` | Closes an issue as not planned. |
 
@@ -135,7 +136,7 @@ pi install git:github.com/DietrichGebert/ponytail
 
 ### Tools
 
-fx runs `git` and [`gh`](https://cli.github.com/), signed in. In herdr it also runs herdr-core's `hc` to start and watch agents, and `jq` to read their states; without `jq`, `fx:issues` shows each change's worktree and pull request instead. On Windows, fx runs in Git Bash or WSL.
+fx runs `git` and [`gh`](https://cli.github.com/), signed in. In herdr it also runs herdr-core's `hc` to start and watch agents, and `jq` to read their states; without `jq`, `fx:issues` shows each change's worktree and pull request instead. Costs need `jq` everywhere. On Windows, fx runs in Git Bash or WSL.
 
 ## Set up a repository
 
