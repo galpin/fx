@@ -20,4 +20,4 @@
 
 - [x] 4.1 Run `bash tests/fx.test.sh`, the `shellcheck` command from `AGENTS.md`, and both `claude plugin validate` commands; all pass.
 - [x] 4.2 Run `bash tests/evals.sh --tag change`, since `change.md` changed; it passes.
-- [ ] 4.3 Try it end to end in the sandbox repository, in herdr: two agents defined with `fx.agents.<agent>` commands that name different models, an issue proposed by one, approved, and built by the other; then `fx:review` reaches the build agent.
+- [x] 4.3 Try it end to end in the sandbox repository, in herdr: two agents defined with `fx.agents.<agent>` commands that name different models, an issue proposed by one, approved, and built by the other; then `fx:review` reaches the build agent. Done on 2026-12-13 in `galpin/fx-sandbox-314`: `opus` proposed, its terminal ended on approval, `sonnet` started under the same name with the first `fx.from`, built, and took the review's findings. Not tried there: the `spec: no` start and the printed command outside herdr, which the tests cover.
