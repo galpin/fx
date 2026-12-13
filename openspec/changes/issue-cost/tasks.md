@@ -2,7 +2,8 @@
 
 - [ ] 1.1 Add fixtures to `tests/`: a small session record for each of Claude Code (with a repeated message and a subagent file), Codex and pi, in a fake home, with timestamps either side of an approval and a reviewer's session, plus one for another worktree.
 - [ ] 1.2 Add `prices` to `plugin/scripts/fx.sh`: the path of fx's copy of LiteLLM's price list, downloaded with `gh api` when missing or more than a day old, the old copy kept when a download fails. Have `tests/fakes/gh` serve a small list.
-- [ ] 1.3 Add `cost <worktree> [approved at]` to `plugin/scripts/fx.sh`: a line per stage, agent and model from the three stores, Review by the first prompt and Proposal or Build by each record's timestamp, priced from pi's figure or the list. Confirm each agent's variable for its home folder against its docs, and that pi's messages carry a timestamp.
+- [ ] 1.2a End `prompt` and `review_prompt` with the role marker, with a test for each.
+- [ ] 1.3 Add `cost <worktree> [approved at]` to `plugin/scripts/fx.sh`: a line per stage, agent and model from the three stores, Review by the marker in the first prompt and Proposal or Build by each record's timestamp, priced from pi's figure or the list. Confirm each agent's variable for its home folder against its docs, and that pi's messages carry a timestamp.
 - [ ] 1.4 Tests: each agent's fixture gives the expected tokens and dollars; a repeated Claude Code message counts once; another worktree's sessions don't count; an unknown model has tokens and no dollars; usage splits into Proposal and Build at the approval, is all Build without one, and a reviewer's is Review; a fresh copy isn't downloaded again; a failed download uses the old copy, and with none gives tokens only.
 
 ## 2. Showing it

@@ -54,7 +54,7 @@ Where a session record gives its cost in dollars, as pi's does, fx SHALL use tha
 
 ### Requirement: Cost is split by stage
 
-fx SHALL put each session's usage in a stage: Proposal, Build or Review. A session fx started as a reviewer SHALL be Review. Any other session's usage SHALL be Proposal when it came before the person approved the proposal, which is when the issue was first labelled `building` after being labelled `proposed`, and Build otherwise. When the issue has no such approval, all usage that isn't Review SHALL be Build.
+fx SHALL put each session's usage in a stage: Proposal, Build or Review. fx SHALL end the first prompt of each agent it starts with a marker naming its role, `<!-- fx:agent role=change -->` or `<!-- fx:agent role=review -->`. A session whose first prompt has the reviewer's marker SHALL be Review. Any other session's usage SHALL be Proposal when it came before the person approved the proposal, which is when the issue was first labelled `building` after being labelled `proposed`, and Build otherwise. When the issue has no such approval, all usage that isn't Review SHALL be Build.
 
 #### Scenario: A change with a proposal
 - **WHEN** the change agent used 3M tokens before the issue was labelled `building` after `proposed`, and 15M after
