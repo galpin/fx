@@ -1,0 +1,86 @@
+# issue-cost Specification
+
+## Purpose
+TBD - created by archiving change issue-cost. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: An issue's cost comes from its agents' session records
+
+fx SHALL work out an issue's cost from the session records that Claude Code, Codex and pi keep for sessions run in the issue's worktree, whichever role each had. For each stage, agent and model it SHALL give the tokens in and out and the cost in US dollars. It SHALL count a Claude Code message once however many times the record repeats it.
+
+#### Scenario: A change agent and a reviewer
+- **WHEN** an issue's worktree has a Claude Code session from its change agent and a Codex session from its reviewer
+- **THEN** the issue's cost has a line for each, with its model and tokens, and the total is their sum
+
+#### Scenario: Another issue's sessions
+- **WHEN** sessions exist for another issue's worktree
+- **THEN** they are not counted for this issue
+
+#### Scenario: No sessions
+- **WHEN** no agent has run in the issue's worktree
+- **THEN** the issue has no cost
+
+### Requirement: Dollars come from the agent's own figure, or from a public price list
+
+Where a session record gives its cost in dollars, as pi's does, fx SHALL use that figure. Otherwise fx SHALL price the tokens from LiteLLM's public list of prices per model, pricing cached tokens at their own rates. fx SHALL download the list with `gh`, keep a copy in its home folder, and download it again only when the copy is more than a day old. When a download fails fx SHALL use the copy it has. For a model the list doesn't have, or when fx has no list, fx SHALL give the tokens and no dollars, and SHALL mark the issue's dollar total as incomplete.
+
+#### Scenario: pi session
+- **WHEN** a pi session records a cost of $0.05
+- **THEN** fx reports $0.05 for it, whatever the list says
+
+#### Scenario: Known model
+- **WHEN** a Claude Code session used a model in the list
+- **THEN** fx reports its dollars from the list's prices for input, cached input, cache writes and output
+
+#### Scenario: Unknown model
+- **WHEN** a session used a model the list doesn't have
+- **THEN** its tokens are reported, its dollars are not, and the total shows it is incomplete
+
+#### Scenario: Fresh copy
+- **WHEN** fx's copy of the list is less than a day old
+- **THEN** fx prices from the copy without downloading
+
+#### Scenario: Offline with no copy
+- **WHEN** the list can't be downloaded and fx has no copy
+- **THEN** Claude Code and Codex sessions show tokens and no dollars, and pi sessions still show their own dollars
+
+### Requirement: fx:issues shows each open issue's cost
+
+`fx:issues` SHALL show a `COST` column with the dollars and total tokens of each open issue that has a worktree, and nothing for other issues. Without `jq` the column SHALL be empty.
+
+#### Scenario: Issue in progress
+- **WHEN** an open issue's sessions total $4.12 and 1.3 million tokens
+- **THEN** its row shows `$4.12 1.3M` under `COST`
+
+#### Scenario: Issue not started
+- **WHEN** an open issue has no worktree
+- **THEN** its `COST` is empty
+
+### Requirement: Cost is split by stage
+
+fx SHALL put each session's usage in a stage: Proposal, Build or Review. fx SHALL end the first prompt of each agent it starts with a marker naming its role, `<!-- fx:agent role=change -->` or `<!-- fx:agent role=review -->`. A session whose first prompt has the reviewer's marker SHALL be Review. Any other session's usage SHALL be Proposal when it came before the person approved the proposal, which is when the issue was first labelled `building` after being labelled `proposed`, and Build otherwise. When the issue has no such approval, all usage that isn't Review SHALL be Build.
+
+#### Scenario: A change with a proposal
+- **WHEN** the change agent used 3M tokens before the issue was labelled `building` after `proposed`, and 15M after
+- **THEN** Proposal has the 3M and Build the 15M
+
+#### Scenario: A change with no proposal
+- **WHEN** the issue was never labelled `proposed`
+- **THEN** the change agent's usage is all Build, and there is no Proposal
+
+#### Scenario: Reviewer
+- **WHEN** fx started a session as the issue's reviewer
+- **THEN** its usage is Review, whenever it ran
+
+### Requirement: The cost is recorded on the issue at merge
+
+After merging an issue's change, `fx:merge` SHALL post one comment on the issue with a row for each stage, agent and model (tokens in, tokens out, dollars) and the total, saying the dollars are at API prices. When there is no cost, or it can't be worked out or posted, the merge SHALL still complete, and fx SHALL say the cost wasn't recorded.
+
+#### Scenario: Merge
+- **WHEN** the person merges a change whose worktree has sessions
+- **THEN** the issue gets a comment with the cost of each stage, by agent and model, and the total
+
+#### Scenario: No jq
+- **WHEN** the person merges and `jq` isn't installed
+- **THEN** the change merges, and fx says the cost wasn't recorded because `jq` is missing
