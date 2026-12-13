@@ -337,8 +337,7 @@ agent_for() {
 }
 
 proposals() {
-    git -C "$root" diff --name-only --diff-filter=A "$1...$2" -- 'openspec/changes/*/proposal.md' 2>/dev/null |
-        grep -v '^openspec/changes/archive/' || true
+    git -C "$root" diff --name-only --diff-filter=A "$1...$2" -- 'openspec/changes/*/proposal.md' 2>/dev/null || true
 }
 
 go() {
@@ -393,7 +392,8 @@ go() {
             git -C "$root" worktree add -q -b "$branch" "$wt" "$base"
         fi
     fi
-    label "$n" building
+    # A proposal still waiting for approval keeps its labels: the first building after proposed is the approval.
+    [[ $stage == propose && ",$labels," == *",proposed,"* ]] || label "$n" building
     if [[ -n $yolo ]]; then
         gh issue edit "$n" --add-label yolo >/dev/null || die "could not label #$n 'yolo'; if the label is missing, run fx:init"
     fi
@@ -401,13 +401,11 @@ go() {
     start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo" "$note")" "$agent" fx-prompt.md
 }
 
-# Runs a command that must outlive this terminal.
 detached() {
     if command -v setsid >/dev/null; then setsid nohup "$@" & else nohup "$@" & fi
     disown
 }
 
-# The handover at approval: ends #n's proposing agent and starts its build agent with go.
 build() {
     local n=$1 term old='' from=${HC_TERMINAL_ID:-} wt log=/dev/null pattern='"fx\.from":"([^"]+)"'
     label "$n" building
