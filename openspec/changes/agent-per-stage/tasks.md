@@ -19,5 +19,5 @@
 ## 4. Check
 
 - [x] 4.1 Run `bash tests/fx.test.sh`, the `shellcheck` command from `AGENTS.md`, and both `claude plugin validate` commands; all pass.
-- [ ] 4.2 Run `bash tests/evals.sh --tag change`, since `change.md` changed; it passes.
+- [x] 4.2 Run `bash tests/evals.sh --tag change`, since `change.md` changed; it passes.
 - [ ] 4.3 Try it end to end in the sandbox repository, in herdr: two agents defined with `fx.agents.<agent>` commands that name different models, an issue proposed by one, approved, and built by the other; then `fx:review` reaches the build agent.
