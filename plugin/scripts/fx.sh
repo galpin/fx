@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The steps of the fx plugin's skills that are the same every time.
-# Needs git, gh and, for go, drop and issues, herdr-core's hc. issues reads hc's JSON with jq.
+# Needs git, gh and, for go, drop and issues, herdr-core's hc. issues reads hc's JSON with jq,
+# which an issue's cost needs too.
 # Runs in Git Bash on Windows.
 set -euo pipefail
 
@@ -17,6 +18,8 @@ SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 PLUGIN=$(dirname "$(dirname "$SELF")")
 STAGES=("needs info" parent ready queued proposing proposed building "ready to merge" failed merged)
 KINDS=(bug enhancement performance documentation chore question)
+# Ends the first prompt of each agent fx starts, so cost can tell a reviewer's session from the rest.
+ROLE_MARKER='<!-- fx:agent role=%s -->'
 
 find_root() {
     root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)") &&
@@ -154,6 +157,8 @@ This is a yolo change: the person chose to skip the proposal and their approval,
 The issue:
 
 $(issue_text "$n")
+
+$(printf "$ROLE_MARKER" change)
 EOF
 }
 
@@ -167,6 +172,8 @@ Read $(native "$PLUGIN/skills/review/references/reviewing.md") and follow it. fx
 The issue:
 
 $(issue_text "$n")
+
+$(printf "$ROLE_MARKER" review)
 EOF
 }
 
@@ -536,6 +543,146 @@ latest_review() {
         | "\(.v) \(.s)"'
 }
 
+# fx's copy of LiteLLM's prices per model, cut down to the prices fx uses and fetched again
+# when it is over a day old. Prints its path, or nothing when there is no copy and none can be had.
+prices() {
+    local file="${FX_HOME:-$HOME/.fx}/prices.json"
+    if [[ ! -s $file || -n $(find "$file" -mtime +0 2>/dev/null) ]]; then
+        mkdir -p "$(dirname "$file")"
+        if gh api repos/BerriAI/litellm/contents/model_prices_and_context_window.json -H 'Accept: application/vnd.github.raw' 2>/dev/null |
+            jq -c 'with_entries(select(.value | type == "object" and .input_cost_per_token != null)
+                | .value |= {input_cost_per_token, output_cost_per_token, cache_read_input_token_cost, cache_creation_input_token_cost,
+                    cache_creation_input_token_cost_above_1hr})' \
+                >"$file.new" 2>/dev/null && [[ -s $file.new ]]; then
+            mv "$file.new" "$file"
+        else
+            rm -f "$file.new"
+        fi
+    fi
+    [[ ! -s $file ]] || printf '%s' "$file"
+}
+
+# What the agents' own session records say was spent in a worktree, as lines of
+# `<stage> TAB <agent> TAB <model> TAB <tokens in> TAB <tokens out> TAB <dollars>`, tokens in
+# counting cached ones and dollars empty when a model has no price. A reviewer's session is Review;
+# the rest is Proposal before `approved`, a UTC time, and Build after it or without one.
+cost() { # cost <worktree> [approved at] [prices file]
+    local wt approved=${2:-} list=${3:-} marker dir needle file
+    command -v jq >/dev/null || return 0
+    wt=$(native "$1")
+    marker=$(printf "$ROLE_MARKER" review)
+    needle="$(basename "$wt")\""
+    [[ -n $list ]] || list=/dev/null
+    local text='if type == "string" then . else ([.[]? | .text? // empty] | join("\n")) end | sub("\\s+$"; "") | endswith($marker)'
+    {
+        dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$wt" | tr -c 'A-Za-z0-9' '-')"
+        [[ ! -d $dir ]] || find "$dir" -name '*.jsonl' -exec jq -c --arg marker "$marker" '
+            if .type == "assistant" and .message.usage != null and .message.model != "<synthetic>" then
+                .message.usage as $u
+                | {s: .sessionId, a: "Claude Code", id: .message.id, t: .timestamp, m: .message.model, i: $u.input_tokens,
+                    cr: $u.cache_read_input_tokens, cw: $u.cache_creation_input_tokens, cw1: $u.cache_creation.ephemeral_1h_input_tokens,
+                    o: $u.output_tokens}
+            elif .type == "user" and (.message.content | '"$text"') then {s: .sessionId, review: true}
+            else empty end' {} + 2>/dev/null
+
+        # Codex and pi file sessions by date or by their own spelling of the folder, so fx looks
+        # in each session's first record for the folder it ran in.
+        dir="${CODEX_HOME:-$HOME/.codex}/sessions"
+        [[ ! -d $dir ]] || find "$dir" -name '*.jsonl' -exec grep -lF "$needle" {} + 2>/dev/null | while IFS= read -r file; do
+            jq -c -n --arg wt "$wt" --arg marker "$marker" '
+                foreach inputs as $r ({};
+                    if $r.type == "session_meta" then {ok: (($r.payload.cwd // "" | gsub("\\\\"; "/")) == $wt), s: $r.payload.id}
+                    elif $r.type == "turn_context" then .m = $r.payload.model else . end;
+                    select(.ok)
+                    | if $r.type == "token_usage_record" then
+                        $r.payload.usage as $u
+                        | {s, a: "Codex", t: $r.timestamp, m: (.m // "unknown"), i: ($u.input_tokens - ($u.cached_input_tokens // 0)),
+                            cr: $u.cached_input_tokens, cw: $u.cache_write_input_tokens, o: $u.output_tokens}
+                    elif $r.type == "response_item" and $r.payload.type == "message" and $r.payload.role == "user"
+                        and ($r.payload.content | '"$text"') then {s, review: true}
+                    else empty end)' "$file" 2>/dev/null
+        done
+
+        dir="${PI_CODING_AGENT_SESSION_DIR:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/sessions}"
+        [[ ! -d $dir ]] || find "$dir" -name '*.jsonl' -exec grep -lF "$needle" {} + 2>/dev/null | while IFS= read -r file; do
+            jq -c -n --arg wt "$wt" --arg marker "$marker" '
+                foreach inputs as $r ({};
+                    if $r.type == "session" then {ok: (($r.cwd // "" | gsub("\\\\"; "/")) == $wt), s: $r.id} else . end;
+                    select(.ok and $r.type == "message")
+                    | if $r.message.role == "assistant" and $r.message.usage != null then
+                        $r.message.usage as $u
+                        | {s, a: "pi", t: $r.timestamp, m: $r.message.model, i: $u.input, cr: $u.cacheRead, cw: $u.cacheWrite, o: $u.output, usd: $u.cost.total}
+                    elif $r.message.role == "user" and ($r.message.content | '"$text"') then {s, review: true}
+                    else empty end)' "$file" 2>/dev/null
+        done
+    } | jq -r -s --arg approved "$approved" --slurpfile prices "$list" '
+        ($prices[0] // {}) as $prices
+        | (map(select(.review) | .s) | unique) as $reviews
+        | map(select(.review | not))
+        # Claude Code writes a message once for each part of it, with the same usage.
+        | (map(select(.id != null)) | group_by(.id) | map(last)) + map(select(.id == null))
+        | map(. as $u | $prices[$u.m // ""] as $p
+            | .i = (.i // 0) | .cr = (.cr // 0) | .cw = (.cw // 0) | .cw1 = (.cw1 // 0) | .o = (.o // 0)
+            | .usd = (if .usd != null then .usd
+                elif $p then .i * $p.input_cost_per_token + .o * ($p.output_cost_per_token // 0)
+                    + .cr * ($p.cache_read_input_token_cost // $p.input_cost_per_token)
+                    + (.cw - .cw1) * ($p.cache_creation_input_token_cost // $p.input_cost_per_token)
+                    # A cache write kept for an hour costs more than one kept for five minutes.
+                    + .cw1 * ($p.cache_creation_input_token_cost_above_1hr // $p.cache_creation_input_token_cost // $p.input_cost_per_token)
+                else null end)
+            | .stage = (if ($reviews | index($u.s)) != null then 2 elif $approved != "" and (.t // "") < $approved then 0 else 1 end))
+        | group_by([.stage, .a, .m])[]
+        | [["Proposal", "Build", "Review"][.[0].stage], .[0].a, .[0].m, (map(.i + .cr + .cw) | add), (map(.o) | add),
+            (if any(.[]; .usd == null) then "" else (map(.usd) | add) end)]
+        | join("\t")'
+}
+
+# awk's side of showing a cost: 1.3M for tokens, and a total that says when a model had no price.
+HUMAN='function human(n) { return n >= 1000000 ? sprintf("%.1fM", n / 1000000) : n >= 1000 ? sprintf("%.1fk", n / 1000) : sprintf("%d", n) }
+function dollars(usd, unpriced, rows) { return unpriced == rows ? "?" : sprintf("%s$%.2f", unpriced ? ">" : "", usd) }'
+
+# When the person approved #n's proposal: the first time it was labelled building after proposed.
+approved_at() {
+    repo_name
+    gh api "repos/$REPO_OWNER/$REPO_NAME/issues/$1/events?per_page=100" --jq '
+        [.[] | select(.event == "labeled") | {t: .created_at, l: .label.name}] as $labelled
+        | ($labelled | map(select(.l == "proposed")) | first | .t) as $proposed
+        | if $proposed then ($labelled | map(select(.l == "building" and .t >= $proposed)) | first | .t // "") else "" end' 2>/dev/null || true
+}
+
+# Comments on #n with what it cost. Never fails: the change has merged by now.
+record_cost() {
+    local n=$1 wt=$2 lines body
+    if ! command -v jq >/dev/null; then
+        printf 'the cost of #%s was not recorded: jq is not installed\n' "$n"
+        return 0
+    fi
+    lines=$(cost "$wt" "$(approved_at "$n")" "$(prices)" || true)
+    if [[ -z $lines ]]; then
+        printf 'the cost of #%s was not recorded: no agent kept a record of a session in %s\n' "$n" "$wt"
+        return 0
+    fi
+    body=$(awk -F'\t' "$HUMAN"'
+        { rows++; tin += $4; tout += $5; usd += $6; if ($6 == "") unpriced++
+          row[rows] = sprintf("| %s | %s | %s | %s | %s | %s |", $1, $2, $3, human($4), human($5), $6 == "" ? "?" : sprintf("$%.2f", $6)) }
+        END {
+            if (unpriced == rows) print "**This issue cost " human(tin + tout) " tokens.** fx has no price for the models it used."
+            else printf "**This issue cost %s$%.2f** at API prices.\n", unpriced ? "at least " : "", usd
+            print "\n| Stage | Agent | Model | Tokens in | Tokens out | Cost |\n| --- | --- | --- | ---: | ---: | ---: |"
+            for (i = 1; i <= rows; i++) print row[i]
+            printf "| **Total** | | | **%s** | **%s** | **%s** |\n", human(tin), human(tout), dollars(usd, unpriced, rows)
+            print "\nTokens in include cached ones."
+            if (unpriced && unpriced < rows) print "A `?` is a model fx has no price for; the total leaves it out."
+        }' <<<"$lines")
+    if gh issue comment "$n" --body "$body
+
+<sub>fx</sub> <!-- fx:cost -->" >/dev/null 2>&1; then
+        printf 'recorded the cost of #%s on the issue\n' "$n"
+    else
+        printf 'the cost of #%s was not recorded: could not comment on the issue\n' "$n"
+    fi
+}
+
 merge() {
     local n=$1 subject=$2 file=$3 skip=${4:-} branch wt pr head verdict sha
     [[ $subject =~ ^(feat|fix|perf|docs|chore|refactor|test|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]] ||
@@ -595,6 +742,7 @@ Fixes #$n"
     else
         git -C "$root" fetch -q origin "$base:$base"
     fi >/dev/null 2>&1 || printf 'the change merged, but your %s is not up to date; run git pull on it\n' "$base"
+    record_cost "$n" "$wt"
     tell_starter "$n" "#$n merged as $subject"
     remove_change "$n" merged
 }
@@ -899,9 +1047,23 @@ issues() {
         | [.number, $kind, $stage, $needs_you, $triaged, $yolo + .title] | map(tostring) | join("\u001f")') ||
         die "could not list issues from GitHub"
 
+    local costs='' branch wt list
+    if command -v jq >/dev/null; then
+        list=$(prices)
+        costs=$(while IFS= read -r branch; do
+            [[ $branch =~ ^fx/([0-9]+)- ]] || continue
+            n=${BASH_REMATCH[1]}
+            wt=$(worktree_of "$branch")
+            [[ -n $wt ]] || continue
+            cost "$wt" "" "$list" | awk -F'\t' -v n="$n" "$HUMAN"'
+                { rows++; tokens += $4 + $5; usd += $6; if ($6 == "") unpriced++ }
+                END { if (rows) printf "%s\t%s %s\n", n, dollars(usd, unpriced, rows), human(tokens) }'
+        done < <(git -C "$root" for-each-ref --format='%(refname:short)' refs/heads/fx/))
+    fi
+
     local width=8
     [[ $column == CHANGE ]] && width=20
-    printf "%-6s %-13s %-15s %-${width}s %-48s %s\n" "#" KIND STAGE "$column" NEXT TITLE
+    printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "#" KIND STAGE "$column" COST NEXT TITLE
     local stage needs_you triaged title s pr
     # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
     while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
@@ -910,7 +1072,7 @@ issues() {
         [[ $s == - ]] && s=running
         text=$(lookup "$table" "$n" 3)
         pr=${text#draft }
-        printf "%-6s %-13s %-15s %-${width}s %-48s %s\n" "$n" "$kind" "$stage" "$text" \
+        printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "$n" "$kind" "$stage" "$text" "$(lookup "$costs" "$n" 2)" \
             "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")" "$title"
     done <<<"$rows"
 
