@@ -20,4 +20,4 @@
 
 - [x] 4.1 Run the tests, shellcheck and both `claude plugin validate` commands.
 - [x] 4.2 Run `cost` against this machine's real records for a past worktree of each agent. Checked: the list prices a pi session's tokens at exactly pi's own figure, and its Claude prices match pi's. Not checked: Claude Code's `/cost` for a session, which an agent can't run, and the providers' pricing pages.
-- [ ] 4.3 Try it end to end in the sandbox repository: the column while a change is in progress, and the comment after `fx:merge`.
+- [x] 4.3 Try it end to end in the sandbox repository: the column while a change is in progress, and the comment after `fx:merge`. Waived by the person on 2026-12-13. `fx.sh issues` was run from this branch against this repository; the merge comment has only been seen in the tests.

@@ -24,6 +24,8 @@ Not in this change: a `fx:costs` command, the cost of a dropped change, an overr
 
 ## Impact
 
-- `plugin/scripts/fx.sh`: the marker in both first prompts, a `cost` function, the `COST` column in `issues`, the comment in `merge`.
+- `plugin/scripts/cost.sh`, new and sourced by `fx.sh`: reading the records, the prices, the column's text and the comment.
+- `plugin/scripts/fx.sh`: the marker in both first prompts, the `COST` column in `issues`, the call in `merge`.
+- `AGENTS.md` and `.github/workflows/test.yml`: `cost.sh` in the layout and in shellcheck's list.
 - `tests/fx.test.sh`, with session records for each agent as fixtures; `tests/fakes/gh` serves a small price list.
 - `plugin/skills/issues/SKILL.md`, `plugin/skills/merge/SKILL.md`, `README.md`, `CHANGELOG.md`, `tests/sandbox/README.md`.
