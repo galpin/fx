@@ -4,10 +4,12 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-13
+
 ### Added
 
 - `git config fx.proposeAgent <agent>` and `git config fx.buildAgent <agent>` choose the agent that proposes a change and the agent that builds it, in a repository that uses OpenSpec. Each falls back to `fx.agent`. When they differ, the build agent starts in a fresh session once you approve the proposal, with the proposal and the issue as its prompt, and the proposing agent's session ends. To choose a model, name an agent whose `fx.agents.<agent>` command sets it.
-- `fx:issues` shows a `COST` column: what each issue's agents have spent so far, in US dollars and tokens. `fx:merge` comments on the issue with its cost by stage (proposal, build, review), agent and model. fx reads both from the session records Claude Code, Codex and pi keep for the issue's worktree. It prices Claude Code's and Codex's tokens from LiteLLM's public price list, fetched with `gh` once a day, and uses pi's own figure. It needs `jq`.
+- `fx:issues` shows a `COST` column with what each issue's agents have spent so far, in US dollars and tokens. `fx:merge` comments on the issue with its cost by stage (proposal, build, review), agent and model. fx reads both from the session records Claude Code, Codex and pi keep for the issue's worktree. It prices Claude Code's and Codex's tokens from LiteLLM's public price list, fetched with `gh` once a day, and uses pi's own figure. Cost tracking needs `jq`.
 
 ## 0.5.0 - 2026-11-29
 
