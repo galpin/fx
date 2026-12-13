@@ -1,0 +1,57 @@
+## ADDED Requirements
+
+### Requirement: An issue's cost comes from its agents' session records
+
+fx SHALL work out an issue's cost from the session records that Claude Code, Codex and pi keep for sessions run in the issue's worktree, whichever role each had. For each session and model it SHALL give the agent, the model, the tokens in and out, and the cost in US dollars. It SHALL count a Claude Code message once however many times the record repeats it.
+
+#### Scenario: A change agent and a reviewer
+- **WHEN** an issue's worktree has a Claude Code session from its change agent and a Codex session from its reviewer
+- **THEN** the issue's cost has a line for each, with its model and tokens, and the total is their sum
+
+#### Scenario: Another issue's sessions
+- **WHEN** sessions exist for another issue's worktree
+- **THEN** they are not counted for this issue
+
+#### Scenario: No sessions
+- **WHEN** no agent has run in the issue's worktree
+- **THEN** the issue has no cost
+
+### Requirement: Dollars come from the agent's own figure, or from fx's prices
+
+Where a session record gives its cost in dollars, as pi's does, fx SHALL use that figure. Otherwise fx SHALL price the tokens from the table of prices per model shipped with the plugin, pricing cached tokens at their own rates. For a model the table doesn't have, fx SHALL give the tokens and no dollars, and SHALL mark the issue's dollar total as incomplete.
+
+#### Scenario: pi session
+- **WHEN** a pi session records a cost of $0.05
+- **THEN** fx reports $0.05 for it, whatever the table says
+
+#### Scenario: Known model
+- **WHEN** a Claude Code session used a model in the table
+- **THEN** fx reports its dollars from the table's prices for input, cached input, cache writes and output
+
+#### Scenario: Unknown model
+- **WHEN** a session used a model the table doesn't have
+- **THEN** its tokens are reported, its dollars are not, and the total shows it is incomplete
+
+### Requirement: fx:issues shows each open issue's cost
+
+`fx:issues` SHALL show a `COST` column with the dollars and total tokens of each open issue that has a worktree, and nothing for other issues. Without `jq` the column SHALL be empty.
+
+#### Scenario: Issue in progress
+- **WHEN** an open issue's sessions total $4.12 and 1.3 million tokens
+- **THEN** its row shows `$4.12 1.3M` under `COST`
+
+#### Scenario: Issue not started
+- **WHEN** an open issue has no worktree
+- **THEN** its `COST` is empty
+
+### Requirement: The cost is recorded on the issue at merge
+
+After merging an issue's change, `fx:merge` SHALL post one comment on the issue with a row for each session and model (agent, model, tokens in, tokens out, dollars) and the total, saying the dollars are at API prices. When there is no cost, or it can't be worked out or posted, the merge SHALL still complete, and fx SHALL say the cost wasn't recorded.
+
+#### Scenario: Merge
+- **WHEN** the person merges a change whose worktree has sessions
+- **THEN** the issue gets a comment with each session's cost and the total
+
+#### Scenario: No jq
+- **WHEN** the person merges and `jq` isn't installed
+- **THEN** the change merges, and fx says the cost wasn't recorded because `jq` is missing

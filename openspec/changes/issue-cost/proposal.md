@@ -1,0 +1,30 @@
+## Why
+
+The person can't see what an issue cost. fx starts a change agent and one or more reviewers for each issue, but they run interactively and fx never sees their usage. The earlier `fx` binary had `fx costs`; it went with the binary.
+
+Each agent already records its usage on disk, by the folder it ran in, and each issue has its own worktree. So fx can read an issue's cost from those records without a ledger of its own and without asking agents to report anything.
+
+## What Changes
+
+- fx works out an issue's cost from the session records Claude Code, Codex and pi keep for the issue's worktree: tokens and US dollars for each session, with its model.
+- pi records dollars itself, and fx uses its figure. Claude Code and Codex record only tokens, so fx prices them from a table of prices per model shipped with the plugin, `plugin/prices.tsv`. A model the table doesn't know shows its tokens and no dollars.
+- `fx:issues` gains a `COST` column: dollars and total tokens for each open issue that has a worktree, such as `$4.12 1.3M`.
+- `fx:merge` posts one comment on the issue after the merge, with a row per session (agent, model, tokens, dollars) and the total. Failing to work out the cost never stops a merge.
+- Cost needs `jq`, which fx already uses for agents' states. Without it the column stays empty and the merge says the cost wasn't recorded.
+
+The merge record is a comment on the issue rather than a line in the merge commit. A row per session doesn't fit a commit message, the cost says nothing about the code, and the comment can be posted after the merge succeeds.
+
+Not in this change: a `fx:costs` command, the cost of a dropped change, an override for prices, and which role (change agent or reviewer) each session had. Every session run in the worktree counts, including one the person opened there by hand.
+
+## Capabilities
+
+### New Capabilities
+
+- `issue-cost`: what fx counts as an issue's cost, where it reads it from, and where the person sees it.
+
+## Impact
+
+- `plugin/scripts/fx.sh`: a `cost` function, the `COST` column in `issues`, the comment in `merge`.
+- `plugin/prices.tsv`, new.
+- `tests/fx.test.sh`, with session records for each agent as fixtures.
+- `plugin/skills/issues/SKILL.md`, `plugin/skills/merge/SKILL.md`, `README.md`, `CHANGELOG.md`, `tests/sandbox/README.md`.

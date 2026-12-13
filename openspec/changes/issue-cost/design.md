@@ -1,0 +1,61 @@
+## Context
+
+`start_agent` hands an interactive agent to herdr, or prints its command, and never sees the agent again. What the three agents leave behind, checked on this machine against Claude Code, codex-cli 0.162.0 and pi 1.6.1:
+
+| Agent | Where | Found by | Usage | Dollars |
+| --- | --- | --- | --- | --- |
+| Claude Code | `~/.claude/projects/<path with every non-alphanumeric as ->/*.jsonl` | the folder's name | `usage` and `model` on each assistant message; a message is written up to three times as it streams | none |
+| Codex | `~/.codex/sessions/<y>/<m>/<d>/rollout-*.jsonl` | `cwd` in the first line, `session_meta` | a running total in each `token_count` event; the model in `turn_context` | none |
+| pi | `~/.pi/agent/sessions/<path>/*.jsonl` | `cwd` in the first line | `usage` with `provider` and `model` on each assistant message | `usage.cost.total` |
+
+The change agent and the reviewers all run in the issue's worktree, `<FX_HOME>/<owner>__<repo>/worktrees/<issue>`, so the worktree's path picks out the issue's sessions in all three.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Tokens and US dollars for each session of an issue, with its model, for Claude Code, Codex and pi.
+- A `COST` column in `fx:issues` and a comment on the issue at merge.
+
+**Non-Goals:**
+
+- A ledger of fx's own, or agents reporting their own cost.
+- A `fx:costs` command, cost for dropped changes, or an override for prices.
+- Naming each session's role. The records don't say it, and the first prompt would have to be parsed to guess.
+
+## Decisions
+
+**Read the agents' records; keep nothing.** A ledger needs something to write to it, and fx isn't running when an agent finishes. The records are already there and survive `merge` removing the worktree. The alternative, asking each agent to report its cost when done, depends on the agent remembering and on it knowing its own cost, which Codex doesn't.
+
+**Match sessions by the worktree's path, not by fx's labels in herdr.** It works outside herdr, after an agent's terminal is gone, and for an agent defined with `fx.agents.<name>` that runs one of the three. It also counts a session the person opens in the worktree by hand, which is still spent on the issue.
+
+**One `cost <worktree>` function printing a line per session and model:** `<agent> TAB <model> TAB <tokens in> TAB <tokens out> TAB <dollars or empty>`. `issues` sums the lines; `merge` formats them as a table. Tokens in include cached ones.
+
+- Claude Code: every `*.jsonl` under the project folder, so subagents' files count; assistant messages, one per message id.
+- Codex: the last `token_count` total of each matching file, with the last model seen.
+- pi: the sum of each assistant message's usage and `cost.total`.
+
+Each store's folder follows the agent's own variable when set (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, pi's equivalent, to be confirmed while building), which also lets the tests point them at fixtures.
+
+**Prices in `plugin/prices.tsv`:** `<model prefix> TAB <input> TAB <cached input> TAB <cache write> TAB <output>`, in dollars per million tokens, the longest matching prefix winning. A file rather than a `case` in the script so a release can update prices without touching code. No `git config` override: nobody has asked, and one can be added when a price is wrong for someone. pi's own figure is used as recorded.
+
+The dollars are what the tokens would cost through the API. On a subscription the person pays nothing extra, and the comment says "at API prices" so the figure isn't read as a bill.
+
+**`jq` is required for cost.** The records are JSON lines with nested usage; reading them with `grep` and `awk` would be fragile. `issues` already needs `jq` for agents' states.
+
+**A comment on the issue, posted after `gh pr merge` succeeds and before `remove_change`.** Marked `<!-- fx:cost -->`. It is best effort: any failure prints one line and the merge carries on.
+
+**`issues` computes cost only for issues with a worktree,** found from the `fx/<n>-…` branches it already lists, so the usual case reads a handful of folders.
+
+## Risks / Trade-offs
+
+- An agent changes its record format → that agent's sessions show no cost; nothing else breaks. The fixtures in the tests record the formats fx reads.
+- Prices go stale between releases → dollars drift; tokens stay right. A new model shows tokens and no dollars until the table has it.
+- The session that runs `fx:merge` is still going when the comment is posted → its last few messages are missing from the record.
+- Codex's sessions aren't filed by folder, so fx reads the first line of every Codex session file → slower for someone with thousands of sessions. Accepted for now.
+- On Windows the stores record `C:\…` paths; matching uses `native`, and is tried in CI's Git Bash through the fixtures rather than against real agents.
+- A large Claude Code transcript takes `jq` about a second → `fx:issues` slows by that much per issue in progress.
+
+## Open Questions
+
+- Should the comment name each session's role? It would mean reading each session's first prompt.
