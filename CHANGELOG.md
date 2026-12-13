@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `fx:issues` shows a `COST` column: what each issue's agents have spent so far, in US dollars and tokens. `fx:merge` comments on the issue with its cost by stage (proposal, build, review), agent and model. fx reads both from the session records Claude Code, Codex and pi keep for the issue's worktree. It prices Claude Code's and Codex's tokens from LiteLLM's public price list, fetched with `gh` once a day, and uses pi's own figure. It needs `jq`.
+
 ## 0.5.0 - 2026-11-29
 
 ### Changed

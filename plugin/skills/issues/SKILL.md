@@ -12,10 +12,12 @@ fx's fixed steps are in its script, written `fx.sh` below: `scripts/fx.sh` in th
 bash fx.sh issues
 ```
 
-It prints every open issue, newest first, with its kind and `fx:` stage, a column on its change, and the next step. The column depends on where this runs:
+It prints every open issue, newest first, with its kind and `fx:` stage, a column on its change, what it has cost, and the next step. The column on its change depends on where this runs:
 
 - **AGENT, inside herdr:** the state of the issue's agent (blocked, working, done, idle, exited, or running when herdr reports no status).
 - **CHANGE, anywhere else:** where its change stands, such as `worktree, 3 commits`, `draft PR #52` or `PR #53`.
+
+**COST** is what the issue's agents have spent so far, in US dollars at API prices and in tokens, such as `$4.12 1.3M`. It is read from the session records Claude Code, Codex and pi keep for the issue's worktree, so it is empty for an issue with no worktree, and without `jq`. `>$4.12` means a model with no known price is left out, and `?` that none of the models has one.
 
 Show the person the table as a Markdown table. Under it, list what needs them, most urgent first:
 

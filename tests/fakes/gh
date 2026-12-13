@@ -106,7 +106,6 @@ case "${pos[0]:-} ${pos[1]:-}" in
     update "$f" --arg s "${subject:-}" --arg b "$body" '.state = "MERGED" | .mergedAs = {subject: $s, body: $b}'
     ;;
 "api "*)
-    # The price list and an issue's label events, from files a test writes.
     case "${pos[1]}" in
     repos/BerriAI/litellm/*) cat "$S/prices.json" ;;
     repos/*/issues/*/events*)

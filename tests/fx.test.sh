@@ -721,7 +721,8 @@ test_check_says_pi_reads_the_codex_verify_folder() {
 native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
 # Session records as each agent writes them, for a worktree: a Claude Code change agent that worked
-# either side of 10:00 with a subagent, a pi session after it, and a Codex reviewer. Dollars at the
+# either side of 10:00 with a subagent and is part way through writing a line, a pi session after
+# it, and a Codex reviewer. Dollars at the
 # prices below: Claude Code $0.05 before 10:00 and $0.06 after, pi its own $0.05, Codex $0.024.
 sessions() { # sessions <worktree>
     local wt dir
@@ -746,6 +747,7 @@ EOF
         claude_message m1 09:00 1000 10000 500 100
         claude_message m2 11:00 2000 0 0 300
         jq -nc '{type: "assistant", sessionId: "s1", message: {id: "m9", model: "<synthetic>", usage: {input_tokens: 0, output_tokens: 0}}}'
+        printf '{"type": "assistant", "sessionId": "s1", "mess'
     } >"$dir/s1.jsonl"
     claude_message m3 11:30 1000 0 0 0 >"$dir/s1/subagents/agent-a.jsonl"
     mkdir -p "${dir}0" && claude_message m4 11:00 9000000 0 0 0 >"${dir}0/s2.jsonl"
@@ -795,8 +797,10 @@ test_merge_records_the_cost_of_each_stage() {
 test_merge_counts_a_change_with_no_proposal_as_build() {
     ready_to_merge
     sessions "$WT"
+    rm -r "$HOME/.codex/sessions/2026"
     fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
     ok && lacks "$(cost_comment)" Proposal
+    has "$(cost_comment)" '| Build | pi | claude-a | 10 | 5 | $0.05 |'
     has "$(cost_comment)" '| Build | Claude Code | claude-a | 14.5k | 400 | $0.11 |'
 }
 
