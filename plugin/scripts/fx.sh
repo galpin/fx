@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -145,13 +145,15 @@ issue_text() {
 }
 
 prompt() {
-    local n=$1 branch=$2 base=$3 yolo=$4
+    local n=$1 branch=$2 base=$3 yolo=$4 note=${5:-}
     cat <<EOF
 You are fx's change agent for GitHub issue #$n, in this worktree, on the branch \`$branch\`, made from \`$base\`. Other issues are being worked on in other worktrees; touch nothing outside this one.
 
 Read $(native "$PLUGIN/skills/go/references/change.md") and follow it. fx's script is $(native "$SELF"); run it with bash.
 ${yolo:+
 This is a yolo change: the person chose to skip the proposal and their approval, so go straight to building, as for \`spec: no\`. The review and the merge still apply.
+}${note:+
+$note
 }
 The issue:
 
@@ -330,18 +332,48 @@ ready_to_start() {
     fi
 }
 
+agent_for() {
+    git -C "$root" config --get "fx.$1Agent" || git -C "$root" config --get fx.agent || echo claude
+}
+
+proposals() {
+    git -C "$root" diff --name-only --diff-filter=A "$1...$2" -- 'openspec/changes/*/proposal.md' 2>/dev/null |
+        grep -v '^openspec/changes/archive/' || true
+}
+
 go() {
-    local n=$1 agent=${2:-} yolo=${3:-} meta state title labels
-    agent=${agent:-$(git -C "$root" config --get fx.agent || echo claude)}
-    launch_template "$agent" >/dev/null
-    meta=$(gh issue view "$n" --json state,title,labels --jq '[.state, .title, ([.labels[].name] | join(","))] | join("\t")') ||
+    local n=$1 agent=${2:-} yolo=${3:-} meta state title spec labels
+    meta=$(gh issue view "$n" --json state,title,labels,comments --jq '[.state, .title,
+        ([.comments[].body | select(contains("<!-- fx -->"))] | last // "" | if test("(^|\n)spec: (no|n/a)") then "no" else "yes" end),
+        ([.labels[].name] | join(","))] | join("\t")') ||
         die "could not read #$n from GitHub"
-    IFS=$'\t' read -r state title labels <<<"$meta"
+    IFS=$'\t' read -r state title spec labels <<<"$meta"
     [[ $state == OPEN ]] || die "#$n is closed"
     case ",$labels," in
     *",parent,"*) die "#$n is a parent; start one of its sub-issues instead" ;;
     *",needs info,"*) die "#$n needs information first; run fx:triage $n to answer its questions" ;;
     esac
+
+    local wt branch base
+    base=$(git -C "$root" rev-parse --abbrev-ref HEAD)
+    [[ $base != HEAD ]] || die "your checkout is not on a branch; check one out to build changes from"
+    branch=$(branch_of "$n")
+
+    local stage=build approved='' note='' file
+    if [[ -d $root/openspec && -z $yolo && $spec == yes && ",$labels," != *",yolo,"* ]]; then
+        approved=${branch:+$(proposals "$base" "$branch")}
+        if [[ -z $approved || ",$labels," == *",proposed,"* ]]; then stage=propose approved=''; fi
+    fi
+    if [[ -n $approved ]]; then
+        note="The person approved this change's proposal, which is below and on your branch. Don't propose again: go straight to 3, Build."
+        for file in $approved; do
+            note+=$'\n\n'"$file:"$'\n\n'"$(git -C "$root" show "$branch:$file")"
+        done
+    elif [[ $stage == propose && -z $agent && $(agent_for propose) != "$(agent_for build)" ]]; then
+        note="Another agent builds this change. When the person approves your proposal, tell them the build agent is taking over, run \`bash $(native "$SELF") build $n\` in place of \`stage $n building\`, and stop: it ends this session and starts the build agent in a fresh one."
+    fi
+    agent=${agent:-$(agent_for "$stage")}
+    launch_template "$agent" >/dev/null
 
     local term
     term=$(agent_of "$n" change)
@@ -350,10 +382,6 @@ go() {
         return
     fi
 
-    local wt branch base
-    base=$(git -C "$root" rev-parse --abbrev-ref HEAD)
-    [[ $base != HEAD ]] || die "your checkout is not on a branch; check one out to build changes from"
-    branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
     if [[ -z $wt ]]; then
         wt=$(worktree "$n")
@@ -370,7 +398,34 @@ go() {
         gh issue edit "$n" --add-label yolo >/dev/null || die "could not label #$n 'yolo'; if the label is missing, run fx:init"
     fi
     printf '#%s has its worktree%s\n  branch:   %s\n  worktree: %s\n' "$n" "${yolo:+, as a yolo change: no proposal}" "$branch" "$wt"
-    start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo")" "$agent" fx-prompt.md
+    start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo" "$note")" "$agent" fx-prompt.md
+}
+
+# Runs a command that must outlive this terminal.
+detached() {
+    if command -v setsid >/dev/null; then setsid nohup "$@" & else nohup "$@" & fi
+    disown
+}
+
+# The handover at approval: ends #n's proposing agent and starts its build agent with go.
+build() {
+    local n=$1 term old='' from=${HC_TERMINAL_ID:-} wt log=/dev/null pattern='"fx\.from":"([^"]+)"'
+    label "$n" building
+    term=$(agent_of "$n" change)
+    [[ $(launcher) != herdr || -z $term ]] || old=$(hc get "$term" --json 2>/dev/null || true)
+    if [[ $old != *'"state":"live"'* ]]; then
+        go "$n"
+        return
+    fi
+    [[ ! $old =~ $pattern ]] || from=${BASH_REMATCH[1]}
+    wt=$(worktree_of "$(branch_of "$n")")
+    [[ -z $wt ]] || log="$(git -C "$wt" rev-parse --absolute-git-dir)/fx-build.log"
+    printf '#%s is approved; stopping %s, which ends this session, then starting its build agent in herdr\n  log: %s\n' "$n" "$term" "$log"
+    cd "$root"
+    # go labels the new agent's fx.from with HC_TERMINAL_ID, so merge still tells the session that ran go first.
+    HC_TERMINAL_ID=$from detached bash -c 'hc kill "$1" >/dev/null 2>&1
+        for _ in 1 2 3 4 5; do hc rm "$1" >/dev/null 2>&1 && break; sleep 1; done
+        exec bash "$2" go "$3"' _ "$term" "$SELF" "$n" >"$log" 2>&1
 }
 
 # The open pull request of #n's branch, or nothing.
@@ -380,7 +435,7 @@ pull_request() {
 
 review() {
     local n=$1 agent=${2:-} branch wt pr base term
-    agent=${agent:-$(git -C "$root" config --get fx.reviewAgent || git -C "$root" config --get fx.agent || echo claude)}
+    agent=${agent:-$(agent_for review)}
     launch_template "$agent" >/dev/null
     branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
@@ -502,12 +557,7 @@ remove_change() {
     if [[ -n $inside ]]; then
         printf '%s #%s; stopping %s, which ends this session, then removing %s and %s\n' "$done" "$n" "${terms[*]}" "$wt" "$branch"
         cd "$root"
-        if command -v setsid >/dev/null; then
-            setsid nohup bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1 &
-        else
-            nohup bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1 &
-        fi
-        disown
+        detached bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1
         return
     fi
     bash -c "$rest" _ "${args[@]}"
@@ -984,6 +1034,11 @@ close)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
     find_root
     close "$2"
+    ;;
+build)
+    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
+    find_root
+    build "$2"
     ;;
 stage)
     [[ ${2:-} =~ ^[0-9]+$ && $# -ge 3 && $# -le 4 && ( $# -eq 3 || ${4:-} == needs-you ) ]] || usage

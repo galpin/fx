@@ -8,6 +8,7 @@ Your first message gives the issue, your branch, the base branch, and the path o
 
 ## 1. Start
 
+- If your first message says the person approved the change's proposal, another agent wrote it and your part is the build: go to 3 once you have done the rest of this step.
 - If the branch already has commits, read `git log <base>..HEAD` and `git status`, and carry on from where they leave off. If its pull request has an fx review newer than your last commit, go straight to "After a review".
 - Read `AGENTS.md` (or `CLAUDE.md`) and follow it, including how this project checks a change.
 - Read the issue again with its latest comments: `gh issue view <issue> --comments`. Download its attachments, such as screenshots, with `gh api <link> > <file>` into a temporary folder, and open them. `gh api` sends the `gh` token, which a private repository's attachments need.
@@ -33,6 +34,8 @@ Then stop. Tell the person the proposal is ready, sum it up in a few lines with 
 ```bash
 bash fx.sh stage <issue> building
 ```
+
+If your first message says another agent builds this change, run the command it gives in place of that one, and build nothing yourself. Tell the person first that the build agent is taking over in a fresh session. In herdr the command ends your session. Elsewhere it prints a command: give it to the person exactly as printed, ask them to run it in a new terminal, and tell them this session is finished.
 
 ## 3. Build
 
