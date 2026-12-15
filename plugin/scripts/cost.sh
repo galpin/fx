@@ -169,8 +169,7 @@ issue_costs() { # issue_costs <repository>
 browse() { # browse <file>
     local opener
     if [[ -n ${BROWSER:-} ]]; then
-        # shellcheck disable=SC2086 # BROWSER may carry arguments, as it may for gh
-        $BROWSER "$1" >/dev/null 2>&1
+        "$BROWSER" "$1" >/dev/null 2>&1
         return
     fi
     for opener in xdg-open open start; do
@@ -179,7 +178,10 @@ browse() { # browse <file>
     return 1
 }
 
-COST_JSON='[.comments[].body | capture("<!-- fx:cost (?<json>\\[.*\\]) -->").json | try fromjson catch empty] | last'
+# Anyone can comment on a public issue, so only a comment from someone with write access counts.
+COST_JSON='[.comments[] | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")) | .body
+    | capture("<!-- fx:cost (?<json>\\[.*\\]) -->").json | try fromjson catch empty
+    | select(type == "array" and all(.[]; .usd == null or (.usd | type) == "number"))] | last'
 
 # The page reads only the cost comments, so it is the same on any machine. Session records are
 # read just to post a comment that is missing.

@@ -946,7 +946,7 @@ test_issues_shows_the_cost_of_issues_with_a_worktree() {
 merged() { # merged <number> <title> <closed at> [cost JSON]
     issue "$1" "$2" merged
     jq --arg t "$3" --arg c "${4:-}" '.state = "CLOSED" | .closedAt = $t
-        | .comments = (if $c == "" then [] else [{body: "**This issue cost.**\n\n<sub>fx</sub> <!-- fx:cost \($c) -->"}] end)' \
+        | .comments = (if $c == "" then [] else [{authorAssociation: "OWNER", body: "**This issue cost.**\n\n<sub>fx</sub> <!-- fx:cost \($c) -->"}] end)' \
         "$FX_STATE/issue-$1.json" >"$T/issue" && mv "$T/issue" "$FX_STATE/issue-$1.json"
 }
 page() { cat "$HOME/.fx/${T##*/}__repo/costs.html"; }
@@ -986,6 +986,16 @@ test_costs_records_the_cost_of_a_merged_issue_that_has_none_once() {
     fx costs
     ok && lacks "$OUT" "recorded the cost"
     is "$(jq '.comments | length' "$FX_STATE/issue-12.json")" 1
+}
+
+test_costs_ignores_figures_from_a_stranger_or_that_are_not_numbers() {
+    merged 12 "Typo" 2026-01-02T10:00:00Z '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":0.5}]'
+    merged 13 "Other" 2026-01-03T10:00:00Z '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":"<b>"}]'
+    jq '.comments += [{authorAssociation: "NONE", body: "<!-- fx:cost [{\"stage\":\"Build\",\"usd\":999}] -->"}]' \
+        "$FX_STATE/issue-12.json" >"$T/issue" && mv "$T/issue" "$FX_STATE/issue-12.json"
+    fx costs
+    ok && has "$(page)" '#12</a> Typo<td><td>$0.50<td><td>$0.50'
+    lacks "$(page)" '#13'
 }
 
 test_costs_prints_the_page_when_no_browser_opens() {

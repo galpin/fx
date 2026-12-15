@@ -26,11 +26,13 @@
 
 **Opening a file.** `gh` opens only GitHub addresses, so `costs` tries `open`, then `xdg-open`, then `cmd.exe /c start` with the path through `native`, and prints the path when none works.
 
+**Only a comment from someone with write access counts.** Anyone can comment on a public issue, and the page would otherwise take a stranger's figures. `gh` gives each comment's `authorAssociation`; `costs` reads those that are `OWNER`, `MEMBER` or `COLLABORATOR`, takes the latest, and skips one whose `usd` isn't a number or `null`.
+
 **An issue with no comment and no records is left off.** A row of empty cells for every change merged before fx kept costs would bury the ones that have them. The command prints how many it left off, so a comment that failed to post isn't silent.
 
 ## Risks / Trade-offs
 
-- The backfill writes comments on GitHub from a command that reads like a report. → The skill and the command's output say which issues it commented on.
-- #311's records are deleted about 2026-12-29. → If this change won't merge by then, the person can run `fx.sh costs` from this branch first; the comments it posts are the final format.
-- The four 0.5.0 changes have no reviewer marker, so their Review shows under Build. → Their totals are right; nothing to do.
-- More than 1000 merged issues are cut off. → Far away for one repository; `--limit` is one number to raise.
+- The backfill writes comments on GitHub from a command that reads like a report. The skill and the command's output say which issues it commented on.
+- #311's records are deleted about 2026-12-29. The backfill ran from this branch on 2026-12-15, so #311, #314, #315 and #319 have their comments.
+- The four 0.5.0 changes have no reviewer marker, so their Review shows under Build. Their totals are right; nothing to do.
+- More than 1000 merged issues are cut off. Far away for one repository; `--limit` is one number to raise.

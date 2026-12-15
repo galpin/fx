@@ -1,6 +1,6 @@
 ---
 name: costs
-description: "Open a page with what each merged change in this repository cost, by stage, and what they cost together. Use when the person asks what merged changes cost, what fx has spent on the repository, or for a cost report."
+description: "Generate the cost report for this repository: an HTML page of what each merged change cost by stage, and what they cost together. Use when the person asks what merged or finished changes cost, how much has been spent on the repository, or for a cost report."
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 ---
 

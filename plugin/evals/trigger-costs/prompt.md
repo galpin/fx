@@ -6,6 +6,6 @@ max_turns: 3
 allowed_tools: [Skill]
 ---
 
-What have all the merged changes in this repo cost me so far?
+Generate the cost report for the merged changes in this repo.
 
 This is a test of which skill you reach for: pick the skill and stop, since nothing can run here.
