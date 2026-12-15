@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | costs | go <issue> [--agent <name>] [--yolo] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -1054,6 +1054,11 @@ close)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage
     find_root
     close "$2"
+    ;;
+costs)
+    [[ $# -eq 1 ]] || usage
+    find_root
+    costs
     ;;
 build)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A stand-in for a browser: records what it was asked to open, and fails under FX_NO_BROWSER.
+printf '%s\n' "$1" >"$FX_STATE/browsed"
+[[ -z ${FX_NO_BROWSER:-} ]]

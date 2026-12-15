@@ -40,6 +40,7 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 - [ ] Ask for a change to the proposal; it revises. Approve it; it builds, runs the checks, tidies with `no-comments` and `unslop`, and starts `fx:review` itself.
 - [ ] The review runs in herdr under the change agent, as `review #<n>`, or in its own tab when no change agent is running (or prints a command), posts its verdict on the pull request, and either sends findings back, which the agent fixes and asks for a new review, or comes back clean: the pull request is marked ready and the issue `ready to merge`.
 - [ ] `fx:merge` writes a Conventional Commit, shows it, and on your word merges one commit with the proposal archived and `Fixes #<n>`. The issue closes, the tabs close, and the worktree and branch are gone. The issue has a comment with its cost in Proposal, Build and Review rows.
+- [ ] `fx:costs` opens a page with a row for the merged issue, its cost by stage, and a totals row. Nothing in the repository changes.
 
 ## 5. The bug, with another agent reviewing
 

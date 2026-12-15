@@ -14,7 +14,7 @@ setup() {
     T=$(mktemp -d)
     # The origin is named after the repository, as fx names its terminals: repo-12.
     export FX_STATE=$T/state FX_ORIGIN=$T/repo.git HOME=$T/home
-    export PATH=$HERE/fakes:$ORIGINAL_PATH
+    export PATH=$HERE/fakes:$ORIGINAL_PATH BROWSER=browser
     unset HC_TERMINAL_ID FX_NO_BROWSER FX_HOME FACTORY_HOME
     mkdir -p "$FX_STATE" "$HOME"
     printf '%s\n' bug enhancement performance documentation chore question "ready" "building" \
@@ -897,7 +897,10 @@ test_merge_records_the_cost_of_each_stage() {
     has "$comment" '| Build | pi | claude-a | 10 | 5 | $0.05 |'
     has "$comment" '| Review | Codex | gpt-x | 5.0k | 500 | $0.02 |'
     has "$comment" '| **Total** | | | **19.5k** | **905** | **$0.18** |'
-    has "$comment" '<!-- fx:cost -->'
+    local json
+    json=$(sed -n 's/.*<!-- fx:cost \(.*\) -->$/\1/p' <<<"$comment")
+    is "$(jq -c '.[0]' <<<"$json")" '{"stage":"Proposal","agent":"Claude Code","model":"claude-a","in":11500,"out":100,"usd":0.05}'
+    is "$(jq -c 'map(.stage)' <<<"$json")" '["Proposal","Build","Build","Review"]'
 }
 
 test_merge_counts_a_change_with_no_proposal_as_build() {
@@ -918,6 +921,7 @@ test_merge_shows_a_model_with_no_price_and_leaves_it_out_of_the_total() {
     ok && has "$(cost_comment)" '**This issue cost at least $0.16** at API prices.'
     has "$(cost_comment)" '| Review | Codex | gpt-x | 5.0k | 500 | ? |'
     has "$(cost_comment)" '**>$0.16**'
+    has "$(cost_comment)" '"model":"gpt-x","in":5000,"out":500,"usd":null}] -->'
 }
 
 test_merge_without_sessions_merges_and_says_no_cost_was_recorded() {
@@ -937,6 +941,57 @@ test_issues_shows_the_cost_of_issues_with_a_worktree() {
     ok && has "$OUT" " COST "
     has "$(row 12)" ' $0.18 20.4k '
     lacks "$(row 13)" '$'
+}
+
+merged() { # merged <number> <title> <closed at> [cost JSON]
+    issue "$1" "$2" merged
+    jq --arg t "$3" --arg c "${4:-}" '.state = "CLOSED" | .closedAt = $t
+        | .comments = (if $c == "" then [] else [{body: "**This issue cost.**\n\n<sub>fx</sub> <!-- fx:cost \($c) -->"}] end)' \
+        "$FX_STATE/issue-$1.json" >"$T/issue" && mv "$T/issue" "$FX_STATE/issue-$1.json"
+}
+page() { cat "$HOME/.fx/${T##*/}__repo/costs.html"; }
+
+test_costs_writes_a_page_of_what_each_merged_change_cost() {
+    merged 12 "Snooze <b> & more" 2026-01-02T10:00:00Z \
+        '[{"stage":"Proposal","agent":"pi","model":"a","in":1,"out":1,"usd":1.004},{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":3.116}]'
+    merged 13 "Typo" 2026-01-03T10:00:00Z \
+        '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":1.5},{"stage":"Review","agent":"Codex","model":"x","in":1,"out":1,"usd":null}]'
+    merged 14 "Merged before fx kept costs" 2026-01-01T10:00:00Z
+    issue 15 "Open" building
+    issue 16 "Closed, not merged" bug
+    gh issue close 16
+    fx costs
+    ok && has "$OUT" "opened $HOME/.fx/${T##*/}__repo/costs.html"
+    has "$OUT" "1 merged issue has no cost recorded"
+    is "$(cat "$FX_STATE/browsed")" "$HOME/.fx/${T##*/}__repo/costs.html"
+    local page
+    page=$(page)
+    is "$(grep -c '^<tr><td>2026' <<<"$page")" 2
+    is "$(grep '^<tr><td>2026' <<<"$page" | head -n 1)" \
+        '<tr><td>2026-01-03<td><a href="https://github.com/o/r/issues/13">#13</a> Typo<td><td>$1.50<td>?<td>&gt;$1.50'
+    has "$page" '#12</a> Snooze &lt;b&gt; &amp; more<td>$1.00<td>$3.12<td><td>$4.12'
+    has "$page" '<tfoot><tr><td><td>Total<td>$1.00<td>$4.62<td>?<td>&gt;$5.62</tfoot>'
+    lacks "$page" '#14'
+    is "$(git -C "$REPO" status --porcelain)" ""
+}
+
+test_costs_records_the_cost_of_a_merged_issue_that_has_none_once() {
+    merged 12 "Typo" 2026-01-02T10:00:00Z
+    sessions "$HOME/.fx/${T##*/}__repo/worktrees/12"
+    approved_at_ten
+    fx costs
+    ok && has "$OUT" "recorded the cost of #12 on the issue"
+    has "$(cost_comment)" '| Proposal | Claude Code | claude-a | 11.5k | 100 | $0.05 |'
+    has "$(page)" '#12</a> Typo<td>$0.05<td>$0.11<td>$0.02<td>$0.18'
+    fx costs
+    ok && lacks "$OUT" "recorded the cost"
+    is "$(jq '.comments | length' "$FX_STATE/issue-12.json")" 1
+}
+
+test_costs_prints_the_page_when_no_browser_opens() {
+    merged 12 "Typo" 2026-01-02T10:00:00Z '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":0.5}]'
+    FX_NO_BROWSER=1 fx costs
+    ok && has "$OUT" "no browser could be opened; the page is at $HOME/.fx/${T##*/}__repo/costs.html"
 }
 
 fetches() { grep -c '^gh api repos/BerriAI/litellm' "$FX_STATE/gh.log"; }

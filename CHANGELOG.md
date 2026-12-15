@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `fx:costs` writes one HTML page with what each merged change in the repository cost for Proposal, Build and Review, and their totals, and opens it in the browser. The page is kept in fx's home folder, not the repository. It reads the cost comment `fx:merge` posts on each issue, which now carries its exact figures as JSON in its `<!-- fx:cost … -->` marker. A merged issue with no such comment gets one when its agents' session records are still on disk. `fx:costs` needs `jq`.
+
 ### Fixed
 
 - A review is recorded against the commit `fx:review` sent the reviewer, not the branch's head when the verdict is handed in. A verdict for a commit the change has moved past is posted on the pull request and changes nothing else: it doesn't mark the newer commit `ready to merge`, and its findings don't go to the change agent. Before, a clean review of an older commit could let a newer one merge.
