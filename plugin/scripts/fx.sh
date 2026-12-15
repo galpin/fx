@@ -164,9 +164,9 @@ EOF
 }
 
 review_prompt() {
-    local n=$1 branch=$2 base=$3 pr=$4
+    local n=$1 branch=$2 base=$3 pr=$4 sha=$5
     cat <<EOF
-You are fx's reviewer for GitHub issue #$n: review the change on the branch \`$branch\` in this worktree, against \`$base\`, and its pull request #$pr. You did not write it, and you change nothing.
+You are fx's reviewer for GitHub issue #$n: review the change on the branch \`$branch\` in this worktree, at commit $sha, against \`$base\`, and its pull request #$pr. You did not write it, and you change nothing.
 
 Read $(native "$PLUGIN/skills/review/references/reviewing.md") and follow it. fx's script is $(native "$SELF"); run it with bash.
 
@@ -431,8 +431,18 @@ pull_request() {
     gh pr list --head "$1" --state open --json number --jq '.[0].number // empty'
 }
 
+# The commit a worktree's review is of lives in its own git folder, so the verdict is recorded
+# against what fx sent the reviewer, not what the reviewer or the worktree says later.
+bound_review() {
+    printf '%s/fx-review-sha' "$(git -C "$1" rev-parse --absolute-git-dir)"
+}
+
+bind_review() {
+    printf '%s\n' "$2" >"$(bound_review "$1")"
+}
+
 review() {
-    local n=$1 agent=${2:-} branch wt pr base term
+    local n=$1 agent=${2:-} branch wt pr base term head
     agent=${agent:-$(agent_for review)}
     launch_template "$agent" >/dev/null
     branch=$(branch_of "$n")
@@ -442,16 +452,17 @@ review() {
     [[ -n $pr ]] || die "#$n's branch has no open pull request for the review to go on; push $branch and open a draft one"
     [[ -z $(git -C "$wt" status --porcelain) ]] || die "#$n's worktree has uncommitted changes; commit them, so the review sees what will merge"
     base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
+    head=$(git -C "$wt" rev-parse HEAD)
     term=$(agent_of "$n" review)
     local reviewer='' idle='"status":\{[^}]*"state":"done"'
     [[ $(launcher) != herdr || -z $term ]] || reviewer=$(hc get "$term" --json 2>/dev/null || true)
     # A reviewer that has handed in its review stays open, idle, so it reviews the new commit itself.
     if [[ $reviewer == *'"state":"live"'* && $reviewer == *"\"fx.agent\":\"$agent\""* && $reviewer =~ $idle ]]; then
-        local head last
-        head=$(git -C "$wt" rev-parse HEAD)
+        local last
         last=$(latest_review "$pr")
         hc send "$term" "The change on \`$branch\` is now at $head${last:+, after your review of ${last#* }}. Review it again as $(native "$PLUGIN/skills/review/references/reviewing.md") says under \"Reviewing again\"." >/dev/null 2>&1 ||
             die "could not reach $term, #$n's reviewer; close it, then run fx:review $n again"
+        bind_review "$wt" "$head"
         printf 'asked %s to review #%s again, at %s\n' "$term" "$n" "${head:0:12}"
         return
     fi
@@ -459,12 +470,13 @@ review() {
         printf '#%s is already being reviewed in herdr as %s\n' "$n" "$term"
         return
     fi
-    start_agent "$n" review "$(review_terminal "$n")" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr")" "$agent" fx-review-prompt.md "$(agent_of "$n" change)"
+    bind_review "$wt" "$head"
+    start_agent "$n" review "$(review_terminal "$n")" "review #$n" "$wt" "$(review_prompt "$n" "$branch" "$base" "$pr" "$head")" "$agent" fx-review-prompt.md "$(agent_of "$n" change)"
 }
 
 # Posts a review on #n's pull request, marked with the commit it reviewed, and acts on its verdict.
 reviewed() {
-    local n=$1 verdict=$2 file=$3 branch wt pr sha body
+    local n=$1 verdict=$2 file=$3 branch wt pr sha head body
     [[ $verdict == clean || $verdict == findings ]] || usage
     [[ -f $file ]] || die "no review at $file"
     branch=$(branch_of "$n")
@@ -472,12 +484,18 @@ reviewed() {
     [[ -n $wt ]] || die "#$n has no worktree"
     pr=$(pull_request "$branch")
     [[ -n $pr ]] || die "#$n's branch has no open pull request"
-    sha=$(git -C "$wt" rev-parse HEAD)
+    [[ -f $(bound_review "$wt") ]] || die "fx has no record of which commit this review of #$n is of; run fx:review $n, and hand in the review it asks for"
+    sha=$(<"$(bound_review "$wt")")
+    head=$(git -C "$wt" rev-parse HEAD)
     body="$(cat "$file")
 
 <sub>fx review of ${sha:0:12}</sub> <!-- fx:review verdict=$verdict sha=$sha -->"
     gh pr comment "$pr" --body "$body" >/dev/null || die "could not post the review on pull request #$pr"
     printf 'posted the review on pull request #%s\n' "$pr"
+    if [[ $sha != "$head" ]]; then
+        printf '#%s has moved on to %s since this review of %s was asked for, so the review changes nothing; fx:review %s reviews the new commit\n' "$n" "${head:0:12}" "${sha:0:12}" "$n"
+        return
+    fi
     local term msg
     if [[ $verdict == clean ]]; then
         gh pr ready "$pr" >/dev/null 2>&1 || true

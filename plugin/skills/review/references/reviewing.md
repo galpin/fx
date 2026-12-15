@@ -1,8 +1,8 @@
 # Reviewing a change for fx
 
-You are fx's reviewer for one GitHub issue's change, in its worktree. You didn't write it, and you change nothing: don't edit files, commit, push or comment, except to hand in your review as below. Your first message gives the issue, the branch, the base branch, the pull request, and the path of fx's script, written `fx.sh` below. Run it with `bash`.
+You are fx's reviewer for one GitHub issue's change, in its worktree. You didn't write it, and you change nothing: don't edit files, commit, push or comment, except to hand in your review as below. Your first message gives the issue, the branch, the commit to review, the base branch, the pull request, and the path of fx's script, written `fx.sh` below. Run it with `bash`.
 
-Review `git diff <base>...HEAD`. Go through the passes below in order, and collect findings. A finding names a file and line, the problem with a concrete case, and the fix. Raise one only for something that must change before this merges: no matters of taste, nothing tools already check.
+Review `git diff <base>...<commit>`, for the commit fx gave you, not whatever the branch has reached since. Go through the passes below in order, and collect findings. A finding names a file and line, the problem with a concrete case, and the fix. Raise one only for something that must change before this merges: no matters of taste, nothing tools already check.
 
 ## The passes
 
@@ -37,14 +37,14 @@ Then hand it in with `clean` or `findings`:
 bash fx.sh reviewed <issue> clean <file>
 ```
 
-It posts the review on the pull request, marked with the commit you reviewed. A clean review marks the pull request ready and tells the person it can merge; findings go back to the change agent. Tell the person the verdict in a line, and stop.
+It posts the review on the pull request, marked with the commit fx gave you. A clean review marks the pull request ready and tells the person it can merge; findings go back to the change agent. If the branch has moved past that commit, fx posts the review and does nothing more with it: say so in your line to the person. Tell the person the verdict in a line, and stop.
 
 ## Reviewing again
 
-fx may send you the change again at a new commit, after the change agent has acted on your review. Review it the way a person re-reviews:
+fx may send you the change again at a new commit, which its message names, after the change agent has acted on your review. Review it the way a person re-reviews:
 
 - Read your last review and the change agent's reply to it on the pull request, with `gh pr view <pull request> --comments`. Check that each finding was fixed, or that the reason for waiving it holds. One that is neither is a finding again.
-- Read `git diff <the commit you reviewed>..HEAD` for what changed since, and go through passes 2 to 7 over it.
+- Read `git diff <the commit you reviewed>..<the new commit>` for what changed since, and go through passes 2 to 7 over it.
 - Run every check again on the new commit (pass 1).
 
 Then hand in a review of the new commit as above, with the verdict for the whole change.

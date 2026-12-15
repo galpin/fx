@@ -167,6 +167,7 @@ test_build_in_herdr_replaces_the_proposing_agent() {
 
     pr 7 "$(branch 12)"
     echo "**fx review: 1 finding**" >"$T/review"
+    fx review 12
     HC_TERMINAL_ID=t9 fx reviewed 12 findings "$T/review"
     ok && has "$(cat "$FX_STATE/hc/repo-12.inbox")" "found things to change"
 }
