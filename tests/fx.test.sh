@@ -45,6 +45,7 @@ fx() { # runs fx.sh in the repository, or in $IN; sets OUT and STATUS
 labels() { jq -r '[.labels[].name] | sort | join(",")' "$FX_STATE/issue-$1.json"; }
 worktree_of() { git -C "$REPO" worktree list --porcelain | awk -v b="branch refs/heads/$1" '/^worktree /{p=substr($0,10)} $0==b{print p}'; }
 branch() { git -C "$REPO" branch --list "fx/$1-*" --format='%(refname:short)'; }
+dispatched() { cat "$(prompt_file "$1" fx-review-sha)" 2>/dev/null || git -C "$(worktree_of "$(branch "$1")")" rev-parse HEAD; }
 prompt_file() { echo "$(git -C "$(worktree_of "$(branch "$1")")" rev-parse --absolute-git-dir)/$2"; }
 
 fail() { printf '    %s\n' "$@" >&2; return 1; }
@@ -287,7 +288,7 @@ test_review_again_goes_to_the_idle_reviewer() {
     pr 7 "$(branch 12)"
     HC_TERMINAL_ID=t1 fx review 12
     echo "**fx review: 1 finding**" >"$T/review"
-    fx reviewed 12 findings "$T/review"
+    fx reviewed 12 findings "$T/review" "$(dispatched 12)"
     local first
     first=$(git -C "$(worktree_of "$(branch 12)")" rev-parse HEAD)
     echo "done" >"$FX_STATE/hc/repo-12-rv.status"
@@ -335,7 +336,7 @@ test_reviewed_findings_go_to_the_change_agent() {
     pr 7 "$(branch 12)"
     fx review 12
     echo "**fx review: 1 finding**" >"$T/review"
-    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review" "$(dispatched 12)"
     ok && has "$OUT" "told repo-12"
     has "$(cat "$FX_STATE/hc/repo-12.inbox")" "found things to change"
     has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=findings sha="
@@ -348,7 +349,7 @@ test_reviewed_clean_marks_it_ready_to_merge() {
     pr 7 "$(branch 12)"
     fx review 12
     echo "**fx review: clean**" >"$T/review"
-    fx reviewed 12 clean "$T/review"
+    fx reviewed 12 clean "$T/review" "$(dispatched 12)"
     ok && has "$OUT" "tell #12's change agent: The review of #12 is clean"
     is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" false
     is "$(labels 12)" "bug,needs you,ready to merge"
@@ -361,7 +362,7 @@ test_reviewed_clean_tells_the_change_agent() {
     pr 7 "$(branch 12)"
     fx review 12
     echo "**fx review: clean**" >"$T/review"
-    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review" "$(dispatched 12)"
     ok && has "$OUT" "told repo-12"
     has "$(cat "$FX_STATE/hc/repo-12.inbox")" "merge it with fx:merge 12"
 }
@@ -381,7 +382,7 @@ moved_on_during_a_review() { # a review dispatched at A, then the worktree and t
 
 test_reviewed_stale_clean_verdict_does_not_make_the_new_commit_ready() {
     moved_on_during_a_review
-    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review" "$A"
     ok && has "$OUT" "has moved on to" && has "$OUT" "fx:review 12 reviews the new commit"
     has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=clean sha=$A -->"
     is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" true
@@ -391,7 +392,7 @@ test_reviewed_stale_clean_verdict_does_not_make_the_new_commit_ready() {
     refused "commits since its last review"
 
     fx review 12
-    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 clean "$T/review" "$(dispatched 12)"
     ok && has "$OUT" "told repo-12"
     has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "sha=$(git -C "$WT" rev-parse HEAD) -->"
     is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" false
@@ -404,11 +405,35 @@ test_reviewed_stale_clean_verdict_does_not_make_the_new_commit_ready() {
 test_reviewed_stale_findings_do_not_go_to_the_change_agent() {
     moved_on_during_a_review
     fx label 12 proposed
-    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review" "$(dispatched 12)"
     ok && has "$OUT" "has moved on to" && lacks "$OUT" "change agent"
     has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=findings sha=$A -->"
     is "$(labels 12)" "bug,proposed"
     [[ ! -f $FX_STATE/hc/repo-12.inbox ]] || fail "told the change agent: $(cat "$FX_STATE/hc/repo-12.inbox")"
+}
+
+test_reviewed_is_stale_when_a_later_review_was_dispatched_meanwhile() {
+    moved_on_during_a_review
+    fx review 12
+    is "$(dispatched 12)" "$(git -C "$WT" rev-parse HEAD)"
+    fx reviewed 12 clean "$T/review" "$A"
+    ok && has "$OUT" "has moved on to"
+    has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=clean sha=$A -->"
+    is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" true
+    is "$(labels 12)" "bug,building"
+    fx merge 12 "fix: typo" "$T/message"
+    refused "commits since its last review"
+}
+
+test_reviewed_refuses_a_commit_that_does_not_exist() {
+    issue 12 "Typo" bug "building"
+    fx go 12
+    pr 7 "$(branch 12)"
+    fx review 12
+    echo "**fx review: clean**" >"$T/review"
+    fx reviewed 12 clean "$T/review" 0123456789
+    refused "is not a commit of #12"
+    is "$(jq -r '.comments | length' "$FX_STATE/pr-7.json")" 0
 }
 
 test_reviewed_refuses_a_review_fx_never_dispatched() {
@@ -416,7 +441,7 @@ test_reviewed_refuses_a_review_fx_never_dispatched() {
     fx go 12
     pr 7 "$(branch 12)"
     echo "**fx review: clean**" >"$T/review"
-    fx reviewed 12 clean "$T/review"
+    fx reviewed 12 clean "$T/review" "$(dispatched 12)"
     refused "run fx:review 12"
     is "$(jq -r '.comments | length' "$FX_STATE/pr-7.json")" 0
     is "$(labels 12)" "bug,building"
@@ -436,7 +461,7 @@ test_another_repositorys_agent_of_the_same_name_is_left_alone() {
     pr 7 "$(branch 12)"
     fx review 12
     echo "**fx review: 1 finding**" >"$T/review"
-    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review"
+    HC_TERMINAL_ID=t1 fx reviewed 12 findings "$T/review" "$(dispatched 12)"
     ok && has "$OUT" "told $mine"
     [[ ! -f $FX_STATE/hc/repo-12.inbox ]] || fail "told the other repository's agent"
     HC_TERMINAL_ID=t1 fx drop 12
@@ -466,7 +491,7 @@ ready_to_merge() { # a change with a proposal, pushed, with a clean review of it
     pr 7 "$(branch 12)"
     fx review 12
     echo "**fx review: clean**" >"$T/review"
-    fx reviewed 12 clean "$T/review"
+    fx reviewed 12 clean "$T/review" "$(dispatched 12)"
     echo "Why it matters." >"$T/message"
 }
 
@@ -479,10 +504,10 @@ test_merge_refuses_without_a_clean_review_of_the_head() {
     refused "has no fx review"
     fx review 12
     echo "**fx review: 1 finding**" >"$T/review"
-    fx reviewed 12 findings "$T/review"
+    fx reviewed 12 findings "$T/review" "$(dispatched 12)"
     fx merge 12 "feat(reminders): snooze" "$T/message"
     refused "found things to change"
-    fx reviewed 12 clean "$T/review"
+    fx reviewed 12 clean "$T/review" "$(dispatched 12)"
     local wt
     wt=$(worktree_of "$(branch 12)")
     git -C "$wt" commit -q --allow-empty -m "fix: later" && git -C "$wt" push -q origin HEAD
@@ -524,7 +549,7 @@ test_merge_skip_checks_passes_each_review_and_check_gate() {
     refused "has no fx review"
     fx review 12
     echo "**fx review: 1 finding**" >"$T/review"
-    fx reviewed 12 findings "$T/review"
+    fx reviewed 12 findings "$T/review" "$(dispatched 12)"
     git -C "$(worktree_of "$(branch 12)")" commit -q --allow-empty -m "fix: later"
     git -C "$(worktree_of "$(branch 12)")" push -q origin HEAD
     echo '[{"bucket": "fail"}, {"bucket": "pending"}]' >"$FX_STATE/checks"

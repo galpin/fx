@@ -13,6 +13,8 @@
 - [x] 2.5 Test: stale findings leave the labels alone and send the change agent nothing
 - [x] 2.6 Test: `reviewed` with no recorded commit is refused
 
+- [x] 2.7 `reviewed` takes the reviewer's commit as a fourth argument, refuses one that doesn't exist, and treats a verdict as stale unless that commit, the record and the head agree; test a second dispatch outside herdr while the first review is in flight
+
 ## 3. Instructions and docs
 
 - [x] 3.1 `reviewing.md`: review `git diff <base>...<commit>` for the commit the message names, the same in "Reviewing again", and one line on what fx does with a stale review

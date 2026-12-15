@@ -21,7 +21,7 @@ Ties each review to the one commit it was asked to review, so that a verdict can
 
 ### Requirement: A verdict is recorded against the review's commit
 
-`fx.sh reviewed` SHALL mark the review it posts on the pull request with the recorded commit, whatever the worktree's head is. It SHALL refuse, posting nothing, when no commit was recorded.
+`fx.sh reviewed` SHALL take the commit the reviewer was given, and SHALL mark the review it posts on the pull request with that commit, whatever the worktree's head is. It SHALL refuse, posting nothing, when no commit was recorded or when the commit handed in doesn't exist.
 
 #### Scenario: The change moved during the review
 - **WHEN** a review was dispatched at A, the worktree and the pull request's head move to B, and the reviewer hands in its verdict
@@ -33,11 +33,15 @@ Ties each review to the one commit it was asked to review, so that a verdict can
 
 ### Requirement: A stale verdict changes nothing
 
-A verdict SHALL count only when the worktree's head is the review's commit as it is handed in. Otherwise fx SHALL post the review and stop: it SHALL NOT mark the pull request ready, change the issue's labels, or message the change agent, and it SHALL say that the change has moved on and how to review the new commit.
+A verdict SHALL count only when the commit handed in is the recorded commit and the worktree's head, as it is handed in. Otherwise fx SHALL post the review and stop: it SHALL NOT mark the pull request ready, change the issue's labels, or message the change agent, and it SHALL say that the change has moved on and how to review the new commit.
 
 #### Scenario: Stale clean verdict
 - **WHEN** a clean verdict for A is handed in while the worktree and the pull request's head are at B
 - **THEN** the pull request stays a draft, the issue is not labelled `ready to merge`, the change agent gets no message, and `fx:merge` refuses until B is reviewed
+
+#### Scenario: A later review was dispatched meanwhile
+- **WHEN** a review was dispatched at A, another was dispatched at B while the first was in flight, and the first reviewer hands in a clean verdict for A
+- **THEN** the review's marker names A, and nothing else changes: B is not marked ready and `fx:merge` refuses until B is reviewed
 
 #### Scenario: Stale findings
 - **WHEN** a verdict with findings for A is handed in while the worktree is at B

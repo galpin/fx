@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | go <issue> [--agent <name>] [--yolo] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -476,7 +476,7 @@ review() {
 
 # Posts a review on #n's pull request, marked with the commit it reviewed, and acts on its verdict.
 reviewed() {
-    local n=$1 verdict=$2 file=$3 branch wt pr sha head body
+    local n=$1 verdict=$2 file=$3 commit=$4 branch wt pr sha bound head body
     [[ $verdict == clean || $verdict == findings ]] || usage
     [[ -f $file ]] || die "no review at $file"
     branch=$(branch_of "$n")
@@ -485,14 +485,16 @@ reviewed() {
     pr=$(pull_request "$branch")
     [[ -n $pr ]] || die "#$n's branch has no open pull request"
     [[ -f $(bound_review "$wt") ]] || die "fx has no record of which commit this review of #$n is of; run fx:review $n, and hand in the review it asks for"
-    sha=$(<"$(bound_review "$wt")")
+    sha=$(git -C "$wt" rev-parse --verify --quiet "$commit^{commit}") || die "$commit is not a commit of #$n; hand in the review with the commit fx asked you to review"
+    bound=$(<"$(bound_review "$wt")")
     head=$(git -C "$wt" rev-parse HEAD)
     body="$(cat "$file")
 
 <sub>fx review of ${sha:0:12}</sub> <!-- fx:review verdict=$verdict sha=$sha -->"
     gh pr comment "$pr" --body "$body" >/dev/null || die "could not post the review on pull request #$pr"
     printf 'posted the review on pull request #%s\n' "$pr"
-    if [[ $sha != "$head" ]]; then
+    # Outside herdr a second fx:review can't see the first reviewer, so the record alone may name a later commit.
+    if ! [[ $sha == "$bound" && $sha == "$head" ]]; then
         printf '#%s has moved on to %s since this review of %s was asked for, so the review changes nothing; fx:review %s reviews the new commit\n' "$n" "${head:0:12}" "${sha:0:12}" "$n"
         return
     fi
@@ -1028,9 +1030,9 @@ go | review)
     if [[ $action == go ]]; then go "$n" "$agent" "$yolo"; else review "$n" "$agent"; fi
     ;;
 reviewed)
-    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 4 ]] || usage
+    [[ ${2:-} =~ ^[0-9]+$ && $# -eq 5 ]] || usage
     find_root
-    reviewed "$2" "$3" "$4"
+    reviewed "$2" "$3" "$4" "$5"
     ;;
 merge)
     skip=

@@ -31,13 +31,13 @@ spec: yes (<reason>) (or no, or n/a without an `openspec` folder)
 human: merge (<reason>)
 ```
 
-Then hand it in with `clean` or `findings`:
+Then hand it in with `clean` or `findings`, and the commit fx gave you:
 
 ```bash
-bash fx.sh reviewed <issue> clean <file>
+bash fx.sh reviewed <issue> clean <file> <commit>
 ```
 
-It posts the review on the pull request, marked with the commit fx gave you. A clean review marks the pull request ready and tells the person it can merge; findings go back to the change agent. If the branch has moved past that commit, fx posts the review and does nothing more with it: say so in your line to the person. Tell the person the verdict in a line, and stop.
+It posts the review on the pull request, marked with that commit. A clean review marks the pull request ready and tells the person it can merge; findings go back to the change agent. If the branch has moved past that commit, or fx has since asked for a review of a later one, fx posts the review and does nothing more with it: say so in your line to the person. Tell the person the verdict in a line, and stop.
 
 ## Reviewing again
 
