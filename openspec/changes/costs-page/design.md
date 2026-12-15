@@ -24,7 +24,7 @@
 
 **The page is one `jq` program.** It sums each issue's entries by stage, escapes titles with `@html`, and prints the whole document with a few lines of inline CSS. A cell whose stage has an unpriced entry shows `>$1.20`, or `?` when nothing in it has a price, as the comment's total does. Tokens stay off the page: the issue asks for cost, and each row links to the comment that has them.
 
-**Opening a file.** `gh` opens only GitHub addresses, so `costs` tries `open`, then `xdg-open`, then `cmd.exe /c start` with the path through `native`, and prints the path when none works.
+**Opening a file.** `gh` opens only GitHub addresses. `costs` runs `$BROWSER` with the page when it is set, as `gh` does, which also lets the tests name a fake. Otherwise it tries `xdg-open`, then `open`, then Git Bash's `start` with an empty window title and the path through `native`. It prints the path when none works.
 
 **Only a comment from someone with write access counts.** Anyone can comment on a public issue, and the page would otherwise take a stranger's figures. `gh` gives each comment's `authorAssociation`; `costs` reads those that are `OWNER`, `MEMBER` or `COLLABORATOR`, takes the latest, and skips one whose `usd` isn't a number or `null`.
 

@@ -172,16 +172,17 @@ browse() { # browse <file>
         "$BROWSER" "$1" >/dev/null 2>&1
         return
     fi
-    for opener in xdg-open open start; do
-        if command -v "$opener" >/dev/null && "$opener" "$(native "$1")" >/dev/null 2>&1; then return 0; fi
+    for opener in xdg-open open; do
+        if command -v "$opener" >/dev/null && "$opener" "$1" >/dev/null 2>&1; then return 0; fi
     done
-    return 1
+    # Git Bash's start hands its arguments to cmd's, which takes a quoted first one as a window title.
+    command -v start >/dev/null && start "" "$(native "$1")" >/dev/null 2>&1
 }
 
 # Anyone can comment on a public issue, so only a comment from someone with write access counts.
 COST_JSON='[.comments[] | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")) | .body
     | capture("<!-- fx:cost (?<json>\\[.*\\]) -->").json | try fromjson catch empty
-    | select(type == "array" and all(.[]; .usd == null or (.usd | type) == "number"))] | last'
+    | select(type == "array" and all(.[]; type == "object" and (.usd == null or (.usd | type) == "number")))] | last'
 
 # The page reads only the cost comments, so it is the same on any machine. Session records are
 # read just to post a comment that is missing.

@@ -993,9 +993,11 @@ test_costs_ignores_figures_from_a_stranger_or_that_are_not_numbers() {
     merged 13 "Other" 2026-01-03T10:00:00Z '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":"<b>"}]'
     jq '.comments += [{authorAssociation: "NONE", body: "<!-- fx:cost [{\"stage\":\"Build\",\"usd\":999}] -->"}]' \
         "$FX_STATE/issue-12.json" >"$T/issue" && mv "$T/issue" "$FX_STATE/issue-12.json"
+    merged 14 "Not entries" 2026-01-04T10:00:00Z '[1,"x"]'
     fx costs
     ok && has "$(page)" '#12</a> Typo<td><td>$0.50<td><td>$0.50'
     lacks "$(page)" '#13'
+    lacks "$(page)" '#14'
 }
 
 test_costs_prints_the_page_when_no_browser_opens() {
