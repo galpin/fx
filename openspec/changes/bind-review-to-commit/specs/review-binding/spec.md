@@ -1,0 +1,48 @@
+## Purpose
+Ties each review to the one commit it was asked to review, so that a verdict can only mark that commit ready to merge.
+
+## ADDED Requirements
+
+### Requirement: A review is of the commit recorded when it is dispatched
+
+`fx:review` SHALL record the worktree's head as the review's commit when it starts a reviewer and when it sends an idle reviewer the change again, and SHALL name that commit to the reviewer. It SHALL NOT change the record when it finds a review already in flight.
+
+#### Scenario: New reviewer
+- **WHEN** the person or the change agent runs `fx:review` on a change whose worktree is at commit A
+- **THEN** fx records A as the review's commit, and the reviewer's first message names A
+
+#### Scenario: Idle reviewer reused
+- **WHEN** the reviewer has handed in a review of A, the worktree is now at B, and `fx:review` runs again
+- **THEN** fx records B as the review's commit and sends the reviewer B
+
+#### Scenario: Review in flight
+- **WHEN** the reviewer is still working on A, the worktree is now at B, and `fx:review` runs again
+- **THEN** fx says the change is already being reviewed, and the recorded commit stays A
+
+### Requirement: A verdict is recorded against the review's commit
+
+`fx.sh reviewed` SHALL mark the review it posts on the pull request with the recorded commit, whatever the worktree's head is. It SHALL refuse, posting nothing, when no commit was recorded.
+
+#### Scenario: The change moved during the review
+- **WHEN** a review was dispatched at A, the worktree and the pull request's head move to B, and the reviewer hands in its verdict
+- **THEN** the review's marker on the pull request names A
+
+#### Scenario: No review was dispatched
+- **WHEN** `fx.sh reviewed` runs for a change `fx:review` never dispatched a review of
+- **THEN** fx refuses and says to run `fx:review`
+
+### Requirement: A stale verdict changes nothing
+
+A verdict SHALL count only when the worktree's head is the review's commit as it is handed in. Otherwise fx SHALL post the review and stop: it SHALL NOT mark the pull request ready, change the issue's labels, or message the change agent, and it SHALL say that the change has moved on and how to review the new commit.
+
+#### Scenario: Stale clean verdict
+- **WHEN** a clean verdict for A is handed in while the worktree and the pull request's head are at B
+- **THEN** the pull request stays a draft, the issue is not labelled `ready to merge`, the change agent gets no message, and `fx:merge` refuses until B is reviewed
+
+#### Scenario: Stale findings
+- **WHEN** a verdict with findings for A is handed in while the worktree is at B
+- **THEN** the review is posted, the issue's labels stay as they were, and the change agent is not told to act on it
+
+#### Scenario: Current clean verdict
+- **WHEN** a review is dispatched at B and its clean verdict is handed in while the worktree is still at B
+- **THEN** fx marks the pull request ready, labels the issue `ready to merge`, tells the change agent, and `fx:merge` accepts the review
