@@ -21,7 +21,7 @@ Ties each review to the one commit it was asked to review, so that a verdict can
 
 ### Requirement: A verdict is recorded against the review's commit
 
-`fx.sh reviewed` SHALL take the commit the reviewer was given, and SHALL mark the review it posts on the pull request with that commit, whatever the worktree's head is. It SHALL refuse, posting nothing, when no commit was recorded or when the commit handed in doesn't exist.
+`fx.sh reviewed` SHALL take the commit the reviewer was given, and SHALL mark the review it posts on the pull request with that commit, whatever the worktree's head is, when it is the recorded commit. When it is not, fx SHALL post the review without the marker `fx:merge` reads. It SHALL refuse, posting nothing, when no commit was recorded or when the commit handed in doesn't exist.
 
 #### Scenario: The change moved during the review
 - **WHEN** a review was dispatched at A, the worktree and the pull request's head move to B, and the reviewer hands in its verdict
@@ -41,7 +41,11 @@ A verdict SHALL count only when the commit handed in is the recorded commit and 
 
 #### Scenario: A later review was dispatched meanwhile
 - **WHEN** a review was dispatched at A, another was dispatched at B while the first was in flight, and the first reviewer hands in a clean verdict for A
-- **THEN** the review's marker names A, and nothing else changes: B is not marked ready and `fx:merge` refuses until B is reviewed
+- **THEN** the review is posted without a marker, and nothing else changes: B is not marked ready and `fx:merge` refuses until B is reviewed
+
+#### Scenario: The reviewer hands in a commit fx didn't send
+- **WHEN** a review was dispatched at A, the worktree moves to B, and the reviewer hands in a clean verdict naming `HEAD` or B
+- **THEN** the review is posted without a marker, B is not marked ready, and `fx:merge` refuses until B is reviewed
 
 #### Scenario: Stale findings
 - **WHEN** a verdict with findings for A is handed in while the worktree is at B

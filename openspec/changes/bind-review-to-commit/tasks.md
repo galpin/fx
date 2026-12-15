@@ -15,6 +15,8 @@
 
 - [x] 2.7 `reviewed` takes the reviewer's commit as a fourth argument, refuses one that doesn't exist, and treats a verdict as stale unless that commit, the record and the head agree; test a second dispatch outside herdr while the first review is in flight
 
+- [x] 2.8 Write the marker only when the commit handed in is the recorded one; test a hand-in of `HEAD` after the change moved
+
 ## 3. Instructions and docs
 
 - [x] 3.1 `reviewing.md`: review `git diff <base>...<commit>` for the commit the message names, the same in "Reviewing again", and one line on what fx does with a stale review

@@ -6,7 +6,7 @@
 
 - `fx:review` records the worktree's head as the review's commit when it starts a reviewer, and again each time it sends an idle reviewer a new commit. The record is a file in the worktree's own git folder, which fx writes and the reviewer never passes back.
 - The reviewer's first message names that commit, and `reviewing.md` has it review `git diff <base>...<commit>`, not `...HEAD`.
-- `fx.sh reviewed` takes the commit the reviewer was given as a fourth argument, and marks the review with it, not the worktree's head.
+- `fx.sh reviewed` takes the commit the reviewer was given as a fourth argument, and marks the review with it, not the worktree's head. A review of a commit other than the recorded one is posted without the marker `fx:merge` reads.
 - A verdict counts only when that commit is the recorded one and is still the worktree's head. Otherwise it is stale: fx posts it for history with its own commit, and stops. It doesn't mark the pull request ready, change the issue's labels, or message the change agent, for a clean verdict or for findings. It tells the reviewer the change has moved on and that `fx:review` will review the new commit.
 - `fx.sh reviewed` refuses when no commit was recorded, and says to run `fx:review`.
 - `fx:merge` is unchanged. Its check, a clean review whose commit is the pull request's head, now holds because the marker names the commit that was reviewed.

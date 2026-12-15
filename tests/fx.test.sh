@@ -418,11 +418,23 @@ test_reviewed_is_stale_when_a_later_review_was_dispatched_meanwhile() {
     is "$(dispatched 12)" "$(git -C "$WT" rev-parse HEAD)"
     fx reviewed 12 clean "$T/review" "$A"
     ok && has "$OUT" "has moved on to"
-    has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "<!-- fx:review verdict=clean sha=$A -->"
+    has "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "fx review of ${A:0:12}"
+    lacks "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "fx:review verdict"
     is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" true
     is "$(labels 12)" "bug,building"
     fx merge 12 "fix: typo" "$T/message"
-    refused "commits since its last review"
+    refused "has no fx review"
+}
+
+test_reviewed_does_not_mark_a_commit_fx_never_sent_for_review() {
+    moved_on_during_a_review
+    fx reviewed 12 clean "$T/review" HEAD
+    ok && has "$OUT" "has moved on to"
+    lacks "$(jq -r '.comments[-1].body' "$FX_STATE/pr-7.json")" "fx:review verdict"
+    is "$(jq -r .isDraft "$FX_STATE/pr-7.json")" true
+    is "$(labels 12)" "bug,building"
+    fx merge 12 "fix: typo" "$T/message"
+    refused "has no fx review"
 }
 
 test_reviewed_refuses_a_commit_that_does_not_exist() {

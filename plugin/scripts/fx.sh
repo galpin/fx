@@ -476,7 +476,7 @@ review() {
 
 # Posts a review on #n's pull request, marked with the commit it reviewed, and acts on its verdict.
 reviewed() {
-    local n=$1 verdict=$2 file=$3 commit=$4 branch wt pr sha bound head body
+    local n=$1 verdict=$2 file=$3 commit=$4 branch wt pr sha bound head body marker=''
     [[ $verdict == clean || $verdict == findings ]] || usage
     [[ -f $file ]] || die "no review at $file"
     branch=$(branch_of "$n")
@@ -488,9 +488,11 @@ reviewed() {
     sha=$(git -C "$wt" rev-parse --verify --quiet "$commit^{commit}") || die "$commit is not a commit of #$n; hand in the review with the commit fx asked you to review"
     bound=$(<"$(bound_review "$wt")")
     head=$(git -C "$wt" rev-parse HEAD)
+    # merge trusts the marker, so only a commit fx itself dispatched a review of gets one.
+    [[ $sha != "$bound" ]] || marker=" <!-- fx:review verdict=$verdict sha=$sha -->"
     body="$(cat "$file")
 
-<sub>fx review of ${sha:0:12}</sub> <!-- fx:review verdict=$verdict sha=$sha -->"
+<sub>fx review of ${sha:0:12}</sub>$marker"
     gh pr comment "$pr" --body "$body" >/dev/null || die "could not post the review on pull request #$pr"
     printf 'posted the review on pull request #%s\n' "$pr"
     # Outside herdr a second fx:review can't see the first reviewer, so the record alone may name a later commit.
