@@ -13,9 +13,9 @@ Your first message gives the issue, your branch, the base branch, and the path o
 - Read `AGENTS.md` (or `CLAUDE.md`) and follow it, including how this project checks a change.
 - Read the issue again with its latest comments: `gh issue view <issue> --comments`. Download its attachments, such as screenshots, with `gh api <link> > <file>` into a temporary folder, and open them. `gh api` sends the `gh` token, which a private repository's attachments need.
 
-## 2. Propose, unless there's no OpenSpec, triage said `spec: no` or this is a yolo change
+## 2. Propose, unless there's no OpenSpec, triage said `spec: no` or this is a yolo or poteto-mode change
 
-If the repository has no `openspec` folder at its root, it doesn't use OpenSpec: go to 3. The latest fx comment on the issue has a `spec:` line. If it says `spec: no` or `spec: n/a`, or your first message says this is a yolo change, go to 3.
+If your first message says this change is in poteto mode, follow "Poteto mode" below in place of 2 and 3. If the repository has no `openspec` folder at its root, it doesn't use OpenSpec: go to 3. The latest fx comment on the issue has a `spec:` line. If it says `spec: no` or `spec: n/a`, or your first message says this is a yolo change, go to 3.
 
 Otherwise, write an OpenSpec proposal with the `openspec-propose` skill: why, what changes, the design when it needs one, `tasks.md` in the order to build them, and the spec deltas, as small as the issue allows. Run `openspec validate <name> --strict` until it passes. Change no code yet.
 
@@ -44,6 +44,19 @@ Work through `tasks.md` with the `openspec-apply-change` skill, ticking tasks of
 Run the project's checks as you work: what `AGENTS.md`, the CI workflows and the build files say. All must pass.
 
 When the change alters what the app does and the project has a verify skill (`verify-<app>`), use it to prove the change works the way a user would, and note what it showed.
+
+## Poteto mode
+
+Follow pstack's `poteto-mode` skill: `/pstack:poteto-mode` in Claude Code. In Codex and pi, read its `SKILL.md`, which you find with `find ~/.claude/plugins ~/.codex ~/.pi -path '*pstack*/skills/poteto-mode/SKILL.md'`, and the playbooks beside it. It picks the playbook for the issue, such as a feature, a bug fix, a performance problem or a refactoring. Write no OpenSpec proposal, whatever triage's `spec:` line says, and leave `openspec/specs/` as it is.
+
+Where poteto-mode and fx differ, fx's rules win:
+
+- Don't wait for the person's confirmation or approval before building.
+- Push your branch and open the draft pull request without asking: fx's authority covers both. Push only your own branch, and never merge.
+- Where a playbook says to run "Opening a PR", do 4 and 5 below instead.
+- Ask for the review with `fx.sh review`, and follow "After a review".
+
+When the playbook's work is done, carry on with 4.
 
 ## 4. Tidy your own work
 

@@ -68,7 +68,7 @@ Each command is a skill. In Claude Code, run it as `/fx:<command>`, and in Codex
 | `fx:check` | Checks that your agents have the skills fx needs and the tools it runs are installed. |
 | `fx:new <idea>` | Files an idea as an issue in your words, then triages it. |
 | `fx:triage 43` | Rewrites an issue into fx's format, asks what's missing, and decides how much review it needs. |
-| `fx:go 43` | Starts an issue in its own worktree with its own agent. Add `--agent codex` for another agent to do the whole change, or `--yolo` to skip the proposal. |
+| `fx:go 43` | Starts an issue in its own worktree with its own agent. Add `--agent codex` for another agent to do the whole change, `--yolo` to skip the proposal, or `--openspec` or `--poteto` to choose the mode: an OpenSpec proposal and your approval, or pstack's poteto-mode, which builds without either. |
 | `fx:open 43` | Opens an issue on GitHub. |
 | `fx:review 43` | Reviews an issue's change with an agent that didn't write it. The change agent runs this itself. |
 | `fx:merge 43` | Merges a change as one commit after a clean review, records what it cost on the issue, and cleans up. |
@@ -173,6 +173,7 @@ fx reads these with `git config`, per repository or with `--global`:
 | `fx.proposeAgent` | With OpenSpec, the agent that writes a change's proposal, if it should differ from `fx.agent`. |
 | `fx.buildAgent` | The agent that builds a change, if it should differ from `fx.agent`. When it differs from the propose agent, it starts in a fresh session once you approve the proposal, and the proposing agent's session ends. It also does the changes that have no proposal. |
 | `fx.agents.<agent>` | How to start an agent, such as `'myagent --task {prompt}'`. `{prompt}` is the issue, and `{name}` is an optional tab name. To choose a model, define an agent whose command names it, such as `'claude --model opus -n {name} {prompt}'`. |
+| `fx.mode` | `openspec` or `poteto`: how `fx:go` plans a change when you pass neither `--openspec` nor `--poteto`. Unset, it uses OpenSpec when the repository has an `openspec` folder. |
 | `fx.launcher` | `herdr` or `print`, to override whether fx opens herdr tabs or prints commands. |
 | `fx.shell` | `bash` or `powershell`, for the commands fx prints. |
 | `fx.herdrSpace` | The herdr space fx opens tabs in. `fx:go` finds and saves it the first time. |

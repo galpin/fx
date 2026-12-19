@@ -6,6 +6,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Added
 
+- `fx:go <issue> --openspec` or `--poteto` chooses how the change agent works, and `git config fx.mode openspec|poteto` sets the default. OpenSpec mode writes a proposal and waits for your approval, and needs an `openspec` folder. Poteto mode follows pstack's `poteto-mode` skill and builds without a proposal or approval. With neither, the `openspec` folder decides, as before. `fx:check` lists `poteto-mode` when `fx.mode` is `poteto`.
 - `fx:costs` writes one HTML page with what each merged change in the repository cost for Proposal, Build and Review, and their totals, and opens it in the browser. The page is kept in fx's home folder, not the repository. It reads the cost comment `fx:merge` posts on each issue, which now carries its exact figures as JSON in its `<!-- fx:cost … -->` marker. A merged issue with no such comment gets one when its agents' session records are still on disk. `fx:costs` needs `jq`.
 
 ### Fixed

@@ -126,6 +126,20 @@ test_go_yolo_tells_the_agent_and_labels_the_issue() {
     has "$OUT" "&& codex "
 }
 
+test_go_refuses_a_bad_mode() {
+    issue 12 "Typo" bug
+    fx go 12 --openspec
+    refused "openspec init"
+    is "$(branch 12)" ""
+    git -C "$REPO" config fx.mode spec
+    fx go 12
+    refused "set it to openspec or poteto"
+    fx go 12 --openspec --poteto
+    refused "usage"
+    fx review 12 --poteto
+    refused "usage"
+}
+
 test_go_without_yolo_says_nothing_of_it() {
     issue 12 "Typo" bug
     fx go 12
@@ -798,6 +812,17 @@ test_check_finds_skills_in_the_folders_pi_reads() {
     skills "$HOME/.pi/agent/skills" unslop ponytail-review
     fx check
     ok
+}
+
+test_check_needs_poteto_mode_only_when_it_is_the_default() {
+    only_on_path pi gh
+    skills "$HOME/.agents/skills" create-verification-skill no-comments unslop ponytail-review
+    fx check
+    ok && lacks "$OUT" poteto-mode
+    git -C "$REPO" config fx.mode poteto
+    fx check
+    [[ $STATUS != 0 ]] || fail "expected check to fail" "$OUT"
+    has "$(row poteto-mode)" " missing"
 }
 
 test_check_needs_openspec_only_with_an_openspec_folder() {
