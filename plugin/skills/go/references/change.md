@@ -52,7 +52,7 @@ Follow pstack's `poteto-mode` skill: `/pstack:poteto-mode` in Claude Code. In Co
 Where poteto-mode and fx differ, fx's rules win:
 
 - Don't wait for the person's confirmation or approval before building.
-- Push your branch and open the draft pull request without asking: fx's authority covers both. Push only your own branch, and never merge.
+- Push your branch and open the draft pull request without asking. fx gives you the authority for both. Push only your own branch, and never merge.
 - Where a playbook says to run "Opening a PR", do 4 and 5 below instead.
 - Ask for the review with `fx.sh review`, and follow "After a review".
 
