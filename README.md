@@ -10,7 +10,7 @@ fx is a plugin for [Claude Code](https://claude.com/claude-code), [Codex](https:
 - **One agent per issue.** `fx:go 43` gives issue #43 its own worktree, branch and agent, so agents can build several issues at once without touching each other's files.
 - **Plans before code.** In a repository that uses [OpenSpec](https://github.com/Fission-AI/OpenSpec), the agent writes a proposal and waits for your approval before building.
 - **Independent review.** A second agent, which didn't write the change, reviews it. The change agent fixes the findings and asks again until a review is clean.
-- **What each issue cost.** `fx:issues` shows what each issue's agents have spent so far, and `fx:merge` records it on the issue by stage: proposal, build and review.
+- **What each issue cost.** `fx:issues` shows what each issue's agents have spent so far, and `fx:merge` records it on the issue by stage: proposal, build and review. `fx:costs` puts what every merged change cost on one page.
 - **One commit per issue.** `fx:merge 43` squashes the change into one Conventional Commit and cleans up the worktree, branch and agents.
 - **A list of what needs you.** `fx:issues` lists every open issue, what its agent is doing, and what's waiting on you.
 
@@ -63,6 +63,7 @@ Each command is a skill. In Claude Code, run it as `/fx:<command>`, and in Codex
 | Command | What it does |
 | --- | --- |
 | `fx:issues` | Lists the open issues, each agent's state, what each has cost, and what needs you. |
+| `fx:costs` | Opens a page with what each merged change cost by stage, and what they cost together. |
 | `fx:init` | Creates fx's labels in the repository on GitHub. |
 | `fx:check` | Checks that your agents have the skills fx needs and the tools it runs are installed. |
 | `fx:new <idea>` | Files an idea as an issue in your words, then triages it. |

@@ -66,7 +66,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
     if [[ -n $web ]]; then [[ -z ${FX_NO_BROWSER:-} ]]; exit; fi
     jq '. + {url: "https://github.com/o/r/issues/\(.number)"}' "$f" | answer
     ;;
-"issue list") listed "$S"/issue-*.json | jq 'sort_by(-.number)' | answer ;;
+"issue list") listed "$S"/issue-*.json | jq 'sort_by(-.number) | map(. + {url: "https://github.com/o/r/issues/\(.number)"})' | answer ;;
 "issue edit")
     f=$(issue_file "${pos[2]}")
     for l in ${removes[@]+"${removes[@]}"}; do update "$f" --arg l "$l" '.labels |= map(select(.name != $l))'; done
@@ -83,7 +83,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
     jq -n --argjson n "$n" --arg t "$title" --arg b "$body" '{number: $n, title: $t, body: $b, state: "OPEN", labels: [], comments: []}' >"$(issue_file "$n")"
     echo "https://github.com/o/r/issues/$n"
     ;;
-"issue comment") update "$(issue_file "${pos[2]}")" --arg b "$body" '.comments += [{author: {login: "fx"}, body: $b}]' ;;
+"issue comment") update "$(issue_file "${pos[2]}")" --arg b "$body" '.comments += [{author: {login: "fx"}, authorAssociation: "OWNER", body: $b}]' ;;
 "pr list")
     listed "$S"/pr-*.json | jq --arg h "$head" '[.[] | select($h == "" or .headRefName == $h)]' | answer
     ;;
