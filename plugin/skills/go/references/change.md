@@ -96,7 +96,7 @@ The person may want to iterate on the change with you without a review after eve
 
 A review that was already running finishes and posts its verdict, and fx may send you a message telling you to act on it. While the review is held, don't: neither fix its findings nor ask for another review. Tell the person a verdict is waiting for when they resume.
 
-When they tell you to review, in words such as "review it now", the hold ends. Push, and ask for a review of your current commit (5); a verdict that came in while held is of an older commit. Then carry on as before.
+When they tell you to review, in words such as "review it now", the hold ends. If the latest review is of your current commit, act on it as under "After a review". Otherwise push, and ask for a review of your current commit (5). Then carry on as before.
 
 A hold lasts only for this session. Holding the review isn't skipping it: the change can't be merged without a clean review of its head commit.
 

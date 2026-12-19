@@ -18,11 +18,15 @@ A review already running when the person holds the review SHALL finish and post 
 
 ### Requirement: The person resumes the review in words
 
-When the person tells the change agent in words to review, such as "review it now", the hold SHALL end and the agent SHALL ask for a review of its current commit, then follow its review loop as before.
+When the person tells the change agent in words to review, such as "review it now", the hold SHALL end. If the latest fx review is of the agent's current commit, the agent SHALL act on it as its review loop says. Otherwise it SHALL ask for a review of its current commit, then follow its review loop as before.
 
 #### Scenario: Resuming
 - **WHEN** the review is held, the agent has pushed commits since the last review, and the person says "review it now"
 - **THEN** the agent asks for a review of its current commit
+
+#### Scenario: Resuming with a verdict of the current commit
+- **WHEN** a review of the agent's current commit posted findings while held, and the person says "review it now"
+- **THEN** the agent fixes or waives the findings as its review loop says, rather than asking for a review of the same commit
 
 ### Requirement: A hold doesn't skip the review
 
