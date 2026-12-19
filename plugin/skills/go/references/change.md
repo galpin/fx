@@ -69,7 +69,7 @@ Run the checks again, and commit.
 
 ## 5. Ask for a review
 
-Push. If there's no pull request yet, because you skipped the proposal, open the draft one now, as in 2. Then:
+Push. If there's no pull request yet, because you skipped the proposal, open the draft one now, as in 2. If the person is holding the review, stop here: see "Holding the review". Otherwise:
 
 ```bash
 bash fx.sh review <issue>
@@ -81,12 +81,24 @@ If the script prints a command instead of starting the reviewer, because this is
 
 ## After a review
 
+If the person is holding the review, don't act on it yet: see "Holding the review".
+
 The review is the latest pull request comment that ends with `<!-- fx:review …`. Read it with `gh pr view <pull request> --comments`.
 
 - **Clean:** nothing more to do. Tell the person. They can merge it with `fx:merge`, here or from their main checkout.
 - **Findings:** fix each one, or waive it with a reason when it shouldn't change. Then tidy (4), run the checks, commit and push. Reply on the pull request with one comment that lists each finding as fixed or as waived, with the reason. Then ask for a review again (5).
 
 After a third review with findings, stop and ask the person what to do instead.
+
+## Holding the review
+
+The person may want to iterate on the change with you without a review after every round. When they tell you to hold the review, in words such as "hold the review", keep committing and pushing your work as you go, but don't run `fx.sh review`.
+
+A review that was already running finishes and posts its verdict, and fx may send you a message telling you to act on it. While the review is held, don't: neither fix its findings nor ask for another review. Tell the person a verdict is waiting for when they resume.
+
+When they tell you to review, in words such as "review it now", the hold ends. Push, and ask for a review of your current commit (5); a verdict that came in while held is of an older commit. Then carry on as before.
+
+A hold lasts only for this session. Holding the review isn't skipping it: the change can't be merged without a clean review of its head commit.
 
 ## When you need the person
 
