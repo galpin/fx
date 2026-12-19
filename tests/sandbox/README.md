@@ -56,6 +56,12 @@ Open your agent in `fx-sandbox`, inside a herdr tab if you're trying herdr. The 
 
 - [ ] `fx:go <typo> --yolo` labels it `yolo`, skips the proposal and goes straight to the fix, then to review. `fx:issues` shows its title as `yolo: …`.
 
+## 7a. Poteto mode
+
+- [ ] `fx:go <feature> --openspec` in a repository without an `openspec` folder refuses and says to run `openspec init`.
+- [ ] `fx:go <an issue triage marked spec: yes> --poteto` starts the build agent, which follows pstack's `poteto-mode`, writes no proposal, asks for no approval, pushes, opens the draft pull request itself and starts `fx:review`.
+- [ ] `git config fx.mode poteto`, then `fx:go` on another issue does the same, and `fx:check` lists `poteto-mode`. Unset it afterwards.
+
 ## 8. Throwing work away
 
 - [ ] Start the fifth issue, then `fx:drop` it from your own agent: its pull request closes, the branch goes on GitHub and locally, the worktree is removed, the labels come off.

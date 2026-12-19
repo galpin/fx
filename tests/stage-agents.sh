@@ -63,6 +63,40 @@ test_go_starts_the_build_agent_when_there_is_no_proposal() {
     ok && has "$OUT" "claude --model sonnet"
 }
 
+test_go_poteto_builds_without_a_proposal() {
+    staged
+    issue 12 "Snooze" enhancement
+    triaged 12 yes
+    fx go 12 --poteto
+    ok && has "$OUT" "claude --model sonnet"
+    has "$(cat "$(prompt_file 12 fx-prompt.md)")" "This change is in poteto mode"
+    is "$(labels 12)" "building,enhancement"
+}
+
+test_go_mode_setting_and_flag() {
+    staged
+    git -C "$REPO" config fx.mode poteto
+    issue 12 "Snooze" enhancement
+    triaged 12 yes
+    fx go 12
+    ok && has "$OUT" "claude --model sonnet"
+    issue 13 "Snooze" enhancement
+    triaged 13 yes
+    fx go 13 --openspec
+    ok && has "$OUT" "claude --model opus"
+    lacks "$(cat "$(prompt_file 13 fx-prompt.md)")" "poteto"
+}
+
+test_go_again_keeps_the_mode_a_flag_chose() {
+    staged
+    issue 12 "Snooze" enhancement
+    triaged 12 yes
+    fx go 12 --poteto
+    fx go 12
+    ok && has "$OUT" "claude --model sonnet"
+    has "$(cat "$(prompt_file 12 fx-prompt.md)")" "This change is in poteto mode"
+}
+
 test_go_without_openspec_starts_the_build_agent() {
     issue 12 "Typo" bug
     git -C "$REPO" config fx.proposeAgent pi

@@ -1,7 +1,7 @@
 ---
 name: go
 description: "Start GitHub issues, each in its own git worktree with a coding agent that has the issue as its first prompt: in a new herdr tab inside herdr, or by a command to run elsewhere. Use when the person asks to start, work on or go with an issue."
-argument-hint: "<issue> [issue...] [with <agent>] [yolo]"
+argument-hint: "<issue> [issue...] [with <agent>] [yolo] [openspec|poteto]"
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fx.sh" *)
 ---
 
@@ -17,6 +17,8 @@ bash fx.sh go <issue>
 
 If they name an agent for it, such as "go 43 with codex", add `--agent <name>`: that agent does the whole change. If they say yolo, such as "go 43, yolo", add `--yolo`: the agent skips the proposal and the wait for their approval, and goes straight to building, and the issue is labelled `yolo`. The review and the merge still apply. Use it only when the person asks for it.
 
+If they name a mode, such as "go 43 in poteto mode", add `--poteto` or `--openspec`. In OpenSpec mode the agent proposes, waits for their approval and builds, as above; it needs an `openspec` folder. In poteto mode it follows pstack's `poteto-mode` skill and builds without a proposal or approval. `git config fx.mode openspec` or `git config fx.mode poteto` sets the default, and a flag wins over it. With neither, the `openspec` folder decides. The issue keeps a flag's mode when it is started again.
+
 It makes the issue's worktree and branch where fx keeps them, labels the issue `building`, and then starts the agent one of two ways:
 
 - **Inside herdr,** when this session runs in a herdr terminal, it starts the agent as a herdr-core terminal in a new tab of this repository's herdr space, with the issue as its first prompt. On an issue whose agent is still running, it says so and does nothing.
@@ -24,7 +26,7 @@ It makes the issue's worktree and branch where fx keeps them, labels the issue `
 
 `git config fx.launcher herdr` or `git config fx.launcher print` overrides the choice, and `git config fx.shell bash` or `git config fx.shell powershell` the command's shell. On an issue that already has a worktree, either way starts a new agent that carries on from its commits.
 
-The agent follows `references/change.md` in this skill's folder: it writes an OpenSpec proposal and waits for the person's approval (unless triage said `spec: no`, or the repository has no `openspec` folder), builds and tidies the change, opens a draft pull request, and asks for an independent review with `fx:review`.
+The agent follows `references/change.md` in this skill's folder: it writes an OpenSpec proposal and waits for the person's approval (unless triage said `spec: no`, the repository has no `openspec` folder, or it is in poteto mode), builds and tidies the change, opens a draft pull request, and asks for an independent review with `fx:review`.
 
 Tell the person what it printed, in a line or two per issue. Don't work on the issues yourself, and don't send anything to the agents.
 

@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | costs | go <issue> [--agent <name>] [--yolo] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | costs | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -341,7 +341,7 @@ proposals() {
 }
 
 go() {
-    local n=$1 agent=${2:-} yolo=${3:-} meta state title spec labels
+    local n=$1 agent=${2:-} yolo=${3:-} chosen=${4:-} meta state title spec labels
     meta=$(gh issue view "$n" --json state,title,labels,comments --jq '[.state, .title,
         ([.comments[].body | select(contains("<!-- fx -->"))] | last // "" | if test("(^|\n)spec: (no|n/a)") then "no" else "yes" end),
         ([.labels[].name] | join(","))] | join("\t")') ||
@@ -358,8 +358,22 @@ go() {
     [[ $base != HEAD ]] || die "your checkout is not on a branch; check one out to build changes from"
     branch=$(branch_of "$n")
 
+    local mode=$chosen
+    [[ -n $mode || -z $branch ]] || mode=$(git -C "$root" config --get "branch.$branch.fxMode" || true)
+    if [[ -z $mode ]]; then
+        mode=$(git -C "$root" config --get fx.mode || true)
+        case "$mode" in
+        "" | openspec | poteto) ;;
+        *) die "fx.mode is '$mode'; set it to openspec or poteto with: git config fx.mode <openspec|poteto>, or unset it with: git config --unset fx.mode" ;;
+        esac
+    fi
+    [[ $mode != openspec || -d $root/openspec ]] ||
+        die "OpenSpec mode needs an openspec folder at the repository's root, and there is none; set OpenSpec up with: npm install -g @fission-ai/openspec && openspec init, or start the issue with --poteto"
+
     local stage=build approved='' note='' file
-    if [[ -d $root/openspec && -z $yolo && $spec == yes && ",$labels," != *",yolo,"* ]]; then
+    if [[ $mode == poteto ]]; then
+        note="This change is in poteto mode: write no proposal and don't wait for approval. Follow \`Poteto mode\` in change.md in place of steps 2 and 3."
+    elif [[ -d $root/openspec && -z $yolo && $spec == yes && ",$labels," != *",yolo,"* ]]; then
         approved=${branch:+$(proposals "$base" "$branch")}
         if [[ -z $approved || ",$labels," == *",proposed,"* ]]; then stage=propose approved=''; fi
     fi
@@ -392,6 +406,7 @@ go() {
             git -C "$root" worktree add -q -b "$branch" "$wt" "$base"
         fi
     fi
+    [[ -z $chosen ]] || git -C "$root" config "branch.$branch.fxMode" "$chosen"
     # A proposal still waiting for approval keeps its labels: the first building after proposed is the approval.
     [[ $stage == propose && ",$labels," == *",proposed,"* ]] || label "$n" building
     if [[ -n $yolo ]]; then
@@ -715,6 +730,7 @@ REQUIRED=(
     "no-comments pstack"
     "unslop pstack"
     "ponytail-review ponytail"
+    "poteto-mode pstack"
     "openspec-propose OpenSpec"
     "openspec-apply-change OpenSpec"
     "openspec-verify-change OpenSpec"
@@ -766,6 +782,7 @@ check() {
     for entry in "${REQUIRED[@]}"; do
         read -r name from <<<"$entry"
         [[ $from != OpenSpec || -n $openspec ]] || continue
+        [[ $name != poteto-mode || $(git -C "$root" config --get fx.mode) == poteto ]] || continue
         row=$(printf '%-28s %-10s' "$name" "$from")
         for agent in "${agents[@]}"; do
             if sees_skill "$agent" "$name"; then
@@ -1032,18 +1049,19 @@ issues)
     issues
     ;;
 go | review)
-    action=$1 n=${2:-} agent='' yolo=''
+    action=$1 n=${2:-} agent='' yolo='' mode=''
     [[ $n =~ ^[0-9]+$ ]] || usage
     shift 2
     while (($#)); do
         case "$1" in
         --agent) [[ ${2:-} =~ ^[a-z0-9-]+$ ]] || usage; agent=$2; shift 2 ;;
         --yolo) [[ $action == go ]] || usage; yolo=1; shift ;;
+        --openspec | --poteto) [[ $action == go && -z $mode ]] || usage; mode=${1#--}; shift ;;
         *) usage ;;
         esac
     done
     find_root
-    if [[ $action == go ]]; then go "$n" "$agent" "$yolo"; else review "$n" "$agent"; fi
+    if [[ $action == go ]]; then go "$n" "$agent" "$yolo" "$mode"; else review "$n" "$agent"; fi
     ;;
 reviewed)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 5 ]] || usage
