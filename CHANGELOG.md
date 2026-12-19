@@ -4,6 +4,8 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-19
+
 ### Added
 
 - `fx:go <issue> --openspec` or `--poteto` chooses how the change agent works, and `git config fx.mode openspec|poteto` sets the default. OpenSpec mode writes a proposal and waits for your approval, and needs an `openspec` folder. Poteto mode follows pstack's `poteto-mode` skill and builds without a proposal or approval. With neither, the `openspec` folder decides, as before. `fx:check` lists `poteto-mode` when `fx.mode` is `poteto`.
