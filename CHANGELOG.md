@@ -11,6 +11,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 ### Fixed
 
 - A review is recorded against the commit `fx:review` sent the reviewer, not the branch's head when the verdict is handed in. A verdict for a commit the change has moved past is posted on the pull request and changes nothing else: it doesn't mark the newer commit `ready to merge`, and its findings don't go to the change agent. Before, a clean review of an older commit could let a newer one merge.
+- `fx:merge` can be run again after GitHub refuses a merge. A clean review still counts when the only commits after it are fx's own `chore(spec): archive …` commits, which change nothing outside `openspec/`. Before, that archive commit meant another review or `--skip-checks`.
 
 ## 0.6.0 - 2026-12-13
 

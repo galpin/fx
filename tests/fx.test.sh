@@ -552,6 +552,32 @@ test_merge_archives_merges_and_cleans_up() {
     is "$(git -C "$REPO" status --porcelain)" ""
 }
 
+test_merge_runs_again_after_github_refuses_it_past_the_archive() {
+    ready_to_merge
+    touch "$FX_STATE/merge-refused"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "run fx:merge 12 again"
+    is "$(git -C "$WT" log -1 --format=%s)" "chore(spec): archive snooze"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && has "$OUT" "merged pull request #7"
+    is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
+}
+
+test_merge_refuses_other_commits_after_the_archive() {
+    ready_to_merge
+    touch "$FX_STATE/merge-refused"
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    echo x >"$WT/openspec/notes" && echo x >"$WT/code"
+    git -C "$WT" add code openspec/notes && git -C "$WT" commit -q -m "chore(spec): archive more" && git -C "$WT" push -q origin HEAD
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "commits since its last review"
+    git -C "$WT" reset -q --hard HEAD~ && git -C "$WT" push -qf origin HEAD
+    echo x >"$WT/openspec/notes"
+    git -C "$WT" add openspec/notes && git -C "$WT" commit -q -m "docs(spec): notes" && git -C "$WT" push -q origin HEAD
+    fx merge 12 "feat(reminders): snooze" "$T/message"
+    refused "commits since its last review"
+}
+
 test_merge_skip_checks_passes_each_review_and_check_gate() {
     issue 12 "Snooze" enhancement "building"
     fx go 12
