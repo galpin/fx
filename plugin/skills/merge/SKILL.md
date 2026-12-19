@@ -28,7 +28,7 @@ Write the body to a temporary file, then:
 bash fx.sh merge <issue> "<subject>" <file>
 ```
 
-It refuses unless the latest fx review of the pull request is clean and was of its current commit, and no check on the pull request has failed or is still running. If it refuses, tell the person why, as it says. Otherwise it:
+It refuses unless the latest fx review of the pull request is clean and was of its current commit, or of the commit before fx's own `chore(spec): archive …` commits, and no check on the pull request has failed or is still running. If it refuses, tell the person why, as it says. When GitHub refuses the merge just after fx pushed the archive, run the same `fx.sh merge` again: the review still counts. Otherwise it:
 
 1. archives the change's OpenSpec proposal into the branch, so the whole change stays one commit;
 2. squash-merges the pull request with your message, labels the issue `merged`, comments on the issue with what it cost by stage, agent and model, and, inside herdr, tells the session that ran `fx:go` for it, unless that is this session;

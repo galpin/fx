@@ -612,6 +612,18 @@ latest_review() {
         | "\(.v) \(.s)"'
 }
 
+# Whether every commit after the reviewed one is fx's own archive of the proposal, so a merge GitHub refused can be run again.
+only_archived_since() {
+    local wt=$1 sha=$2 head=$3 c
+    [[ $sha == "$head" ]] && return
+    git -C "$wt" merge-base --is-ancestor "$sha" "$head" 2>/dev/null || return 1
+    [[ -z $(git -C "$wt" rev-list --min-parents=2 "$sha..$head") ]] || return 1
+    for c in $(git -C "$wt" rev-list "$sha..$head"); do
+        [[ $(git -C "$wt" log -1 --format=%s "$c") == "chore(spec): archive "* ]] || return 1
+        [[ -z $(git -C "$wt" diff-tree --no-commit-id --name-only -r "$c" | grep -v '^openspec/') ]] || return 1
+    done
+}
+
 merge() {
     local n=$1 subject=$2 file=$3 skip=${4:-} branch wt pr head verdict sha
     [[ $subject =~ ^(feat|fix|perf|docs|chore|refactor|test|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]] ||
@@ -630,7 +642,7 @@ merge() {
         read -r verdict sha <<<"$(latest_review "$pr")"
         [[ -n $verdict ]] || die "pull request #$pr has no fx review; run fx:review $n"
         [[ $verdict == clean ]] || die "the latest review of pull request #$pr found things to change; fix them and run fx:review $n again"
-        [[ $sha == "$head" ]] || die "pull request #$pr has commits since its last review; run fx:review $n again"
+        only_archived_since "$wt" "$sha" "$head" || die "pull request #$pr has commits since its last review; run fx:review $n again"
     fi
     [[ $(git -C "$wt" rev-parse HEAD) == "$head" ]] || die "#$n's worktree isn't at the pull request's commit; push or pull it first"
     if [[ -z $skip ]]; then
@@ -662,8 +674,10 @@ merge() {
     grep -qE "^(Fixes|Closes|Resolves) #$n\b" <<<"$message" || message="$message
 
 Fixes #$n"
-    gh pr merge "$pr" --squash --subject "$subject" --body "$message" >/dev/null ||
+    gh pr merge "$pr" --squash --subject "$subject" --body "$message" >/dev/null || {
+        ((${#archived[@]})) && die "GitHub refused to merge pull request #$pr, perhaps while it checks the archive fx just pushed; run fx:merge $n again"
         die "GitHub refused to merge pull request #$pr; see it with: gh pr view $pr --web"
+    }
     printf 'merged pull request #%s as: %s\n' "$pr" "$subject"
     label "$n" merged
     if [[ $(git -C "$root" symbolic-ref -q --short HEAD) == "$base" ]]; then

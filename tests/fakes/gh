@@ -99,6 +99,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
 "pr ready") update "$(pr_file "${pos[2]}")" '.isDraft = false' ;;
 "pr close") update "$(pr_file "${pos[2]}")" '.state = "CLOSED"' ;;
 "pr merge")
+    [[ ! -f $S/merge-refused ]] || { rm "$S/merge-refused"; echo "GraphQL: Pull Request is not mergeable (mergePullRequest)" >&2; exit 1; }
     f=$(pr_file "${pos[2]}")
     base=$(jq -r .baseRefName "$f")
     tree=$(git -C "$FX_ORIGIN" rev-parse "$(jq -r .headRefName "$f")^{tree}")
