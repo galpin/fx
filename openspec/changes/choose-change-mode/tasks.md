@@ -17,4 +17,4 @@
 ## 3. Check
 
 - [x] 3.1 Run the tests and shellcheck, and `claude plugin validate ./plugin`
-- [ ] 3.2 Try `--poteto` end to end in a sandbox repository
+- [x] 3.2 Try `--poteto` end to end in a sandbox repository. Done on macOS, outside herdr, in a private `fx-sandbox-325` with `fx.launcher print`. `--openspec` without an `openspec` folder refused with the `openspec init` message. After `openspec init`, `--poteto` on a `spec: yes` feature started a headless Claude Code agent. It took poteto-mode's feature playbook, wrote no proposal, asked for no approval, pushed, opened the draft pull request ending `Fixes #2` itself, and ran `fx.sh review`, which printed the reviewer's command. `fx.mode poteto` started another issue in poteto mode, and `fx:check` listed `poteto-mode` only while it was set
