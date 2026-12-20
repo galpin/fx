@@ -1004,7 +1004,7 @@ page() { cat "$HOME/.fx/${T##*/}__repo/costs.html"; }
 
 test_costs_writes_a_page_of_what_each_merged_change_cost() {
     merged 12 "Snooze <b> & more" 2026-01-02T10:00:00Z \
-        '[{"stage":"Proposal","agent":"pi","model":"a","in":1,"out":1,"usd":1.004},{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":3.116}]'
+        '[{"stage":"Proposal","agent":"pi","model":"a","in":1,"out":1,"usd":1.004},{"stage":"Build","agent":"pi","model":"<b>","in":1,"out":1,"usd":3.116}]'
     merged 13 "Typo" 2026-01-03T10:00:00Z \
         '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":1.5},{"stage":"Review","agent":"Codex","model":"x","in":1,"out":1,"usd":null}]'
     merged 14 "Merged before fx kept costs" 2026-01-01T10:00:00Z
@@ -1019,9 +1019,9 @@ test_costs_writes_a_page_of_what_each_merged_change_cost() {
     page=$(page)
     is "$(grep -c '^<tr><td>2026' <<<"$page")" 2
     is "$(grep '^<tr><td>2026' <<<"$page" | head -n 1)" \
-        '<tr><td>2026-01-03<td><a href="https://github.com/o/r/issues/13">#13</a> Typo<td><td>$1.50<td>?<td>&gt;$1.50'
-    has "$page" '#12</a> Snooze &lt;b&gt; &amp; more<td>$1.00<td>$3.12<td><td>$4.12'
-    has "$page" '<tfoot><tr><td><td>Total<td>$1.00<td>$4.62<td>?<td>&gt;$5.62</tfoot>'
+        '<tr><td>2026-01-03<td><a href="https://github.com/o/r/issues/13">#13</a> Typo<td><td>$1.50<td>?<td>&gt;$1.50<td>a, x'
+    has "$page" '#12</a> Snooze &lt;b&gt; &amp; more<td>$1.00<td>$3.12<td><td>$4.12<td>&lt;b&gt;, a'
+    has "$page" '<tfoot><tr><td><td>Total<td>$1.00<td>$4.62<td>?<td>&gt;$5.62<td></tfoot>'
     lacks "$page" '#14'
     is "$(git -C "$REPO" status --porcelain)" ""
 }
@@ -1033,7 +1033,7 @@ test_costs_records_the_cost_of_a_merged_issue_that_has_none_once() {
     fx costs
     ok && has "$OUT" "recorded the cost of #12 on the issue"
     has "$(cost_comment)" '| Proposal | Claude Code | claude-a | 11.5k | 100 | $0.05 |'
-    has "$(page)" '#12</a> Typo<td>$0.05<td>$0.11<td>$0.02<td>$0.18'
+    has "$(page)" '#12</a> Typo<td>$0.05<td>$0.11<td>$0.02<td>$0.18<td>claude-a'
     fx costs
     ok && lacks "$OUT" "recorded the cost"
     is "$(jq '.comments | length' "$FX_STATE/issue-12.json")" 1
@@ -1046,7 +1046,7 @@ test_costs_ignores_figures_from_a_stranger_or_that_are_not_numbers() {
         "$FX_STATE/issue-12.json" >"$T/issue" && mv "$T/issue" "$FX_STATE/issue-12.json"
     merged 14 "Not entries" 2026-01-04T10:00:00Z '[1,"x"]'
     fx costs
-    ok && has "$(page)" '#12</a> Typo<td><td>$0.50<td><td>$0.50'
+    ok && has "$(page)" '#12</a> Typo<td><td>$0.50<td><td>$0.50<td>a'
     lacks "$(page)" '#13'
     lacks "$(page)" '#14'
 }
