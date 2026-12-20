@@ -12,6 +12,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 - The `fx:costs` page has a Models column naming the models each merged change used.
 
+### Fixed
+
+- An issue whose Codex agent ran with `--approve-for-me` no longer shows its cost as incomplete. fx prices `codex-auto-review`, the free model of Codex's guardian subagent, at $0 and still counts its tokens.
+
 ## 0.7.0 - 2026-12-19
 
 ### Added

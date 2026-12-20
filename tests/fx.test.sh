@@ -975,6 +975,18 @@ test_merge_shows_a_model_with_no_price_and_leaves_it_out_of_the_total() {
     has "$(cost_comment)" '"model":"gpt-x","in":5000,"out":500,"usd":null}] -->'
 }
 
+test_merge_prices_codex_s_guardian_at_nothing() {
+    ready_to_merge
+    sessions "$WT"
+    jq -nc --arg wt "$WT" '{type: "session_meta", payload: {id: "c2", cwd: $wt}},
+        {type: "turn_context", payload: {model: "codex-auto-review"}},
+        {type: "token_usage_record", timestamp: "2026-01-01T11:00:00.000Z", payload: {usage: {input_tokens: 2000, output_tokens: 100}}}' \
+        >"$HOME/.codex/sessions/2026/01/01/rollout-3.jsonl"
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && has "$(cost_comment)" '| Build | Codex | codex-auto-review | 2.0k | 100 | $0.00 |'
+    has "$(cost_comment)" '**This issue cost $0.18** at API prices.'
+}
+
 test_merge_without_sessions_merges_and_says_no_cost_was_recorded() {
     ready_to_merge
     fx merge 12 "feat(reminders): snooze from the notification" "$T/message"

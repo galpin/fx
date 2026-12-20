@@ -62,7 +62,8 @@ cost() {
                         $r.payload.usage as $u
                         | {session, agent: "Codex", time: $r.timestamp, model: (.model // "unknown"),
                             input: ($u.input_tokens - ($u.cached_input_tokens // 0)), cache_read: $u.cached_input_tokens,
-                            cache_write: $u.cache_write_input_tokens, output: $u.output_tokens}
+                            cache_write: $u.cache_write_input_tokens, output: $u.output_tokens,
+                            usd: (if .model == "codex-auto-review" then 0 else null end)}
                     elif $r.type == "response_item" and $r.payload.type == "message" and $r.payload.role == "user"
                         and ($r.payload.content | '"$ends_with_marker"') then {session, review: true}
                     else empty end)' "$file" 2>/dev/null || true
