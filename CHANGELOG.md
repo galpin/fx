@@ -10,7 +10,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Changed
 
-- The `fx:costs` page has a Models column naming the models each merged change used.
+- The `fx:costs` page names the models each stage of a merged change used beside its dollars, such as `$8.85 (claude-fable-5-2, claude-opus-5-5)`.
 
 ### Fixed
 
