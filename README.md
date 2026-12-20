@@ -51,7 +51,7 @@ For Codex and pi, see [Install](#install).
 2. **Start it.** `fx:go 43` gives the issue its own worktree and agent.
 3. **Approve the plan.** The agent proposes the change and waits for your approval, unless the change is small enough to need no proposal.
 4. **Let it build.** The agent builds and tests the change, opens a pull request, and asks for a review.
-5. **Let it be reviewed.** A second agent reviews the change, and the first fixes what it finds, until a review is clean.
+5. **Let it be reviewed.** A second agent reviews the change, and the first fixes what it finds, until a review is clean. To iterate with the agent first, tell it to hold the review, and to review it when you are done.
 6. **Merge it.** `fx:merge 43` merges it as one commit and cleans up.
 
 Everything happens on GitHub: triage's verdict and questions are comments on the issue, the proposal and the change are a pull request, each review is a comment on it, and the merge closes the issue.
