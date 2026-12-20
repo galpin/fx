@@ -4,17 +4,17 @@ When Codex runs with `--approve-for-me`, it starts a guardian subagent that judg
 
 ## What Changes
 
-- fx leaves usage recorded under the model `codex-auto-review` out of an issue's cost. It gets no row and doesn't mark any total as incomplete.
-- Its tokens are left out too. Pricing it at $0 would keep them, but the person asked for it to be excluded.
+- fx prices usage recorded under the model `codex-auto-review` at $0, so it doesn't mark any total as incomplete.
+- Its tokens still count, and it keeps its own row, at $0, so the guardian's share of the work stays visible.
 - Other models with no price still show as incomplete, as now.
 - Cost comments posted before this change keep their figures.
 
 ## Capabilities
 
 ### Modified Capabilities
-- `issue-cost`: an exception to "a model the list doesn't have marks the total incomplete", for `codex-auto-review`.
+- `issue-cost`: `codex-auto-review` is priced at $0 rather than treated as a model the list doesn't have.
 
 ## Impact
 
-- `plugin/scripts/cost.sh`: the jq over Codex sessions drops `token_usage_record` lines whose model is `codex-auto-review`. This covers `fx:issues`, the merge comment and `fx:costs`.
+- `plugin/scripts/cost.sh`: the jq over Codex sessions gives records whose model is `codex-auto-review` a cost of $0, as pi's records carry their own. This covers `fx:issues`, the merge comment and `fx:costs`.
 - `tests/fx.test.sh`, `CHANGELOG.md`.

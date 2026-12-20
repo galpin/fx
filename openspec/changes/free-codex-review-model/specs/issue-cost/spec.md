@@ -2,7 +2,7 @@
 
 ### Requirement: Dollars come from the agent's own figure, or from a public price list
 
-Where a session record gives its cost in dollars, as pi's does, fx SHALL use that figure. Otherwise fx SHALL price the tokens from LiteLLM's public list of prices per model, pricing cached tokens at their own rates. fx SHALL download the list with `gh`, keep a copy in its home folder, and download it again only when the copy is more than a day old. When a download fails fx SHALL use the copy it has. For a model the list doesn't have, or when fx has no list, fx SHALL give the tokens and no dollars, and SHALL mark the issue's dollar total as incomplete. Usage under Codex's `codex-auto-review` model, which `codex --approve-for-me` runs its guardian subagent on and which is free, SHALL be left out of the cost: no tokens, no row, and no mark of incompleteness.
+Where a session record gives its cost in dollars, as pi's does, fx SHALL use that figure. Otherwise fx SHALL price the tokens from LiteLLM's public list of prices per model, pricing cached tokens at their own rates. fx SHALL download the list with `gh`, keep a copy in its home folder, and download it again only when the copy is more than a day old. When a download fails fx SHALL use the copy it has. For a model the list doesn't have, or when fx has no list, fx SHALL give the tokens and no dollars, and SHALL mark the issue's dollar total as incomplete. Usage under Codex's `codex-auto-review` model, which `codex --approve-for-me` runs its guardian subagent on and which is free, SHALL be priced at $0: its tokens count, and it doesn't mark the total incomplete.
 
 #### Scenario: pi session
 - **WHEN** a pi session records a cost of $0.05
@@ -26,4 +26,4 @@ Where a session record gives its cost in dollars, as pi's does, fx SHALL use tha
 
 #### Scenario: Codex's guardian
 - **WHEN** a Codex agent ran with `--approve-for-me` and its guardian subagent's session in the worktree used `codex-auto-review`
-- **THEN** that session adds no row, and the total is complete if every other model has a price
+- **THEN** that session's tokens are reported at $0, and the total is complete if every other model has a price
