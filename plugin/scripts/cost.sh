@@ -218,11 +218,12 @@ costs() {
         | "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>What merged changes cost: \($repo | @html)</title>",
         "<style>:root { color-scheme: light dark } body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem }",
         "table { border-collapse: collapse; width: 100% } th, td { border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); padding: .4rem .6rem; text-align: left }",
-        "td + td, th + th + th { text-align: right; font-variant-numeric: tabular-nums } tfoot { font-weight: 600 }</style>",
+        "td + td, th + th + th { text-align: right; font-variant-numeric: tabular-nums } tfoot { font-weight: 600 }",
+        "td:last-child, th:last-child { text-align: left }</style>",
         "<h1>What merged changes in \($repo | @html) cost</h1>",
-        "<table>\n<thead><tr><th>Merged<th>Change<th>Proposal<th>Build<th>Review<th>Total</thead>\n<tbody>",
-        ($changes[] | "<tr><td>\((.closedAt // "")[:10])<td><a href=\"\(.url | @html)\">#\(.number)</a> \(.title | @html)\(.cost | cells)"),
-        "</tbody>\n<tfoot><tr><td><td>Total\($changes | map(.cost[]) | cells)</tfoot>\n</table>",
+        "<table>\n<thead><tr><th>Merged<th>Change<th>Proposal<th>Build<th>Review<th>Total<th>Models</thead>\n<tbody>",
+        ($changes[] | "<tr><td>\((.closedAt // "")[:10])<td><a href=\"\(.url | @html)\">#\(.number)</a> \(.title | @html)\(.cost | cells)<td>\([.cost[].model] | unique | join(", ") | @html)"),
+        "</tbody>\n<tfoot><tr><td><td>Total\($changes | map(.cost[]) | cells)<td></tfoot>\n</table>",
         "<p>US dollars at API prices, from the cost comment on each issue. <code>?</code> is a model with no price, which a total marked <code>&gt;</code> leaves out.</p>"' \
         <<<"$issues" >"$file"
 
