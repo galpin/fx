@@ -416,8 +416,20 @@ go() {
     start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo" "$note")" "$agent" fx-prompt.md
 }
 
+# Runs a command apart from this session, which it may end, with its output in the file $1. In
+# herdr, herdr runs it: an agent such as Codex may end what a command leaves running, and on macOS,
+# which has no setsid, nohup can't escape that. herdr's terminal gets herdr's environment and PATH,
+# so it runs this bash by its path, and is given this PATH and the variables fx needs.
 detached() {
-    if command -v setsid >/dev/null; then setsid nohup "$@" & else nohup "$@" & fi
+    local log=$1
+    shift
+    if [[ $(launcher) == herdr ]]; then
+        hc run --bg --rm --no-parent --no-notify --cwd "$(native "$root")" -- "$(native "$BASH")" -c \
+            'export PATH=$1 HC_TERMINAL_ID=$2 FX_HERDR_SPACE=$3 FX_HOME=$4; shift 4; exec "$@" >"$0" 2>&1' \
+            "$log" "$PATH" "${HC_TERMINAL_ID:-}" "${FX_HERDR_SPACE:-}" "${FX_HOME:-}" "$@" >/dev/null
+        return
+    fi
+    if command -v setsid >/dev/null; then setsid nohup "$@" >"$log" 2>&1 & else nohup "$@" >"$log" 2>&1 & fi
     disown
 }
 
@@ -436,9 +448,9 @@ build() {
     printf '#%s is approved; stopping %s, which ends this session, then starting its build agent in herdr\n  log: %s\n' "$n" "$term" "$log"
     cd "$root"
     # go labels the new agent's fx.from with HC_TERMINAL_ID, so merge still tells the session that ran go first.
-    HC_TERMINAL_ID=$from detached bash -c 'hc kill "$1" >/dev/null 2>&1
+    HC_TERMINAL_ID=$from detached "$log" bash -c 'hc kill "$1" >/dev/null 2>&1
         for _ in 1 2 3 4 5; do hc rm "$1" >/dev/null 2>&1 && break; sleep 1; done
-        exec bash "$2" go "$3"' _ "$term" "$SELF" "$n" >"$log" 2>&1
+        exec bash "$2" go "$3"' _ "$term" "$SELF" "$n"
 }
 
 # The open pull request of #n's branch, or nothing.
@@ -555,7 +567,7 @@ current_issue() {
 # the worktree under its own agent, stopping that agent ends this session, so the rest carries on
 # apart from it. `done` names what happened, such as "dropped".
 remove_change() {
-    local n=$1 done=$2 branch wt inside='' terms=() t
+    local n=$1 done=$2 branch wt inside='' terms=() t log
     branch=$(branch_of "$n")
     wt=${branch:+$(worktree_of "$branch")}
     for t in $(agent_of "$n" change) $(agent_of "$n" review); do terms+=("$t"); done
@@ -590,9 +602,10 @@ remove_change() {
         return
     fi
     if [[ -n $inside ]]; then
-        printf '%s #%s; stopping %s, which ends this session, then removing %s and %s\n' "$done" "$n" "${terms[*]}" "$wt" "$branch"
+        log="$(git -C "$root" rev-parse --absolute-git-dir)/fx-remove-$n.log"
+        printf '%s #%s; stopping %s, which ends this session, then removing %s and %s\n  log: %s\n' "$done" "$n" "${terms[*]}" "$wt" "$branch" "$log"
         cd "$root"
-        detached bash -c "$rest" _ "${args[@]}" >/dev/null 2>&1
+        detached "$log" bash -c "$rest" _ "${args[@]}"
         return
     fi
     bash -c "$rest" _ "${args[@]}"

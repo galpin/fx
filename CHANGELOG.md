@@ -15,6 +15,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 ### Fixed
 
 - An issue whose Codex agent ran with `--approve-for-me` no longer shows its cost as incomplete. fx prices `codex-auto-review`, the free model of Codex's guardian subagent, at $0 and still counts its tokens.
+- `fx:merge` and `fx:drop`, run in a Codex agent's session on macOS, now stop the agents and remove the worktree and local branch. In herdr, that cleanup and the handover to a build agent now run in a herdr terminal of their own, so ending the agent's session can't stop them. The cleanup's output goes to `fx-remove-<issue>.log` in the repository's git folder.
 
 ## 0.7.0 - 2026-12-19
 
