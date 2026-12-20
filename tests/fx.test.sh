@@ -699,6 +699,21 @@ test_drop_from_inside_its_worktree() {
     [[ ! -d $wt ]] || fail "the worktree is still there"
 }
 
+test_drop_from_inside_its_agent_has_herdr_stop_it_and_clean_up() {
+    git -C "$REPO" config fx.herdrSpace sp1
+    issue 12 "Typo" bug
+    HC_TERMINAL_ID=t1 fx go 12
+    local wt
+    wt=$(worktree_of "$(branch 12)")
+    IN=$wt HC_TERMINAL_ID=repo-12 fx drop
+    ok && has "$OUT" "stopping repo-12, which ends this session" && has "$OUT" "fx-remove-12.log"
+    has "$(cat "$FX_STATE/hc.log")" "hc [run] [--bg] [--rm] [--no-parent]"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -f $FX_STATE/hc/repo-12 || -n $(branch 12) ]] || break; sleep 1; done
+    [[ ! -f $FX_STATE/hc/repo-12 ]] || fail "the agent's terminal is still there"
+    is "$(branch 12)" ""
+    on_windows || [[ ! -d $wt ]] || fail "the worktree is still there"
+}
+
 test_drop_from_inside_on_windows_leaves_the_worktree_for_later() {
     issue 12 "Typo" bug
     fx go 12
