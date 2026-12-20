@@ -418,14 +418,15 @@ go() {
 
 # Runs a command apart from this session, which it may end, with its output in the file $1. In
 # herdr, herdr runs it: an agent such as Codex may end what a command leaves running, and on macOS,
-# which has no setsid, nohup can't escape that. herdr's terminal gets herdr's environment, not this one.
+# which has no setsid, nohup can't escape that. herdr's terminal gets herdr's environment and PATH,
+# so it runs this bash by its path, and is given the variables fx needs.
 detached() {
     local log=$1
     shift
     if [[ $(launcher) == herdr ]]; then
-        hc run --bg --rm --no-parent --no-notify --cwd "$(native "$root")" -- env \
-            HC_TERMINAL_ID="${HC_TERMINAL_ID:-}" FX_HERDR_SPACE="${FX_HERDR_SPACE:-}" FX_HOME="${FX_HOME:-}" \
-            bash -c 'exec "$@" >"$0" 2>&1' "$log" "$@" >/dev/null
+        hc run --bg --rm --no-parent --no-notify --cwd "$(native "$root")" -- "$(native "$BASH")" -c \
+            'export HC_TERMINAL_ID=$1 FX_HERDR_SPACE=$2 FX_HOME=$3; shift 3; exec "$@" >"$0" 2>&1' \
+            "$log" "${HC_TERMINAL_ID:-}" "${FX_HERDR_SPACE:-}" "${FX_HOME:-}" "$@" >/dev/null
         return
     fi
     if command -v setsid >/dev/null; then setsid nohup "$@" >"$log" 2>&1 & else nohup "$@" >"$log" 2>&1 & fi
