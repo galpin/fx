@@ -4,9 +4,11 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-20
+
 ### Added
 
-- Tell a change agent "hold the review" to iterate with it without a review after every round. It commits and pushes but doesn't ask for a review, and leaves a verdict that arrives meanwhile until you tell it "review it now".
+- Tell a change agent "hold the review" to iterate with it without a review after every round. It commits and pushes but doesn't ask for a review. A verdict that arrives meanwhile waits until you tell it "review it now".
 
 ### Changed
 
