@@ -8,8 +8,7 @@ When a space has no agents, the fx layout's right side shows only a moon and "No
 - When the shown space has no agents, the fx-stack mod's idle card lists the open issues, grouped by fx stage, each with its next step. It falls back to the moon when it has no list yet or there are no open issues.
 - The mod runs `fx issues --json` through the `fx` path in `costs.json`, as it runs `fx costs --live`, about once a minute, and only while the space has no agents.
 - Clicking an issue opens it on GitHub.
-
-Out of scope: starting an issue from the list.
+- When an issue's next step is `fx:triage` or `fx:go`, its row has a Triage or Go button that sends that skill to the space's Mission Control agent.
 
 ## Capabilities
 

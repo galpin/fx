@@ -15,3 +15,15 @@ While the shown space has no agents, the idle card SHALL list the repository's o
 #### Scenario: An agent starts
 - **WHEN** an agent starts in the space
 - **THEN** the board replaces the idle card and the mod stops running `fx issues --json`
+
+### Requirement: The idle card asks Mission Control to triage or start an issue
+
+When an issue's next step names `fx:triage <n>` or `fx:go <n>` and the space's first tab runs an agent, its row SHALL have a Triage or Go button. The button SHALL send that skill to the agent, as `/fx:go <n>` to Claude Code, `$fx:go <n>` to Codex and `fx:go <n>` to any other agent, and move the keyboard to it. A row SHALL have no button when the first tab runs no agent.
+
+#### Scenario: Starting an issue
+- **WHEN** Claude Code runs in Mission Control and the person clicks Go on an issue whose next step is `fx:go 318`
+- **THEN** Mission Control receives `/fx:go 318` and gets the keyboard
+
+#### Scenario: No agent in Mission Control
+- **WHEN** the space's first tab runs a shell
+- **THEN** no row has a Triage or Go button

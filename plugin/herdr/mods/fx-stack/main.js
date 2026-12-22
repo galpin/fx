@@ -348,7 +348,7 @@ export default class Stack extends View {
         .map(([stage, list]) => div().flex().flex_col()
           .child(h_flex().h(LINE_HEAD).flex_none().px(6).gap(6).items_end().pb(3).text_size(10).font_semibold().text_color(t.dim)
             .child(div().child((stage || "no stage").toUpperCase())).child(div().child(`${list.length}`)))
-          .children(list.map(i => this.issueLine(t, known.repository, i)))));
+          .children(list.map(i => this.issueLine(t, known.repository, i, space)))));
     return v_flex().size_full().items_center().justify_center().gap(6).bg(t.panel).text_color(t.dim)
       .child(h_flex().gap(2).items_start().text_color(t.ansi5)
         .child(svg("mods/fx-stack/moon.svg").size(28))
@@ -356,15 +356,29 @@ export default class Stack extends View {
       .child(div().text_size(12).child("Nothing running"));
   }
 
-  issueLine(t, repository, { number, title, needs_you, next }) {
+  issueLine(t, repository, { number, title, needs_you, next }, space) {
     const url = `https://github.com/${repository}/issues/${number}`;
+    // fx issues names the skill to run next; the button asks the Mission Control agent to run it.
+    const skill = next.match(/\bfx:(triage|go) \d+/)?.[0];
+    const mc = panes().find(p => p.tab === space.tabs[0]?.id && p.terminal);
+    const app = mc && agents().find(a => a.address === mc.terminal)?.app;
+    const ask = skill && app ? `${app === "claude-code" ? "/" : app === "codex" ? "$" : ""}${skill}` : null;
     return h_flex().id(`fx-i-${number}`).h(LINE).flex_none().px(6).gap(8).items_center().rounded(6).text_size(12).text_color(t.muted)
       .hover((e) => e.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(url)
       .on_click(() => exec("open", [url]))
       .child(div().w(7).h(7).rounded(4).flex_none().bg(needs_you ? t.ansi1 : t[ISSUE[number % ISSUE.length]]))
       .child(div().flex_none().min_w(28).font_semibold().text_color(t.foreground).child(`#${number}`))
       .child(div().flex_1().min_w(0).truncate().child(title))
-      .child(div().flex_none().max_w(280).truncate().text_size(11).text_color(needs_you ? t.ansi1 : t.dim).child(next));
+      .child(div().flex_none().max_w(280).truncate().text_size(11).text_color(needs_you ? t.ansi1 : t.dim).child(next))
+      .when(!!ask, (e) => e.child(div().id(`fx-ask-${number}`).flex_none().px(6).py(1).rounded(4).text_size(11)
+        .bg(t.surface).text_color(t.foreground).hover((s) => s.bg(t.selected)).tooltip(`Ask Mission Control: ${ask}`)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          exec("hc", ["send", mc.terminal, ask], { on: space.machine });
+          run("pane.focus", { pane: mc.pane });
+        })
+        .child(skill.startsWith("fx:go") ? "Go" : "Triage")));
   }
 
   cost(t) {
