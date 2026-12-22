@@ -255,7 +255,7 @@ costs() {
     fi
 }
 
-# The cost so far of each issue with a worktree, as JSON. It reads only this machine, to stay fast.
+# The cost so far of each issue with a worktree, as JSON.
 live_costs() { # live_costs <repository>
     local repository=$1 branch n wt prices
     command -v jq >/dev/null || { echo '[]'; return 0; }

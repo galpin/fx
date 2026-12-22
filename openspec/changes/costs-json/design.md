@@ -30,7 +30,7 @@ The widget reads `costs.json` every 30 seconds and runs `fx costs --live` every 
 [{"issue": 338, "usd": 1.23, "tokens": 1300000, "unpriced": false}]
 ```
 
-One entry for each `fx/<n>-…` branch with a worktree that has sessions, as `fx:issues`'s `COST` column shows, from the same `cost` per worktree. It reads only session records and the cached price list: no GitHub call, so it stays fast. Without `jq` it prints `[]`, so the widget never sees an error.
+One entry for each `fx/<n>-…` branch with a worktree that has sessions, as `fx:issues`'s `COST` column shows, from the same `cost` per worktree. It reads session records and the price list, which it refreshes at most once a day as `fx:issues` does. Reading only the cached copy would leave every figure unpriced on a machine where nothing else refreshes it, and one fetch a day doesn't slow a 60-second poll. Without `jq` it prints `[]`, so the widget never sees an error.
 
 ### Writing the files
 

@@ -30,7 +30,7 @@ After recording the cost of the issue it merged, `fx:merge` SHALL write `costs.h
 
 ### Requirement: fx costs --live prints the cost of work in progress
 
-`fx costs --live` SHALL print a JSON array with an entry for each issue that has a worktree with session records: `issue`, `usd` (the sum of its priced usage, rounded to the cent), `tokens` and `unpriced`. It SHALL call nothing on GitHub, and SHALL write and open nothing. Without `jq` it SHALL print `[]`.
+`fx costs --live` SHALL print a JSON array with an entry for each issue that has a worktree with session records: `issue`, `usd` (the sum of its priced usage, rounded to the cent), `tokens` and `unpriced`. It SHALL call nothing on GitHub but the price list's daily refresh, and SHALL write and open nothing. Without `jq` it SHALL print `[]`.
 
 #### Scenario: An issue in progress
 - **WHEN** an issue's worktree has sessions totalling $4.12 and 1.3 million tokens
