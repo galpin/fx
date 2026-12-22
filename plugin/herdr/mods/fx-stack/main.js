@@ -194,7 +194,6 @@ export default class Stack extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        // Mission control, each agent on the right, then the other tabs: the stop is wherever the keyboard is.
         if (c === "tabnext" || c === "tabprev") {
           const space = shownSpace();
           if (!space) continue;
@@ -202,8 +201,9 @@ export default class Stack extends View {
           const mc = panes().find(x => x.tab === first?.id && x.terminal)?.pane;
           const stops = [{ pane: mc }, ...others(space).filter(i => !isReview(i.labels)).map(i => ({ agent: i.address })),
             ...scratchTabs(space).map(tab => ({ tab }))];
-          const at = Math.max(0, stops.findIndex(x => x.tab ? x.tab.id === active?.id
-            : x.agent ? active === first && !f?.pane && f?.terminal === x.agent : active === first && f?.pane === x.pane));
+          const isAt = (stop) => stop.tab ? stop.tab.id === active?.id
+            : active === first && (stop.agent ? !f?.pane && f?.terminal === stop.agent : f?.pane === stop.pane);
+          const at = Math.max(0, stops.findIndex(isAt));
           const to = stops[(at + (c === "tabnext" ? 1 : stops.length - 1)) % stops.length];
           if (to.tab) run("tab.select", { id: to.tab.id });
           else if (to.agent) { choose(to.agent); run("pane.focus", { terminal: to.agent }); }
