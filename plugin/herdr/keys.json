@@ -4,8 +4,6 @@
     "cmd-shift-]": "fx-stack.tabnext",
     "cmd-shift-[": "fx-stack.tabprev",
     "ctrl-tab": "fx-stack.tabnext",
-    "ctrl-shift-tab": "fx-stack.tabprev",
-    "cmd-]": "fx-stack.next",
-    "cmd-[": "fx-stack.prev"
+    "ctrl-shift-tab": "fx-stack.tabprev"
   }
 }

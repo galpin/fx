@@ -174,8 +174,7 @@ async function costDir(space) {
   const [owner, name] = r.stdout.trim().replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).slice(-2);
   return `${props()?.fx_home ?? `${home()}/.fx`}/${owner}__${name}`;
 }
-// The agent shown on the right; fxOnMc marks that cmd-] / cmd-[ last stopped on mission control instead.
-const choose = (address) => { setShared("fxSel", address); setShared("fxView", "agent"); setShared("fxOnMc", false); };
+const choose = (address) => { setShared("fxSel", address); setShared("fxView", "agent"); };
 const opened = () => shared("fxOpen") ?? [];
 
 export default class Stack extends View {
@@ -195,30 +194,23 @@ export default class Stack extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
+        // Mission control, each agent on the right, then the other tabs: the stop is wherever the keyboard is.
         if (c === "tabnext" || c === "tabprev") {
           const space = shownSpace();
           if (!space) continue;
-          const tabs = [space.tabs[0], ...scratchTabs(space)];
-          const at = Math.max(0, tabs.findIndex(x => x.active));
-          run("tab.select", { id: tabs[(at + (c === "tabnext" ? 1 : tabs.length - 1)) % tabs.length].id });
-          continue;
-        }
-        // cmd-] and cmd-[ step through mission control, then each agent on the right, in the shown space.
-        if (c === "next" || c === "prev") {
-          const space = shownSpace();
-          if (!space) continue;
-          const stops = [null, ...others(space).filter(i => !isReview(i.labels)).map(i => i.address)];
-          const at = shared("fxOnMc") ? 0 : Math.max(0, stops.indexOf(selected(others(space))?.address ?? null));
-          const to = stops[(at + (c === "next" ? 1 : stops.length - 1)) % stops.length];
-          if (to) {
-            choose(to);
-            run("pane.focus", { terminal: to });
-          } else {
-            setShared("fxOnMc", true);
-            const mc = panes().find(x => x.tab === space.tabs[0]?.id && x.terminal);
-            if (mc) run("pane.focus", { pane: mc.pane });
+          const first = space.tabs[0], active = space.tabs.find(x => x.active), f = focused();
+          const mc = panes().find(x => x.tab === first?.id && x.terminal)?.pane;
+          const stops = [{ pane: mc }, ...others(space).filter(i => !isReview(i.labels)).map(i => ({ agent: i.address })),
+            ...scratchTabs(space).map(tab => ({ tab }))];
+          const at = Math.max(0, stops.findIndex(x => x.tab ? x.tab.id === active?.id
+            : x.agent ? active === first && !f?.pane && f?.terminal === x.agent : active === first && f?.pane === x.pane));
+          const to = stops[(at + (c === "tabnext" ? 1 : stops.length - 1)) % stops.length];
+          if (to.tab) run("tab.select", { id: to.tab.id });
+          else if (to.agent) { choose(to.agent); run("pane.focus", { terminal: to.agent }); }
+          else {
+            if (active !== first) run("tab.select", { id: first.id });
+            if (to.pane) run("pane.focus", { pane: to.pane });
           }
-          cx.notify();
           continue;
         }
         if (c !== "zoom") continue;
