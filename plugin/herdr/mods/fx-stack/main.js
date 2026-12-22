@@ -77,11 +77,11 @@ function titleOf({ term, pane, labels }, address) {
 const reviewerOf = (list, labels) => list.find(i => isReview(i.labels)
   && i.labels["fx.repo"] === labels["fx.repo"] && i.labels["fx.issue"] === labels["fx.issue"]);
 
-// fx-focus: the list's selection, else the first agent that needs you, else the first.
+// The change agent whose tab is shown, so herdr's own tab and agent keys choose it.
 function selected(list) {
-  const agents = list.filter(i => !isReview(i.labels));
-  return agents.find(i => i.address === shared("fxSel"))
-    ?? agents.find(i => stateOf(i.address).status === "blocked") ?? agents[0] ?? null;
+  const space = shownSpace(), active = space?.tabs.find(x => x.active);
+  const address = active && tabTerminals(space).find(i => i.tab.id === active.id)?.address;
+  return list.find(i => !isReview(i.labels) && i.address === address) ?? null;
 }
 
 // fx-focus's board, from what herdr sees: the issue's stage on GitHub would need polling gh.
@@ -158,7 +158,7 @@ function entry({ address, labels }, open, zoom) {
 function focusOf(list) {
   const sel = selected(list);
   const rev = sel && reviewerOf(list, sel.labels);
-  return { sel, rev, shown: sel ? (shared("fxView") === "review" && rev ? rev.address : sel.address) : null };
+  return { sel, rev, shown: rev?.address ?? null };
 }
 
 const p_title = () => props()?.title ?? "Mission Control";
@@ -193,22 +193,6 @@ export default class Stack extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "tabnext" || c === "tabprev") {
-          const space = shownSpace();
-          if (!space) continue;
-          const tabs = [space.tabs[0], ...scratchTabs(space)];
-          const at = Math.max(0, tabs.findIndex(x => x.active));
-          run("tab.select", { id: tabs[(at + (c === "tabnext" ? 1 : tabs.length - 1)) % tabs.length].id });
-          continue;
-        }
-        if (c === "next" || c === "prev") {
-          const agents = others(shownSpace()).filter(i => !isReview(i.labels));
-          const at = agents.findIndex(i => i.address === selected(agents)?.address);
-          const to = agents[(at + (c === "next" ? 1 : agents.length - 1)) % agents.length];
-          if (to) { setShared("fxSel", to.address); setShared("fxView", "agent"); }
-          cx.notify();
-          continue;
-        }
         if (c !== "zoom") continue;
         const f = focused();
         const target = f?.pane ? "mc" : f?.terminal;
@@ -225,7 +209,8 @@ export default class Stack extends View {
     if (zoom && zoom !== "mc" && !ids.includes(zoom)) zoom = null;
     const open = opened().filter(a => ids.includes(a));
     const lanes = Object.values(lanesOf(list)).map(l => l.length);
-    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes]);
+    const { sel, shown } = focusOf(list);
+    const key = JSON.stringify([ids, zoom, open, sel?.address, shown, lanes]);
     if (key === this.applied || this.busy || checking()) return;
     this.busy = true;
     cx.spawn(async (cx) => {
@@ -239,7 +224,6 @@ export default class Stack extends View {
         const before = JSON.stringify(doc);
         if (stack) stack.children = list.map(i => entry(i, open, zoom));
         else {
-          const { sel, shown } = focusOf(list);
           const most = Math.max(1, ...Object.values(lanesOf(list)).map(l => l.length));
           const bp = find(board, "fx-board").content?.props ?? {};
           board.background = panelKey(theme());
@@ -249,11 +233,11 @@ export default class Stack extends View {
           const cost = find(doc, "fx-cost-card"), idle = find(doc, "fx-idle-card");
           if (idle) { idle.hidden = list.length > 0 || !!zoom; idle.background = panelKey(theme()); }
           if (cost) { cost.hidden = !!zoom; cost.background = panelKey(theme()); }
-          detail.hidden = !shown;
+          detail.hidden = !sel || (!!zoom && zoom !== shown);
           detail.border = { width: 1, color: "border" };
-          detail.children = shown ? [
+          detail.children = sel ? [
             { id: "fx-dh", type: "block", size: { px: 34 }, content: { mod: "fx-stack", props: { detail: sel.address, shown } } },
-            { id: "fx-dt", type: "block", content: { terminal: shown } },
+            ...(shown ? [{ id: "fx-dt", type: "block", content: { terminal: shown } }] : []),
           ] : [];
         }
         right.hidden = (!find(doc, "fx-idle-card") && list.length === 0) || zoom === "mc";
@@ -363,15 +347,6 @@ export default class Stack extends View {
     if (p.bar) return this.heading(t, space?.name ?? "").pl(16);
     if (!p.sync) return this.heading(t, `Agents · ${list.filter(i => !isReview(i.labels)).length}`);
     // The column starts hidden and hidden mods never start, so an always-shown copy keeps it in step.
-    // An agent's tab is shown on the right, so the left keeps mission control when herdr selects one
-    // (agent.next, a click in the sidebar): the right shows that agent and gets the keyboard instead.
-    const first = space?.tabs[0], active = space?.tabs.find(x => x.active);
-    if (first && active && active !== first && !scratchTabs(space).some(x => x.id === active.id)) {
-      const agent = tabTerminals(space).find(i => i.tab.id === active.id)?.address;
-      if (agent) { setShared("fxSel", agent); setShared("fxView", "agent"); }
-      run("tab.select", { id: first.id });
-      if (agent) run("pane.focus", { terminal: agent });
-    }
     this.sync(cx, list);
     return div();
   }
@@ -447,7 +422,7 @@ export default class Stack extends View {
         .child(`${label}${since ? ` · ${ago(since)}` : ""}`));
   }
 
-  // A lane per state, a card per agent; the selected card's agent is the one in the right pane.
+  // A lane per state, a card per agent; the shown agent's card is highlighted.
   board(t, list) {
     const sel = selected(list)?.address, lanes = lanesOf(list);
     if (props()?.compact) return div().id("fx-board").size_full().flex().flex_col().pt(4).px(4).bg(t.panel)
@@ -473,7 +448,7 @@ export default class Stack extends View {
     const lv = shared("fxLive"), spent = !isReview(labels) && lv?.folder === (shownSpace() && repoFolder(shownSpace())) ? lv.issues[labels["fx.issue"]]?.usd : null;
     return h_flex().id(`fx-l-${address}`).h(LINE).flex_none().px(6).gap(8).items_center().rounded(6).text_size(12)
       .bg(on ? `${color.slice(0, 7)}1a` : t.panel).text_color(on ? t.foreground : t.muted).hover((e) => e.bg(t.hover)).cursor_pointer()
-      .on_click(() => { setShared("fxSel", address); setShared("fxView", "agent"); run("pane.focus", { terminal: address }); })
+      .on_click(() => run("pane.focus", { terminal: address }))
       .child(div().w(7).h(7).rounded(4).flex_none().bg(color))
       .when(!!labels["fx.issue"], (e) => e.child(div().flex_none().min_w(28).font_semibold().text_color(t.foreground).child(`#${labels["fx.issue"]}`)))
       .child(div().flex_1().truncate().child(titleOf(st, address)))
@@ -496,7 +471,7 @@ export default class Stack extends View {
     return div().id(`fx-c-${address}`).h(CARD_H).px(10).py(6).flex().flex_col().justify_between().rounded(8)
       .bg(on ? t.selected : t.background).border_1().border_color(on ? t.accent : t.border)
       .hover((s) => s.border_color(t.accent)).cursor_pointer()
-      .on_click(() => { setShared("fxSel", address); setShared("fxView", "agent"); run("pane.focus", { terminal: address }); })
+      .on_click(() => run("pane.focus", { terminal: address }))
       .child(this.statusBits(t, shown.status, shown.agent?.since,
         h_flex().gap(6).items_center().text_size(11)
           .child(div().w(7).h(7).rounded(4).flex_none().bg(color))
@@ -506,7 +481,7 @@ export default class Stack extends View {
       .child(div().truncate().text_size(12).text_color(on ? t.foreground : t.muted).child(titleOf(st, address)));
   }
 
-  // The selected agent's bar: the switch shows its reviewer in the same place.
+  // The shown agent's bar, above its reviewer when it has one.
   detail(t, address, shown, cx) {
     const list = others(shownSpace());
     const st = stateOf(address), labels = st.labels, rev = reviewerOf(list, labels);
@@ -514,15 +489,8 @@ export default class Stack extends View {
     const pr = repo && issue ? this.pullRequest(cx, repo, issue) : null;
     const link = (id, text, url) => div().id(id).flex_none().px(6).py(1).rounded(4).text_size(11).text_color(t.dim).cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(url).on_click(() => exec("open", [url])).child(text);
-    const view = shown === address ? "agent" : "review";
     const color = issueColor(labels) ? t[issueColor(labels)] : t.dim;
-    const seg = (name, text, extra) => div().id(`fx-seg-${name}`).px(8).py(2).rounded(5).text_size(11)
-      .bg(view === name ? t.selected : t.surface).text_color(view === name ? t.foreground : t.muted)
-      .hover((s) => s.text_color(t.foreground))
-      .on_click(() => setShared("fxView", name))
-      .child(h_flex().gap(5).items_center().child(text).when(!!extra, (e) => e.child(extra)));
-    const revStatus = rev && stateOf(rev.address).status;
-    const shownState = stateOf(shown);
+    const shownState = stateOf(shown ?? address);
     return this.statusBits(t, shownState.status, shownState.agent?.since,
       h_flex().size_full().px(12).gap(8).items_center().bg(`${color.slice(0, 7)}0f`).text_size(12).text_color(t.foreground)
         .child(div().w(7).h(7).rounded(4).flex_none().bg(color))
@@ -530,11 +498,8 @@ export default class Stack extends View {
         .child(div().flex_1().truncate().text_color(t.muted).child(titleOf(st, address)))
         .when(!!(repo && issue), (e) => e.child(link("fx-issue-link", "Issue", `https://github.com/${repo}/issues/${issue}`)))
         .when(!!pr, (e) => e.child(link("fx-pr-link", `PR #${pr?.number}`, pr?.url)))
-        .when(!!rev, (e) => e.child(h_flex().flex_none().gap(2).p(2).rounded(7).bg(t.surface)
-          .child(seg("agent", "Agent"))
-          .child(seg("review", "Review", revStatus === "working" || revStatus === "blocked"
-            ? div().w(5).h(5).rounded(3).bg(revStatus === "blocked" ? t.ansi1 : t.working ?? t.accent) : null)))))
-      .child(this.zoomButton(t, shown));
+        .when(!!rev, (e) => e.child(div().flex_none().text_size(11).text_color(t.dim).child("review"))))
+      .when(!!shown, (e) => e.child(this.zoomButton(t, shown)));
   }
 
   pullRequest(cx, repo, issue) {
