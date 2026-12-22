@@ -14,7 +14,12 @@ The fx herdr layout and its `fx-stack` mod live only in `~/.config/herdr-app`, y
 - `costs.json` gains `"version": 1`. The mod shows "update fx" when it reads a higher version.
 - The mod's `mod.json` names the lowest herdr-app it runs on, and `fx.sh herdr` refuses an older herdr-app.
 - The mod finds fx's folder from an `fx_home` prop that `fx.sh herdr` writes into the layout when `FX_HOME` is set, and its title, Mission Control, comes from the layout's props, as it already does.
-- Not in this change: renaming Mission Control, symlinking, and `fx check` reporting an old layout.
+- `fx check` says when the layout is not installed or differs from this fx, and `fx:init` offers to run `fx:herdr`.
+- At the person's request on the pull request, the mod also changes in ways the person sees:
+  - the selected agent's bar links to its issue and to the last pull request that closes it, found with `gh issue view` at most once a minute;
+  - the title bar shows the space's coloured square and name, in its colour, left of Mission Control, in place of the radar icon;
+  - the tab keys (⇧⌘] and ⇧⌘[, ctrl-tab and ctrl-shift-tab) step through Mission Control, each of the space's agents shown on the right, then its other tabs. Mission Control stays pinned on the left. ⌘] and ⌘[ stay herdr's, because its menu takes them first.
+- Not in this change: renaming Mission Control, and symlinking.
 
 ## Capabilities
 

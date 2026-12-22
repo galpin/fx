@@ -51,3 +51,17 @@ When `FX_HOME` is set, `fx herdr` SHALL write it into the installed layout as th
 #### Scenario: FX_HOME set
 - **WHEN** the person runs `fx herdr` with `FX_HOME=/data/fx`
 - **THEN** the installed layout's `fx-top` props have `"fx_home": "/data/fx"`
+
+### Requirement: The mod links the selected agent's issue and pull request
+The selected agent's bar SHALL link to its issue, and to the last pull request that closes it when there is one. The mod SHALL ask GitHub for the pull request at most once a minute.
+
+#### Scenario: An issue with a pull request
+- **WHEN** the person selects the agent for an issue that a pull request closes
+- **THEN** its bar shows "Issue" and "PR #n" links that open them on GitHub
+
+### Requirement: The tab keys step through the space
+In the `fx` layout, the tab keys SHALL step from Mission Control through each of the space's agents, shown on the right with the keyboard, then through the space's other tabs, and wrap. Mission Control SHALL stay on the left.
+
+#### Scenario: Back from the first agent
+- **WHEN** the keyboard is in the space's first agent and the person presses ⇧⌘[
+- **THEN** the keyboard moves to Mission Control
