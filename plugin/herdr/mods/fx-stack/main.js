@@ -171,6 +171,7 @@ const sum = (xs, k) => xs.reduce((s, x) => s + (x[k] ?? 0), 0);
 const repoFolder = (space) => panes().find(p => p.tab === space.tabs[0]?.id && p.terminal)?.cwd ?? space.folder;
 async function costDir(space) {
   const r = await exec("git", ["remote", "get-url", "origin"], { cwd: repoFolder(space), on: space.machine });
+  if (r.code !== 0 || !r.stdout.trim()) return null;
   const [owner, name] = r.stdout.trim().replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).slice(-2);
   return `${props()?.fx_home ?? `${home()}/.fx`}/${owner}__${name}`;
 }
@@ -282,11 +283,12 @@ export default class Stack extends View {
     cx.spawn(async (cx) => {
       try {
         const dir = await costDir(space);
-        const data = JSON.parse(await readTextFile(`${dir}/costs.json`));
+        const text = dir && await readTextFile(`${dir}/costs.json`);
+        const data = text ? JSON.parse(text) : null;
         const prev = shared("fxCost");
-        setShared("fxCostFlash", prev?.folder === folder && sum(data.issues, "total") > sum(prev.data.issues, "total"));
+        setShared("fxCostFlash", Boolean(data && prev?.folder === folder && prev.data && sum(data.issues, "total") > sum(prev.data.issues, "total")));
         setShared("fxCost", { folder, data });
-        if (!live || this.liveBusy) return;
+        if (!data || !live || this.liveBusy) return;
         this.liveBusy = true;
         try {
           const r = await exec("bash", [data.fx, "costs", "--live"], { cwd: folder, on: space.machine, timeout: 60000 });
@@ -302,14 +304,14 @@ export default class Stack extends View {
   figures() {
     const space = shownSpace(), folder = space && repoFolder(space);
     const c = shared("fxCost"), l = shared("fxLive");
-    const issues = c?.folder === folder ? c.data.issues ?? [] : [];
+    const issues = c?.folder === folder ? c.data?.issues ?? [] : [];
     const live = l?.folder === folder ? Object.values(l.issues) : [];
     const now = new Date();
     const days = Array.from({ length: 14 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + i));
     const merged = days.map(d => issues.filter(i => i.merged_at && new Date(i.merged_at).toDateString() === d.toDateString()));
     const per = merged.map(m => sum(m, "total"));
     return { issues, live, per, days, merged, unpriced: issues.filter(i => i.unpriced).length, flash: shared("fxCostFlash"),
-      repository: c?.folder === folder ? c.data.repository : null, newer: c?.folder === folder && c.data.version > 1 };
+      repository: c?.folder === folder ? c.data?.repository ?? null : null, newer: c?.folder === folder && c.data?.version > 1 };
   }
 
   idle(t) {
