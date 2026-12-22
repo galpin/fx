@@ -185,28 +185,15 @@ COST_JSON='[.comments[] | select(.authorAssociation | IN("OWNER", "MEMBER", "COL
     | capture("<!-- fx:cost (?<json>\\[.*\\]) -->").json | try fromjson catch empty
     | select(type == "array" and all(.[]; type == "object" and (.usd == null or (.usd | type) == "number")))] | last'
 
-# The page reads only the cost comments, so it is the same on any machine. Session records are
-# read just to post a comment that is missing.
-costs() {
-    local issues n wt file posted='' left_off
-    command -v jq >/dev/null || die "fx:costs needs jq; install it, such as: brew install jq, apt install jq or winget install jqlang.jq"
-    repo_name
-    merged_issues() {
-        gh issue list --state closed --label merged --json number,title,url,closedAt,comments --limit 1000 ||
-            die "could not list the merged issues on GitHub; check: gh auth status"
-    }
-    issues=$(merged_issues)
-    while IFS= read -r n; do
-        [[ -n $n ]] || continue
-        wt=$(worktree "$n")
-        [[ -n $(cost "$wt" "" /dev/null || true) ]] || continue
-        record_cost "$n" "$wt"
-        posted=1
-    done < <(jq -r ".[] | select(($COST_JSON) == null) | .number" <<<"$issues")
-    [[ -z $posted ]] || issues=$(merged_issues)
+merged_issues() {
+    gh issue list --state closed --label merged --json number,title,url,closedAt,comments --limit 1000
+}
 
-    file="${FX_HOME:-$HOME/.fx}/${REPO_OWNER}__$REPO_NAME/costs.html"
-    mkdir -p "$(dirname "$file")"
+# The files come from the cost comments alone, so they are the same on any machine.
+write_costs() { # write_costs <merged issues as JSON>
+    local dir="${FX_HOME:-$HOME/.fx}/${REPO_OWNER}__$REPO_NAME" changes
+    mkdir -p "$dir"
+    changes=$(jq "map(.cost = ($COST_JSON) | select(.cost)) | sort_by(.closedAt // \"\") | reverse" <<<"$1")
     jq -r --arg repo "$REPO_OWNER/$REPO_NAME" '
         def dollars: (. * 100 | round) as $cents | "$\($cents / 100 | floor).\($cents % 100 + 100 | tostring | .[1:])";
         def cell: (map(select(.usd == null)) | length) as $unpriced
@@ -215,7 +202,7 @@ costs() {
         def named: cell + (if length > 0 then " (\(map(.model) | unique | join(", ")))" else "" end);
         def cells(stage): . as $cost | [("Proposal", "Build", "Review") as $stage | $cost | map(select(.stage == $stage)) | stage] + [cell]
             | map("<td>\(. | @html)") | join("");
-        (map(.cost = ('"$COST_JSON"') | select(.cost)) | sort_by(.closedAt // "") | reverse) as $changes
+        . as $changes
         | "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>What merged changes cost: \($repo | @html)</title>",
         "<style>:root { color-scheme: light dark } body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem }",
         "table { border-collapse: collapse; width: 100% } th, td { border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); padding: .4rem .6rem; text-align: left }",
@@ -225,7 +212,34 @@ costs() {
         ($changes[] | "<tr><td>\((.closedAt // "")[:10])<td><a href=\"\(.url | @html)\">#\(.number)</a> \(.title | @html)\(.cost | cells(named))"),
         "</tbody>\n<tfoot><tr><td><td>Total\($changes | map(.cost[]) | cells(cell))</tfoot>\n</table>",
         "<p>US dollars at API prices, from the cost comment on each issue. <code>?</code> is a model with no price, which a total marked <code>&gt;</code> leaves out.</p>"' \
-        <<<"$issues" >"$file"
+        <<<"$changes" >"$dir/costs.html"
+    # A widget reads costs.json while fx writes it, so it is replaced whole.
+    jq --arg repo "$REPO_OWNER/$REPO_NAME" --arg fx "$SELF" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+        def cents: . * 100 | round / 100;
+        def usd(stage): map(select(.stage == stage) | .usd // 0) | add // 0 | cents;
+        {updated_at: $now, fx: $fx, repository: $repo, issues: map({issue: .number, title, merged_at: .closedAt,
+            proposal: (.cost | usd("Proposal")), build: (.cost | usd("Build")), review: (.cost | usd("Review")),
+            total: (.cost | map(.usd // 0) | add // 0 | cents), unpriced: (.cost | any(.[]; .usd == null))})}' \
+        <<<"$changes" >"$dir/costs.json.tmp" && mv "$dir/costs.json.tmp" "$dir/costs.json"
+}
+
+# Session records are read just to post a comment that is missing.
+costs() {
+    local issues n wt posted='' left_off file
+    command -v jq >/dev/null || die "fx:costs needs jq; install it, such as: brew install jq, apt install jq or winget install jqlang.jq"
+    repo_name
+    issues=$(merged_issues) || die "could not list the merged issues on GitHub; check: gh auth status"
+    while IFS= read -r n; do
+        [[ -n $n ]] || continue
+        wt=$(worktree "$n")
+        [[ -n $(cost "$wt" "" /dev/null || true) ]] || continue
+        record_cost "$n" "$wt"
+        posted=1
+    done < <(jq -r ".[] | select(($COST_JSON) == null) | .number" <<<"$issues")
+    if [[ -n $posted ]]; then
+        issues=$(merged_issues) || die "could not list the merged issues on GitHub; check: gh auth status"
+    fi
+    write_costs "$issues"
 
     left_off=$(jq "map(select(($COST_JSON) == null)) | length" <<<"$issues")
     case $left_off in
@@ -233,9 +247,26 @@ costs() {
     1) printf '1 merged issue has no cost recorded and no session records left, so it is not on the page\n' ;;
     *) printf '%s merged issues have no cost recorded and no session records left, so they are not on the page\n' "$left_off" ;;
     esac
+    file="${FX_HOME:-$HOME/.fx}/${REPO_OWNER}__$REPO_NAME/costs.html"
     if browse "$file"; then
         printf 'opened %s\n' "$file"
     else
         printf 'no browser could be opened; the page is at %s\n' "$file"
     fi
+}
+
+# The cost so far of each issue with a worktree, as JSON. It reads only this machine, to stay fast.
+live_costs() { # live_costs <repository>
+    local repository=$1 branch n wt prices
+    command -v jq >/dev/null || { echo '[]'; return 0; }
+    prices=$(prices_file)
+    while IFS= read -r branch; do
+        [[ $branch =~ ^fx/([0-9]+)- ]] || continue
+        n=${BASH_REMATCH[1]}
+        wt=$(worktree_of "$branch")
+        [[ -n $wt ]] || continue
+        cost "$wt" "" "$prices" | jq -Rn --argjson n "$n" '[inputs | split("\t")] | select(length > 0)
+            | {issue: $n, usd: (map(.[5] // "" | select(. != "") | tonumber) | add // 0 | . * 100 | round / 100),
+                tokens: (map((.[3] | tonumber) + (.[4] | tonumber)) | add), unpriced: any(.[]; (.[5] // "") == "")}' || true
+    done < <(git -C "$repository" for-each-ref --format='%(refname:short)' refs/heads/fx/) | jq -sc .
 }

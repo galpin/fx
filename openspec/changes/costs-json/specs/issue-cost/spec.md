@@ -2,7 +2,7 @@
 
 ### Requirement: fx:costs writes the figures as JSON for programs
 
-Whenever fx writes `costs.html`, it SHALL also write `costs.json` beside it, with `updated_at` (when it was written, in UTC), `fx` (the path of the `fx.sh` that wrote it), `repository` (`owner/repo`) and `issues`: one entry for each row of the page, in the same order, with `issue`, `title`, `merged_at`, `proposal`, `build`, `review` and `total` in US dollars, and `unpriced`. A stage's dollars SHALL be the sum of its priced entries, and `0` when it has none. `unpriced` SHALL be `true` when any entry of the issue's cost comment has no price. fx SHALL replace the file whole, so a reader never sees it half written.
+Whenever fx writes `costs.html`, it SHALL also write `costs.json` beside it, with `updated_at` (when it was written, in UTC), `fx` (the path of the `fx.sh` that wrote it), `repository` (`owner/repo`) and `issues`: one entry for each row of the page, in the same order, with `issue`, `title`, `merged_at`, `proposal`, `build`, `review` and `total` in US dollars rounded to the cent, and `unpriced`. A stage's dollars SHALL be the sum of its priced entries, and `0` when it has none. `unpriced` SHALL be `true` when any entry of the issue's cost comment has no price. fx SHALL replace the file whole, so a reader never sees it half written.
 
 #### Scenario: The page's rows
 - **WHEN** `fx:costs` writes a page with rows for two merged issues
@@ -30,7 +30,7 @@ After recording the cost of the issue it merged, `fx:merge` SHALL write `costs.h
 
 ### Requirement: fx costs --live prints the cost of work in progress
 
-`fx costs --live` SHALL print a JSON array with an entry for each issue that has a worktree with session records: `issue`, `usd` (the sum of its priced usage), `tokens` and `unpriced`. It SHALL call nothing on GitHub, and SHALL write and open nothing. Without `jq` it SHALL print `[]`.
+`fx costs --live` SHALL print a JSON array with an entry for each issue that has a worktree with session records: `issue`, `usd` (the sum of its priced usage, rounded to the cent), `tokens` and `unpriced`. It SHALL call nothing on GitHub, and SHALL write and open nothing. Without `jq` it SHALL print `[]`.
 
 #### Scenario: An issue in progress
 - **WHEN** an issue's worktree has sessions totalling $4.12 and 1.3 million tokens

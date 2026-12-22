@@ -105,6 +105,9 @@ case "${pos[0]:-} ${pos[1]:-}" in
     tree=$(git -C "$FX_ORIGIN" rev-parse "$(jq -r .headRefName "$f")^{tree}")
     git -C "$FX_ORIGIN" update-ref "refs/heads/$base" "$(git -C "$FX_ORIGIN" commit-tree "$tree" -p "$base" -m "${subject:-}")"
     update "$f" --arg s "${subject:-}" --arg b "$body" '.state = "MERGED" | .mergedAs = {subject: $s, body: $b}'
+    if [[ $body =~ (Fixes|Closes|Resolves)\ \#([0-9]+) ]]; then
+        update "$(issue_file "${BASH_REMATCH[2]}")" '.state = "CLOSED" | .closedAt = "2026-01-05T10:00:00Z"'
+    fi
     ;;
 "api "*)
     case "${pos[1]}" in

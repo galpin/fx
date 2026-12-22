@@ -20,7 +20,7 @@ The widget reads `costs.json` every 30 seconds and runs `fx costs --live` every 
 
 - `issues` holds exactly the page's rows, newest first, so the two files never disagree.
 - Each stage is the sum of its priced rows in US dollars, `0` for a stage with no rows. `unpriced` is `true` when any row has no price, so every figure of that issue is a lower bound. The page's `?` and `>` come from the same two facts.
-- Dollars are not rounded: the widget rounds when it shows them.
+- Dollars are rounded to the cent, as the page shows them, so floating-point sums don't leak digits like `4.119999999999999`.
 - `fx` is the path of the `fx.sh` that wrote the file, so the widget can run `bash <fx> costs --live` without searching for the plugin.
 - `updated_at` is UTC, as GitHub's `closedAt` is.
 
