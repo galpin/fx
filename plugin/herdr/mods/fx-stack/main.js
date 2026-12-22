@@ -52,6 +52,12 @@ const issueColor = (labels) => {
   return Number.isFinite(n) ? ISSUE[n % ISSUE.length] : null;
 };
 
+// The sidebar (sheet-side) keeps each space's color, a theme color name or a hex, defaulting to cyan.
+const spaceColor = (t, space) => {
+  const c = (shared("space.colors") ?? {})[space.id] ?? "ansi6";
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : t[c] ?? t.foreground;
+};
+
 function stateOf(address) {
   const term = terminals().find(x => x.address === address);
   const pane = panes().find(x => x.terminal === address);
@@ -386,12 +392,13 @@ export default class Stack extends View {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => { run("layout.show", { id: "sidebar" }); run("layout.hide", { id: "sheet-left-margin" }); })
         .child(svg("mods/workspace-chrome/sidebar.svg").size(15))))
+      .when(!!space, (el) => el.child(div().flex_none().text_size(14).font_semibold().text_color(spaceColor(t, space)).child(space?.name ?? "")))
       .child(div().id("fx-mc-tab").flex_none().cursor_pointer().child(h_flex().gap(8).items_center()
         .child(svg("mods/fx-stack/radar.svg").size(16).flex_none().text_color(t.accent))
         .child(div().text_size(14).font_semibold().text_color(t.foreground).child(p_title())))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => space?.tabs[0] && run("tab.select", { id: space.tabs[0].id })))
-      .child(div().flex_1().truncate().text_size(13).text_color(t.muted).child(space ? `· ${space.name}` : ""))
+      .child(div().flex_1())
       .children(scratchTabs(space).map(tab => this.tabChip(t, tab)))
       .child(div().id("fx-new-tab").flex_none().p(3).rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
