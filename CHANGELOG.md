@@ -4,9 +4,11 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-22
+
 ### Added
 
-- `fx:costs` writes `costs.json` beside `costs.html`, with each merged change's dollars by stage, for programs such as a herdr cost widget. `fx:merge` rewrites both files after it records the cost, and `fx costs --live` prints the cost so far of each issue in progress as JSON.
+- `fx:costs` writes `costs.json` beside `costs.html`, with each merged change's cost in dollars by stage, for programs such as a herdr cost widget. `fx:merge` rewrites both files after it records the cost, and `fx costs --live` prints the cost so far of each issue in progress as JSON.
 
 ## 0.8.0 - 2026-12-20
 
