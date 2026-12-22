@@ -10,7 +10,7 @@ fx is a plugin for [Claude Code](https://claude.com/claude-code), [Codex](https:
 - **One agent per issue.** `fx:go 43` gives issue #43 its own worktree, branch and agent, so agents can build several issues at once without touching each other's files.
 - **Plans before code.** In a repository that uses [OpenSpec](https://github.com/Fission-AI/OpenSpec), the agent writes a proposal and waits for your approval before building.
 - **Independent review.** A second agent, which didn't write the change, reviews it. The change agent fixes the findings and asks again until a review is clean.
-- **What each issue cost.** `fx:issues` shows what each issue's agents have spent so far, and `fx:merge` records it on the issue by stage: proposal, build and review. `fx:costs` puts what every merged change cost on one page.
+- **What each issue cost.** `fx:issues` shows what each issue's agents have spent so far, and `fx:merge` records it on the issue by stage: proposal, build and review. `fx:costs` puts what every merged change cost on one page, and in `costs.json` for other programs.
 - **One commit per issue.** `fx:merge 43` squashes the change into one Conventional Commit and cleans up the worktree, branch and agents.
 - **A list of what needs you.** `fx:issues` lists every open issue, what its agent is doing, and what's waiting on you.
 

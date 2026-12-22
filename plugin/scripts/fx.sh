@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | costs | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | issues | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -653,7 +653,7 @@ only_archived_since() {
 }
 
 merge() {
-    local n=$1 subject=$2 file=$3 skip=${4:-} branch wt pr head verdict sha
+    local n=$1 subject=$2 file=$3 skip=${4:-} branch wt pr head verdict sha issues
     [[ $subject =~ ^(feat|fix|perf|docs|chore|refactor|test|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]] ||
         die "the subject isn't a Conventional Commit, such as 'fix(delivery): send each reminder once': $subject"
     ((${#subject} <= 72)) || die "the subject is ${#subject} characters; keep it to 72"
@@ -714,6 +714,9 @@ Fixes #$n"
         git -C "$root" fetch -q origin "$base:$base"
     fi >/dev/null 2>&1 || printf 'the change merged, but your %s is not up to date; run git pull on it\n' "$base"
     record_cost "$n" "$wt"
+    # GitHub closes the issue from "Fixes #n" in its own time; closing it here puts it in costs.json now.
+    gh issue close "$n" >/dev/null 2>&1 || true
+    if command -v jq >/dev/null && repo_name && issues=$(merged_issues 2>/dev/null); then write_costs "$issues" 2>/dev/null || true; fi
     tell_starter "$n" "#$n merged as $subject"
     remove_change "$n" merged
 }
@@ -1101,9 +1104,9 @@ close)
     close "$2"
     ;;
 costs)
-    [[ $# -eq 1 ]] || usage
+    [[ $# -eq 1 || ($# -eq 2 && $2 == --live) ]] || usage
     find_root
-    costs
+    if [[ $# -eq 2 ]]; then live_costs "$root"; else costs; fi
     ;;
 build)
     [[ ${2:-} =~ ^[0-9]+$ && $# -eq 2 ]] || usage

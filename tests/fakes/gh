@@ -77,7 +77,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
     [[ -z $title ]] || update "$f" --arg t "$title" '.title = $t'
     if [[ -n $body ]]; then update "$f" --arg b "$body" '.body = $b'; fi
     ;;
-"issue close") update "$(issue_file "${pos[2]}")" --arg r "$reason" '.state = "CLOSED" | .closedAs = $r' ;;
+"issue close") update "$(issue_file "${pos[2]}")" --arg r "$reason" '.state = "CLOSED" | .closedAs = $r | .closedAt = "2026-01-05T10:00:00Z"' ;;
 "issue create")
     n=$(($(ls "$S"/issue-*.json 2>/dev/null | wc -l) + 100))
     jq -n --argjson n "$n" --arg t "$title" --arg b "$body" '{number: $n, title: $t, body: $b, state: "OPEN", labels: [], comments: []}' >"$(issue_file "$n")"

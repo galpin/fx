@@ -1002,6 +1002,23 @@ test_merge_prices_codex_s_guardian_at_nothing() {
     has "$(cost_comment)" '**This issue cost $0.18** at API prices.'
 }
 
+test_merge_writes_costs_json_with_the_issue_it_merged() {
+    ready_to_merge
+    sessions "$WT"
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    ok && is "$(jq -c '.issues[] | [.issue, .merged_at, .total]' "$(costs_json)")" '[12,"2026-01-05T10:00:00Z",0.18]'
+    [[ ! -f $FX_STATE/browsed ]] || fail "merge opened the page"
+}
+
+test_merge_completes_when_the_cost_files_cannot_be_written() {
+    ready_to_merge
+    sessions "$WT"
+    mkdir -p "$HOME/.fx/${T##*/}__repo" && chmod a-w "$HOME/.fx/${T##*/}__repo"
+    fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
+    chmod u+w "$HOME/.fx/${T##*/}__repo"
+    ok && is "$(jq -r .state "$FX_STATE/pr-7.json")" MERGED
+}
+
 test_merge_without_sessions_merges_and_says_no_cost_was_recorded() {
     ready_to_merge
     fx merge 12 "feat(reminders): snooze from the notification" "$T/message"
@@ -1028,6 +1045,7 @@ merged() { # merged <number> <title> <closed at> [cost JSON]
         "$FX_STATE/issue-$1.json" >"$T/issue" && mv "$T/issue" "$FX_STATE/issue-$1.json"
 }
 page() { cat "$HOME/.fx/${T##*/}__repo/costs.html"; }
+costs_json() { printf '%s' "$HOME/.fx/${T##*/}__repo/costs.json"; }
 
 test_costs_writes_a_page_of_what_each_merged_change_cost() {
     merged 12 "Snooze <b> & more" 2026-01-02T10:00:00Z \
@@ -1050,6 +1068,11 @@ test_costs_writes_a_page_of_what_each_merged_change_cost() {
     has "$page" '#12</a> Snooze &lt;b&gt; &amp; more<td>$1.00 (a)<td>$3.12 (&lt;b&gt;, a)<td><td>$4.12'
     has "$page" '<tfoot><tr><td><td>Total<td>$1.00<td>$4.62<td>?<td>&gt;$5.62</tfoot>'
     lacks "$page" '#14'
+    is "$(jq -c '.issues[] | [.issue, .title, .merged_at, .proposal, .build, .review, .total, .unpriced]' "$(costs_json)")" \
+        '[13,"Typo","2026-01-03T10:00:00Z",0,1.5,0,1.5,true]
+[12,"Snooze <b> & more","2026-01-02T10:00:00Z",1,3.12,0,4.12,false]'
+    is "$(jq -r '.repository, .fx' "$(costs_json)")" "${T##*/}/repo
+$(cd "$HERE/../plugin/scripts" && pwd)/fx.sh"
     is "$(git -C "$REPO" status --porcelain)" ""
 }
 
@@ -1082,6 +1105,17 @@ test_costs_prints_the_page_when_no_browser_opens() {
     merged 12 "Typo" 2026-01-02T10:00:00Z '[{"stage":"Build","agent":"pi","model":"a","in":1,"out":1,"usd":0.5}]'
     FX_NO_BROWSER=1 fx costs
     ok && has "$OUT" "no browser could be opened; the page is at $HOME/.fx/${T##*/}__repo/costs.html"
+}
+
+test_costs_live_prints_the_cost_so_far_of_each_issue_with_a_worktree() {
+    issue 12 "Typo" bug "building"
+    issue 13 "Not started yet" bug "building"
+    fx go 12
+    fx go 13
+    sessions "$(worktree_of "$(branch 12)")"
+    fx costs --live
+    ok && is "$(jq -c '.[] | [.issue, .usd, .tokens, .unpriced]' <<<"$OUT")" '[12,0.18,20415,false]'
+    [[ ! -f $FX_STATE/browsed ]] || fail "--live opened the page"
 }
 
 fetches() { grep -c '^gh api repos/BerriAI/litellm' "$FX_STATE/gh.log"; }
