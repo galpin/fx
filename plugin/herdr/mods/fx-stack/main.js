@@ -88,8 +88,8 @@ function selected(list) {
 const LANES = [["blocked", "Needs you"], ["building", "Building"], ["reviewing", "Reviewing"], ["waiting", "Waiting"]];
 // Lane colours stay clear of red (needs you), which only the first lane uses.
 const LANE_INK = { blocked: "ansi1", building: "ansi3", reviewing: "ansi4", waiting: "dim" };
-// fx.sh's STAGES, the order the idle card groups open issues in; issues with no stage come last.
-const STAGES = ["needs info", "parent", "ready", "queued", "proposing", "proposed", "building", "ready to merge", "failed", "merged", ""];
+const STAGES = ["needs info", "parent", "ready", "queued", "proposing", "proposed", "building", "ready to merge", "failed", "merged"];
+const stageRank = (stage) => stage === "" ? Infinity : (STAGES.indexOf(stage) + 1 || STAGES.length + 1);
 const CARD_H = 48, LANE_HEAD = 30, LINE = 26, LINE_HEAD = 22;
 
 function lanesOf(list) {
@@ -307,7 +307,6 @@ export default class Stack extends View {
     });
   }
 
-  // fx issues reads session records for its cost column, so it is slow; the card only needs it while no agents run.
   refreshIssues(cx) {
     const space = shownSpace();
     if (!space || this.issuesBusy || others(space).length || !window()?.visible) return;
@@ -344,7 +343,7 @@ export default class Stack extends View {
     if (space && folder !== this.issuesFolder && !checking()) this.refreshIssues(cx);
     const known = shared("fxIssues"), issues = known?.folder === folder ? known.issues : [];
     if (issues.length) return div().id("fx-issues").size_full().flex().flex_col().px(6).py(6).overflow_y_scroll().bg(t.panel)
-      .children(STAGES.map(stage => [stage, issues.filter(i => i.stage === stage)]).filter(([, list]) => list.length)
+      .children([...new Set(issues.map(i => i.stage))].sort((a, b) => stageRank(a) - stageRank(b)).map(stage => [stage, issues.filter(i => i.stage === stage)])
         .map(([stage, list]) => div().flex().flex_col()
           .child(h_flex().h(LINE_HEAD).flex_none().px(6).gap(6).items_end().pb(3).text_size(10).font_semibold().text_color(t.dim)
             .child(div().child((stage || "no stage").toUpperCase())).child(div().child(`${list.length}`)))
