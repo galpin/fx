@@ -358,7 +358,6 @@ export default class Stack extends View {
 
   issueLine(t, repository, { number, title, needs_you, next }, space) {
     const url = `https://github.com/${repository}/issues/${number}`;
-    // fx issues names the skill to run next; the button asks the Mission Control agent to run it.
     const skill = next.match(/\bfx:(triage|go) \d+/)?.[0];
     const mc = panes().find(p => p.tab === space.tabs[0]?.id && p.terminal);
     const app = mc && agents().find(a => a.address === mc.terminal)?.app;
