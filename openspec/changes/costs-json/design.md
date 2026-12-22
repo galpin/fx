@@ -34,7 +34,7 @@ One entry for each `fx/<n>-…` branch with a worktree that has sessions, as `fx
 
 ### Writing the files
 
-`costs()` splits into `write_costs`, which writes `costs.html` and `costs.json` from the list of merged issues, and the rest: posting missing cost comments, the left-off count and opening the browser. `merge()` lists the merged issues once more after `record_cost` and calls `write_costs`, ignoring any failure. Writing both files on merge keeps the page and the JSON in step. `costs.json` is written to a temporary file and moved into place, so the widget never reads half a file.
+`costs()` splits into `write_costs`, which writes `costs.html` and `costs.json` from the list of merged issues, and the rest: posting missing cost comments, the left-off count and opening the browser. `merge()` closes the issue itself after `record_cost`, since GitHub closes it from `Fixes #n` in its own time and a still-open issue would be missing from the list, then lists the merged issues once more and calls `write_costs`, ignoring any failure. Writing both files on merge keeps the page and the JSON in step. `costs.json` is written to a temporary file and moved into place, so the widget never reads half a file.
 
 ## Risks / Trade-offs
 

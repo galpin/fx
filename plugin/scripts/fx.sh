@@ -714,6 +714,8 @@ Fixes #$n"
         git -C "$root" fetch -q origin "$base:$base"
     fi >/dev/null 2>&1 || printf 'the change merged, but your %s is not up to date; run git pull on it\n' "$base"
     record_cost "$n" "$wt"
+    # GitHub closes the issue from "Fixes #n" in its own time; closing it here puts it in costs.json now.
+    gh issue close "$n" >/dev/null 2>&1 || true
     if command -v jq >/dev/null && repo_name && issues=$(merged_issues 2>/dev/null); then write_costs "$issues" 2>/dev/null || true; fi
     tell_starter "$n" "#$n merged as $subject"
     remove_change "$n" merged
