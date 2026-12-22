@@ -861,12 +861,41 @@ check() {
             fi
         done
     fi
+    if command -v herdr-app >/dev/null; then
+        printf '\nherdr layout: %s\n' "$(herdr_layout_state)"
+    fi
     if [[ $(launcher) == herdr ]]; then
         printf '\nfx:go: opens a herdr tab for each agent\n'
     else
         printf '\nfx:go: prints the command to start each agent (no herdr terminal detected)\n'
     fi
     [[ -z $missing ]]
+}
+
+herdr_layout_state() {
+    local app=${HERDR_APP_HOME:-$HOME/.config/herdr-app} f
+    if [[ ! -f $app/mods/fx-stack/main.js || ! -f $app/layouts/fx.json ]]; then
+        printf 'not installed; run fx:herdr to install it\n'
+        return
+    fi
+    while read -r f; do
+        if ! cmp -s "$f" "$app/mods/fx-stack/${f##*/}"; then
+            printf 'differs from this fx; run fx:herdr to upgrade it\n'
+            return
+        fi
+    done < <(shipped_mod_files)
+    printf 'ok\n'
+}
+
+shipped_mod_files() {
+    local f
+    for f in "$PLUGIN/herdr/mods/fx-stack/"*; do
+        case ${f##*/} in
+        # herdr-app check generates these for editors, for its own runtime.
+        gpui-kit.d.ts | jsconfig.json) ;;
+        *) printf '%s\n' "$f" ;;
+        esac
+    done
 }
 
 layout_without_mod_state() {
@@ -905,11 +934,9 @@ herdr() { # herdr [--replace]
     fi
 
     mkdir -p "$app/mods/fx-stack" "$app/layouts" "$kept"
-    for f in "$src/mods/fx-stack/"*; do
-        # herdr-app check generates these for editors, for its own runtime.
-        [[ ${f##*/} != gpui-kit.d.ts && ${f##*/} != jsconfig.json ]] || continue
+    while read -r f; do
         cmp -s "$f" "$app/mods/fx-stack/${f##*/}" || cp "$f" "$app/mods/fx-stack/"
-    done
+    done < <(shipped_mod_files)
     [[ $now == "$new" ]] || replace_file "$app/layouts/fx.json" "$shipped"
     replace_file "$kept/fx.json" "$shipped"
     [[ -f $app/keys.json ]] || echo '{}' >"$app/keys.json"

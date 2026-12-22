@@ -19,3 +19,4 @@
 - [x] 4.1 `plugin/skills/herdr/SKILL.md`: run `fx.sh herdr`; on exit 3 ask the person, then run it with `--replace`; then tell them to switch to the `fx` layout
 - [x] 4.2 `README.md`, `AGENTS.md` layout list, the issue-cost spec's costs.json; one `CHANGELOG.md` line under Unreleased, Added
 - [x] 4.3 Run `bash tests/fx.test.sh`, shellcheck, `claude plugin validate ./plugin`; install into the real herdr and check the `fx` layout shows the mod
+- [x] 4.4 `fx check` says whether the herdr layout is installed and current; `fx:init` offers `fx:herdr`

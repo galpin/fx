@@ -1213,6 +1213,18 @@ test_herdr_refuses_an_old_herdr_app() {
     [[ ! -e $HERDR_APP_HOME/layouts ]]
 }
 
+test_check_says_whether_the_herdr_layout_is_installed_and_current() {
+    herdr_home
+    fx check
+    has "$OUT" "herdr layout: not installed; run fx:herdr"
+    fx herdr
+    fx check
+    has "$OUT" "herdr layout: ok"
+    echo "// older" >>"$HERDR_APP_HOME/mods/fx-stack/main.js"
+    fx check
+    has "$OUT" "herdr layout: differs from this fx; run fx:herdr to upgrade it"
+}
+
 test_herdr_shipped_mod_passes_herdr_app_check() {
     local real
     real=$(PATH=$ORIGINAL_PATH command -v herdr-app) || { printf '    skipped: herdr-app is not installed\n' >&2; return 0; }
