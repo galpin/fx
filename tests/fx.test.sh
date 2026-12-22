@@ -755,6 +755,16 @@ test_issues_outside_herdr_shows_each_change() {
     has "$(grep '^16 ' <<<"$OUT")" "needs you: fx:triage 16"
 }
 
+test_issues_json_prints_each_row() {
+    issue 12 "Typo" bug "building"
+    issue 13 "Proposal" enhancement "proposed" "needs you"
+    fx issues --json
+    ok && is "$(jq length <<<"$OUT")" 2
+    is "$(jq -c '.[] | select(.number == 13) | [.title, .kind, .stage, .needs_you, .next]' <<<"$OUT")" \
+        '["Proposal","enhancement","proposed",true,"needs you: approve its proposal, with its agent"]'
+    is "$(jq '.[] | select(.number == 12) | .needs_you' <<<"$OUT")" false
+}
+
 test_issues_shows_full_titles() {
     issue 12 "A title well over forty characters long, kept whole to its end"
     fx issues

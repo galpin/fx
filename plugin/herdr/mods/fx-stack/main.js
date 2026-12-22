@@ -88,6 +88,8 @@ function selected(list) {
 const LANES = [["blocked", "Needs you"], ["building", "Building"], ["reviewing", "Reviewing"], ["waiting", "Waiting"]];
 // Lane colours stay clear of red (needs you), which only the first lane uses.
 const LANE_INK = { blocked: "ansi1", building: "ansi3", reviewing: "ansi4", waiting: "dim" };
+const STAGES = ["needs info", "parent", "ready", "queued", "proposing", "proposed", "building", "ready to merge", "failed", "merged"];
+const stageRank = (stage) => stage === "" ? Infinity : (STAGES.indexOf(stage) + 1 || STAGES.length + 1);
 const CARD_H = 48, LANE_HEAD = 30, LINE = 26, LINE_HEAD = 22;
 
 function lanesOf(list) {
@@ -188,6 +190,10 @@ export default class Stack extends View {
     if (p?.title && !checking()) {
       this.ticks = 0;
       cx.timer.every(30000, (cx) => { if (window()?.visible) this.refreshCost(cx, ++this.ticks % 2 === 0); });
+      return;
+    }
+    if (p?.idle && !checking()) {
+      cx.timer.every(60000, (cx) => this.refreshIssues(cx));
       return;
     }
     if (!p?.sync || checking()) return;
@@ -301,6 +307,24 @@ export default class Stack extends View {
     });
   }
 
+  refreshIssues(cx) {
+    const space = shownSpace();
+    if (!space || this.issuesBusy || others(space).length || !window()?.visible) return;
+    const folder = repoFolder(space);
+    this.issuesFolder = folder;
+    this.issuesBusy = true;
+    cx.spawn(async (cx) => {
+      try {
+        const data = JSON.parse(await readTextFile(`${await costDir(space)}/costs.json`));
+        const r = await exec("bash", [data.fx, "issues", "--json"], { cwd: folder, on: space.machine, timeout: 60000 });
+        setShared("fxIssues", { folder, repository: data.repository, issues: JSON.parse(r.stdout) });
+      } catch (e) {
+        console.log(`fx-stack issues: ${e}`);
+      } finally { this.issuesBusy = false; }
+      cx.notify();
+    });
+  }
+
   figures() {
     const space = shownSpace(), folder = space && repoFolder(space);
     const c = shared("fxCost"), l = shared("fxLive");
@@ -314,12 +338,45 @@ export default class Stack extends View {
       repository: c?.folder === folder ? c.data?.repository ?? null : null, newer: c?.folder === folder && c.data?.version > 1 };
   }
 
-  idle(t) {
+  idle(t, cx) {
+    const space = shownSpace(), folder = space && repoFolder(space);
+    if (space && folder !== this.issuesFolder && !checking()) this.refreshIssues(cx);
+    const known = shared("fxIssues"), issues = known?.folder === folder ? known.issues : [];
+    if (issues.length) return div().id("fx-issues").size_full().flex().flex_col().px(6).py(6).overflow_y_scroll().bg(t.panel)
+      .children([...new Set(issues.map(i => i.stage))].sort((a, b) => stageRank(a) - stageRank(b)).map(stage => [stage, issues.filter(i => i.stage === stage)])
+        .map(([stage, list]) => div().flex().flex_col()
+          .child(h_flex().h(LINE_HEAD).flex_none().px(6).gap(6).items_end().pb(3).text_size(10).font_semibold().text_color(t.dim)
+            .child(div().child((stage || "no stage").toUpperCase())).child(div().child(`${list.length}`)))
+          .children(list.map(i => this.issueLine(t, known.repository, i, space)))));
     return v_flex().size_full().items_center().justify_center().gap(6).bg(t.panel).text_color(t.dim)
       .child(h_flex().gap(2).items_start().text_color(t.ansi5)
         .child(svg("mods/fx-stack/moon.svg").size(28))
         .child(div().text_size(13).font_semibold().child("zᶻz")))
       .child(div().text_size(12).child("Nothing running"));
+  }
+
+  issueLine(t, repository, { number, title, needs_you, next }, space) {
+    const url = `https://github.com/${repository}/issues/${number}`;
+    const skill = next.match(/\bfx:(triage|go) \d+/)?.[0];
+    const mc = panes().find(p => p.tab === space.tabs[0]?.id && p.terminal);
+    const app = mc && agents().find(a => a.address === mc.terminal)?.app;
+    const ask = skill && app ? `${app === "claude-code" ? "/" : app === "codex" ? "$" : ""}${skill}` : null;
+    return h_flex().id(`fx-i-${number}`).h(LINE).flex_none().px(6).gap(8).items_center().rounded(6).text_size(12).text_color(t.muted)
+      .hover((e) => e.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(url)
+      .on_click(() => exec("open", [url]))
+      .child(div().w(7).h(7).rounded(4).flex_none().bg(needs_you ? t.ansi1 : t[ISSUE[number % ISSUE.length]]))
+      .child(div().flex_none().min_w(28).font_semibold().text_color(t.foreground).child(`#${number}`))
+      .child(div().flex_1().min_w(0).truncate().child(title))
+      .child(div().flex_none().max_w(280).truncate().text_size(11).text_color(needs_you ? t.ansi1 : t.dim).child(next))
+      .when(!!ask, (e) => e.child(div().id(`fx-ask-${number}`).flex_none().px(6).py(1).rounded(4).text_size(11)
+        .bg(t.surface).text_color(t.foreground).hover((s) => s.bg(t.selected)).tooltip(`Ask Mission Control: ${ask}`)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          exec("hc", ["send", mc.terminal, ask], { on: space.machine });
+          run("pane.focus", { pane: mc.pane });
+        })
+        .child(skill.startsWith("fx:go") ? "Go" : "Triage")));
   }
 
   cost(t) {
@@ -355,7 +412,7 @@ export default class Stack extends View {
     t.panel = t[panelKey(t)];
     const p = props() ?? {};
     if (p.cost) return this.cost(t);
-    if (p.idle) return this.idle(t);
+    if (p.idle) return this.idle(t, cx);
     if (p.terminal) return this.header(t, p.terminal);
     if (p.detail) return this.detail(t, p.detail, p.shown, cx);
     if (p.board) return this.board(t, others(shownSpace()));
