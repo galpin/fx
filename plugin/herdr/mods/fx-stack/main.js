@@ -174,6 +174,8 @@ async function costDir(space) {
   const [owner, name] = r.stdout.trim().replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).slice(-2);
   return `${props()?.fx_home ?? `${home()}/.fx`}/${owner}__${name}`;
 }
+// The agent shown on the right; fxOnMc marks that cmd-] / cmd-[ last stopped on mission control instead.
+const choose = (address) => { setShared("fxSel", address); setShared("fxView", "agent"); setShared("fxOnMc", false); };
 const opened = () => shared("fxOpen") ?? [];
 
 export default class Stack extends View {
@@ -201,11 +203,21 @@ export default class Stack extends View {
           run("tab.select", { id: tabs[(at + (c === "tabnext" ? 1 : tabs.length - 1)) % tabs.length].id });
           continue;
         }
+        // cmd-] and cmd-[ step through mission control, then each agent on the right, in the shown space.
         if (c === "next" || c === "prev") {
-          const agents = others(shownSpace()).filter(i => !isReview(i.labels));
-          const at = agents.findIndex(i => i.address === selected(agents)?.address);
-          const to = agents[(at + (c === "next" ? 1 : agents.length - 1)) % agents.length];
-          if (to) { setShared("fxSel", to.address); setShared("fxView", "agent"); }
+          const space = shownSpace();
+          if (!space) continue;
+          const stops = [null, ...others(space).filter(i => !isReview(i.labels)).map(i => i.address)];
+          const at = shared("fxOnMc") ? 0 : Math.max(0, stops.indexOf(selected(others(space))?.address ?? null));
+          const to = stops[(at + (c === "next" ? 1 : stops.length - 1)) % stops.length];
+          if (to) {
+            choose(to);
+            run("pane.focus", { terminal: to });
+          } else {
+            setShared("fxOnMc", true);
+            const mc = panes().find(x => x.tab === space.tabs[0]?.id && x.terminal);
+            if (mc) run("pane.focus", { pane: mc.pane });
+          }
           cx.notify();
           continue;
         }
@@ -368,7 +380,7 @@ export default class Stack extends View {
     const first = space?.tabs[0], active = space?.tabs.find(x => x.active);
     if (first && active && active !== first && !scratchTabs(space).some(x => x.id === active.id)) {
       const agent = tabTerminals(space).find(i => i.tab.id === active.id)?.address;
-      if (agent) { setShared("fxSel", agent); setShared("fxView", "agent"); }
+      if (agent) { choose(agent); }
       run("tab.select", { id: first.id });
       if (agent) run("pane.focus", { terminal: agent });
     }
@@ -473,7 +485,7 @@ export default class Stack extends View {
     const lv = shared("fxLive"), spent = !isReview(labels) && lv?.folder === (shownSpace() && repoFolder(shownSpace())) ? lv.issues[labels["fx.issue"]]?.usd : null;
     return h_flex().id(`fx-l-${address}`).h(LINE).flex_none().px(6).gap(8).items_center().rounded(6).text_size(12)
       .bg(on ? `${color.slice(0, 7)}1a` : t.panel).text_color(on ? t.foreground : t.muted).hover((e) => e.bg(t.hover)).cursor_pointer()
-      .on_click(() => { setShared("fxSel", address); setShared("fxView", "agent"); run("pane.focus", { terminal: address }); })
+      .on_click(() => { choose(address); run("pane.focus", { terminal: address }); })
       .child(div().w(7).h(7).rounded(4).flex_none().bg(color))
       .when(!!labels["fx.issue"], (e) => e.child(div().flex_none().min_w(28).font_semibold().text_color(t.foreground).child(`#${labels["fx.issue"]}`)))
       .child(div().flex_1().truncate().child(titleOf(st, address)))
@@ -496,7 +508,7 @@ export default class Stack extends View {
     return div().id(`fx-c-${address}`).h(CARD_H).px(10).py(6).flex().flex_col().justify_between().rounded(8)
       .bg(on ? t.selected : t.background).border_1().border_color(on ? t.accent : t.border)
       .hover((s) => s.border_color(t.accent)).cursor_pointer()
-      .on_click(() => { setShared("fxSel", address); setShared("fxView", "agent"); run("pane.focus", { terminal: address }); })
+      .on_click(() => { choose(address); run("pane.focus", { terminal: address }); })
       .child(this.statusBits(t, shown.status, shown.agent?.since,
         h_flex().gap(6).items_center().text_size(11)
           .child(div().w(7).h(7).rounded(4).flex_none().bg(color))
