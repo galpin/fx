@@ -7,9 +7,9 @@
 
 - [x] 2.1 `plugin/herdr/mods/fx-stack/main.js`: the idle block refreshes `fx issues --json` on first draw and every 60 s while the shown space has no agents, and draws the issues grouped by stage with their next steps, falling back to the moon; a click opens the issue on GitHub. `herdr-app check plugin/herdr/mods/fx-stack` passes
 - [x] 2.2 Triage and Go buttons on rows whose next step is `fx:triage` or `fx:go`, sending the skill to Mission Control's agent with `hc send`; none when Mission Control runs no agent. `herdr-app check` passes
-- [ ] 2.3 Try it in herdr: a space with no agents shows its issues, a click opens one, and starting an agent brings back the board
+- [x] 2.3 Try it in herdr: a space with no agents shows its issues, a click opens one, and starting an agent brings back the board
 
 ## 3. Docs and checks
 
-- [ ] 3.1 `README.md`, the issues skill where it lists flags, and a line in `CHANGELOG.md` under Unreleased, Added
-- [ ] 3.2 `bash tests/fx.test.sh` and the shellcheck command from `AGENTS.md` pass
+- [x] 3.1 `README.md`, the issues skill where it lists flags, and a line in `CHANGELOG.md` under Unreleased, Added
+- [x] 3.2 `bash tests/fx.test.sh` and the shellcheck command from `AGENTS.md` pass

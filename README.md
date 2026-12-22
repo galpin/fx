@@ -66,7 +66,7 @@ Each command is a skill. In Claude Code, run it as `/fx:<command>`, and in Codex
 | `fx:costs` | Opens a page with what each merged change cost by stage, and what they cost together. |
 | `fx:init` | Creates fx's labels in the repository on GitHub. |
 | `fx:check` | Checks that your agents have the skills fx needs and the tools it runs are installed. |
-| `fx:herdr` | Installs or upgrades fx's herdr layout: Mission Control, what merged changes cost, the agents and the selected one. It copies the layout and its `fx-stack` mod into herdr's folder and adds the layout's keys to your `keys.json`; it asks before replacing a layout you changed. Needs `jq`. |
+| `fx:herdr` | Installs or upgrades fx's herdr layout: Mission Control, what merged changes cost, the agents and the selected one. A space with no agents lists its open issues by stage with their next steps, with Triage and Go buttons that ask Mission Control's agent. It copies the layout and its `fx-stack` mod into herdr's folder and adds the layout's keys to your `keys.json`; it asks before replacing a layout you changed. Needs `jq`. |
 | `fx:new <idea>` | Files an idea as an issue in your words, then triages it. |
 | `fx:triage 43` | Rewrites an issue into fx's format, asks what's missing, and decides how much review it needs. |
 | `fx:go 43` | Starts an issue in its own worktree with its own agent. Add `--agent codex` for another agent to do the whole change, `--yolo` to skip the proposal, or `--openspec` or `--poteto` to choose the mode: an OpenSpec proposal and your approval, or pstack's poteto-mode, which builds without either. |
