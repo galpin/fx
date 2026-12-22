@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# A stand-in for herdr-app: --version prints $FX_HERDR_VERSION, and check records the folder it was given.
+case $1 in
+--version) echo "herdr-app ${FX_HERDR_VERSION:-0.1.21}" ;;
+check) echo "$2" >>"$FX_STATE/herdr-checks" ;;
+*) exit 1 ;;
+esac

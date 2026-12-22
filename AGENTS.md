@@ -7,6 +7,7 @@ fx is a plugin for Claude Code and Codex that works through a repository's GitHu
 - `.claude-plugin/marketplace.json`: the marketplace, listing fx. People install the pstack and ponytail plugins it uses from their own marketplaces.
 - `plugin/.claude-plugin/plugin.json` and `plugin/.codex-plugin/plugin.json`: the plugin's manifests for Claude Code and Codex.
 - `plugin/skills/<action>/SKILL.md`: one skill per action, invoked as `/fx:<action>` or `$fx:<action>`. Instructions for agents fx starts live in a skill's `references/`: the change agent's in `go/references/change.md`, the reviewer's in `review/references/reviewing.md`.
+- `plugin/herdr/`: fx's herdr layout (`layouts/fx.json`), its `fx-stack` mod and its `keys.json` section, which `fx.sh herdr` copies into herdr's folder. Run `herdr-app check plugin/herdr/mods/fx-stack` after changing the mod.
 - `plugin/scripts/fx.sh`: every step that is the same every time, run by the skills with bash. It sources `plugin/scripts/cost.sh`, which works out what an issue cost.
 - `package.json`: points [pi](https://pi.dev) at `plugin/skills`, so `pi install git:github.com/galpin/fx` loads fx's skills.
 - `.claude/skills/release/SKILL.md`: `/release`, which tags a version of fx and creates its GitHub release.
