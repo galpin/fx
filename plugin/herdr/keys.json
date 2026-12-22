@@ -1,5 +1,9 @@
 {
   "layout:fx": {
-    "cmd-shift-enter": "fx-stack.zoom"
+    "cmd-shift-enter": "fx-stack.zoom",
+    "cmd-shift-]": "fx-stack.tabnext",
+    "cmd-shift-[": "fx-stack.tabprev",
+    "ctrl-tab": "fx-stack.tabnext",
+    "ctrl-shift-tab": "fx-stack.tabprev"
   }
 }
