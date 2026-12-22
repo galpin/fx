@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | herdr [--replace] | issues | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | herdr install [--replace] | issues | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -912,12 +912,12 @@ replace_file() { # replace_file <file> <content>: whole, since herdr reads it li
 herdr() { # herdr [--replace]
     local src=$PLUGIN/herdr app=${HERDR_APP_HOME:-$HOME/.config/herdr-app} kept=${FX_HOME:-$HOME/.fx}/herdr
     local want have shipped new now='' last='' keys f
-    command -v jq >/dev/null || die "fx herdr needs jq; install it, such as: brew install jq, apt install jq or winget install jqlang.jq"
-    command -v herdr-app >/dev/null || die "herdr-app is not installed; install herdr from herdr.dev, then run fx herdr again"
+    command -v jq >/dev/null || die "fx herdr install needs jq; install it, such as: brew install jq, apt install jq or winget install jqlang.jq"
+    command -v herdr-app >/dev/null || die "herdr-app is not installed; install herdr from herdr.dev, then run fx herdr install again"
     want=$(jq -r .herdr_app "$src/mods/fx-stack/mod.json")
     have=$(herdr-app --version | awk '{print $NF}')
     [[ $(printf '%s\n%s\n' "$want" "$have" | sort -t. -k1,1n -k2,2n -k3,3n | head -1) == "$want" ]] ||
-        die "fx's herdr layout needs herdr-app $want or later, and this is $have; update herdr, then run fx herdr again"
+        die "fx's herdr layout needs herdr-app $want or later, and this is $have; update herdr, then run fx herdr install again"
 
     shipped=$(jq . "$src/layouts/fx.json")
     if [[ -n ${FX_HOME:-} ]]; then
@@ -925,11 +925,11 @@ herdr() { # herdr [--replace]
     fi
     new=$(layout_without_mod_state <<<"$shipped")
     if [[ -f $app/layouts/fx.json ]]; then
-        now=$(layout_without_mod_state <"$app/layouts/fx.json") || die "herdr's layouts/fx.json is not valid JSON; fix or delete it, then run fx herdr again"
+        now=$(layout_without_mod_state <"$app/layouts/fx.json") || die "herdr's layouts/fx.json is not valid JSON; fix or delete it, then run fx herdr install again"
         if [[ -f $kept/fx.json ]]; then last=$(layout_without_mod_state <"$kept/fx.json"); fi
     fi
     if [[ -n $now && $now != "$new" && $now != "$last" && ${1:-} != --replace ]]; then
-        printf 'fx: %s/layouts/fx.json has changes of your own; run fx herdr --replace to replace it with fx'"'"'s layout\n' "$app" >&2
+        printf 'fx: %s/layouts/fx.json has changes of your own; run fx herdr install --replace to replace it with fx'"'"'s layout\n' "$app" >&2
         exit 3
     fi
 
@@ -946,7 +946,7 @@ herdr() { # herdr [--replace]
         replace_file "$app/keys.json" "$keys"
     fi
     herdr-app check "$(native "$app/mods/fx-stack")" ||
-        die "herdr-app could not load the fx-stack mod; update herdr, then run fx herdr again"
+        die "herdr-app could not load the fx-stack mod; update herdr, then run fx herdr install again"
     printf 'installed fx'"'"'s herdr layout; switch herdr to the fx layout to see it\n'
 }
 
@@ -1141,8 +1141,8 @@ check)
     check
     ;;
 herdr)
-    [[ $# -eq 1 || ($# -eq 2 && $2 == --replace) ]] || usage
-    herdr "${2:-}"
+    [[ ${2:-} == install && ($# -eq 2 || ($# -eq 3 && $3 == --replace)) ]] || usage
+    herdr "${3:-}"
     ;;
 issues)
     [[ $# -eq 1 ]] || usage

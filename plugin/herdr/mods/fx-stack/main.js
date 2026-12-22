@@ -166,7 +166,7 @@ const zoomed = () => shared("fxZoom") ?? null;
 const money = (v) => `$${(v ?? 0).toFixed(2)}`;
 const sum = (xs, k) => xs.reduce((s, x) => s + (x[k] ?? 0), 0);
 // fx keeps a repository's cost files in $FX_HOME/<owner>__<repo>, named from its origin as fx's repo_name does.
-// fx herdr writes FX_HOME into the title block's props, since a mod can't read fx's environment.
+// fx herdr install writes FX_HOME into the title block's props, since a mod can't read fx's environment.
 // A space's folder can be stale; its first tab's terminal is where its repository is now.
 const repoFolder = (space) => panes().find(p => p.tab === space.tabs[0]?.id && p.terminal)?.cwd ?? space.folder;
 async function costDir(space) {

@@ -1159,7 +1159,7 @@ hide_cards() { # what the mod does as agents come and go
 test_herdr_installs_the_mod_layout_and_keys() {
     herdr_home
     printf '{"global": {"cmd-q": "app.quit"}, "terminal": {"cmd-c": "terminal.copy"}, "layout:fx": {"x": "y"}}\n' >"$HERDR_APP_HOME/keys.json"
-    fx herdr
+    fx herdr install
     ok && has "$OUT" "installed fx's herdr layout"
     cmp "$HERDR/mods/fx-stack/main.js" "$HERDR_APP_HOME/mods/fx-stack/main.js" && cmp "$HERDR/layouts/fx.json" "$(installed)"
     [[ ! -L $HERDR_APP_HOME/mods/fx-stack/main.js ]]
@@ -1170,21 +1170,21 @@ test_herdr_installs_the_mod_layout_and_keys() {
 
 test_herdr_again_changes_nothing_even_after_the_mod_rewrote_the_layout() {
     herdr_home
-    fx herdr
+    fx herdr install
     hide_cards
     sleep 1
     touch "$T/mark"
-    fx herdr
+    fx herdr install
     ok && is "$(find "$HERDR_APP_HOME" -type f -newer "$T/mark")" ""
 }
 
 test_herdr_upgrades_a_layout_the_person_left_alone() {
     herdr_home
-    fx herdr
+    fx herdr install
     hide_cards
     jq '.title = "old"' "$HOME/.fx/herdr/fx.json" >"$T/l" && mv "$T/l" "$HOME/.fx/herdr/fx.json"
     jq '.title = "old"' "$(installed)" >"$T/l" && mv "$T/l" "$(installed)"
-    fx herdr
+    fx herdr install
     ok && is "$(jq -r .title "$(installed)")" fx
 }
 
@@ -1192,23 +1192,32 @@ test_herdr_asks_before_replacing_a_layout_the_person_edited() {
     herdr_home
     mkdir -p "$HERDR_APP_HOME/layouts"
     jq '.title = "mine"' "$HERDR/layouts/fx.json" >"$(installed)"
-    fx herdr
-    is "$STATUS" 3 && has "$OUT" "fx herdr --replace"
+    fx herdr install
+    is "$STATUS" 3 && has "$OUT" "fx herdr install --replace"
     is "$(jq -r .title "$(installed)")" mine
     [[ ! -e $HERDR_APP_HOME/mods ]]
-    fx herdr --replace
+    fx herdr install --replace
     ok && is "$(jq -r .title "$(installed)")" fx
 }
 
 test_herdr_points_the_mod_at_fx_home() {
     herdr_home
-    FX_HOME=$T/fx fx herdr
+    FX_HOME=$T/fx fx herdr install
     ok && is "$(jq -r '.. | objects | select(.id? == "fx-top") | .content.props.fx_home' "$(installed)")" "$(native "$T/fx")"
+}
+
+test_herdr_without_install_prints_the_usage() {
+    herdr_home
+    fx herdr
+    refused "usage"
+    fx herdr --replace
+    refused "usage"
+    [[ ! -e $HERDR_APP_HOME/layouts ]]
 }
 
 test_herdr_refuses_an_old_herdr_app() {
     herdr_home
-    FX_HERDR_VERSION=0.1.9 fx herdr
+    FX_HERDR_VERSION=0.1.9 fx herdr install
     refused "needs herdr-app 0.1.21 or later, and this is 0.1.9"
     [[ ! -e $HERDR_APP_HOME/layouts ]]
 }
@@ -1217,7 +1226,7 @@ test_check_says_whether_the_herdr_layout_is_installed_and_current() {
     herdr_home
     fx check
     has "$OUT" "herdr layout: not installed; run fx:herdr"
-    fx herdr
+    fx herdr install
     fx check
     has "$OUT" "herdr layout: ok"
     echo "// older" >>"$HERDR_APP_HOME/mods/fx-stack/main.js"
