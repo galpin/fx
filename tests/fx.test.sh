@@ -1071,7 +1071,8 @@ test_costs_writes_a_page_of_what_each_merged_change_cost() {
     is "$(jq -c '.issues[] | [.issue, .title, .merged_at, .proposal, .build, .review, .total, .unpriced]' "$(costs_json)")" \
         '[13,"Typo","2026-01-03T10:00:00Z",0,1.5,0,1.5,true]
 [12,"Snooze <b> & more","2026-01-02T10:00:00Z",1,3.12,0,4.12,false]'
-    is "$(jq -r '.repository, .fx' "$(costs_json)")" "${T##*/}/repo
+    is "$(jq -r '.version, .repository, .fx' "$(costs_json)")" "1
+${T##*/}/repo
 $(cd "$HERE/../plugin/scripts" && pwd)/fx.sh"
     is "$(git -C "$REPO" status --porcelain)" ""
 }
@@ -1144,6 +1145,78 @@ test_first_prompts_end_with_the_agents_role() {
     pr 7 "$(branch 12)"
     fx review 12
     ok && is "$(tail -n 1 "$(prompt_file 12 fx-review-prompt.md)")" "<!-- fx:agent role=review -->"
+}
+
+## herdr
+
+HERDR=$HERE/../plugin/herdr
+herdr_home() { export HERDR_APP_HOME=$T/herdr-app; mkdir -p "$HERDR_APP_HOME"; }
+installed() { printf '%s' "$HERDR_APP_HOME/layouts/fx.json"; }
+hide_cards() { # what the mod does as agents come and go
+    jq '(.. | objects | select(.id? == "fx-cost-card" or .id? == "fx-right")) |= (.hidden = true | .size = {px: 99})' "$(installed)" >"$T/l" && mv "$T/l" "$(installed)"
+}
+
+test_herdr_installs_the_mod_layout_and_keys() {
+    herdr_home
+    printf '{"global": {"cmd-q": "app.quit"}, "terminal": {"cmd-c": "terminal.copy"}, "layout:fx": {"x": "y"}}\n' >"$HERDR_APP_HOME/keys.json"
+    fx herdr
+    ok && has "$OUT" "installed fx's herdr layout"
+    cmp "$HERDR/mods/fx-stack/main.js" "$HERDR_APP_HOME/mods/fx-stack/main.js" && cmp "$HERDR/layouts/fx.json" "$(installed)"
+    [[ ! -L $HERDR_APP_HOME/mods/fx-stack/main.js ]]
+    is "$(jq -c 'del(.["layout:fx"])' "$HERDR_APP_HOME/keys.json")" '{"global":{"cmd-q":"app.quit"},"terminal":{"cmd-c":"terminal.copy"}}'
+    is "$(jq -c '.["layout:fx"]' "$HERDR_APP_HOME/keys.json")" "$(jq -c '.["layout:fx"]' "$HERDR/keys.json")"
+    is "$(cat "$FX_STATE/herdr-checks")" "$(native "$HERDR_APP_HOME/mods/fx-stack")"
+}
+
+test_herdr_again_changes_nothing_even_after_the_mod_rewrote_the_layout() {
+    herdr_home
+    fx herdr
+    hide_cards
+    sleep 1
+    touch "$T/mark"
+    fx herdr
+    ok && is "$(find "$HERDR_APP_HOME" -type f -newer "$T/mark")" ""
+}
+
+test_herdr_upgrades_a_layout_the_person_left_alone() {
+    herdr_home
+    fx herdr
+    hide_cards
+    jq '.title = "old"' "$HOME/.fx/herdr/fx.json" >"$T/l" && mv "$T/l" "$HOME/.fx/herdr/fx.json"
+    jq '.title = "old"' "$(installed)" >"$T/l" && mv "$T/l" "$(installed)"
+    fx herdr
+    ok && is "$(jq -r .title "$(installed)")" fx
+}
+
+test_herdr_asks_before_replacing_a_layout_the_person_edited() {
+    herdr_home
+    mkdir -p "$HERDR_APP_HOME/layouts"
+    jq '.title = "mine"' "$HERDR/layouts/fx.json" >"$(installed)"
+    fx herdr
+    is "$STATUS" 3 && has "$OUT" "fx herdr --replace"
+    is "$(jq -r .title "$(installed)")" mine
+    [[ ! -e $HERDR_APP_HOME/mods ]]
+    fx herdr --replace
+    ok && is "$(jq -r .title "$(installed)")" fx
+}
+
+test_herdr_points_the_mod_at_fx_home() {
+    herdr_home
+    FX_HOME=$T/fx fx herdr
+    ok && is "$(jq -r '.. | objects | select(.id? == "fx-top") | .content.props.fx_home' "$(installed)")" "$(native "$T/fx")"
+}
+
+test_herdr_refuses_an_old_herdr_app() {
+    herdr_home
+    FX_HERDR_VERSION=0.1.9 fx herdr
+    refused "needs herdr-app 0.1.21 or later, and this is 0.1.9"
+    [[ ! -e $HERDR_APP_HOME/layouts ]]
+}
+
+test_herdr_shipped_mod_passes_herdr_app_check() {
+    local real
+    real=$(PATH=$ORIGINAL_PATH command -v herdr-app) || { printf '    skipped: herdr-app is not installed\n' >&2; return 0; }
+    "$real" check "$HERDR/mods/fx-stack"
 }
 
 # shellcheck source-path=SCRIPTDIR source=stage-agents.sh

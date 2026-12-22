@@ -217,7 +217,7 @@ write_costs() { # write_costs <merged issues as JSON>
     jq --arg repo "$REPO_OWNER/$REPO_NAME" --arg fx "$SELF" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
         def cents: . * 100 | round / 100;
         def usd(stage): map(select(.stage == stage) | .usd // 0) | add // 0 | cents;
-        {updated_at: $now, fx: $fx, repository: $repo, issues: map({issue: .number, title, merged_at: .closedAt,
+        {version: 1, updated_at: $now, fx: $fx, repository: $repo, issues: map({issue: .number, title, merged_at: .closedAt,
             proposal: (.cost | usd("Proposal")), build: (.cost | usd("Build")), review: (.cost | usd("Review")),
             total: (.cost | map(.usd // 0) | add // 0 | cents), unpriced: (.cost | any(.[]; .usd == null))})}' \
         <<<"$changes" >"$dir/costs.json.tmp" && mv "$dir/costs.json.tmp" "$dir/costs.json"

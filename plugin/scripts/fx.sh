@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | issues | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | herdr [--replace] | issues | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -869,6 +869,59 @@ check() {
     [[ -z $missing ]]
 }
 
+# The layout as the person shaped it: the mod rewrites these as agents come and go.
+layout_key() {
+    jq -cS 'walk(if type == "object" and (.id | type == "string" and startswith("fx-"))
+        then del(.hidden, .size, .background, .border) | if .id == "fx-detail" then .children = [] else . end else . end)'
+}
+
+replace_file() { # replace_file <file> <content>: whole, since herdr reads it live
+    printf '%s\n' "$2" >"$1.tmp" && mv "$1.tmp" "$1"
+}
+
+# Copies fx's herdr layout, mod and keys into herdr's folder. It keeps the layout it installed, to tell an
+# upgrade from the person's own edits, which it replaces only with --replace.
+herdr() { # herdr [--replace]
+    local src=$PLUGIN/herdr app=${HERDR_APP_HOME:-$HOME/.config/herdr-app} kept=${FX_HOME:-$HOME/.fx}/herdr
+    local want have shipped new now='' last='' keys f
+    command -v jq >/dev/null || die "fx herdr needs jq; install it, such as: brew install jq, apt install jq or winget install jqlang.jq"
+    command -v herdr-app >/dev/null || die "herdr-app is not installed; install herdr from herdr.dev, then run fx herdr again"
+    want=$(jq -r .herdr_app "$src/mods/fx-stack/mod.json")
+    have=$(herdr-app --version | awk '{print $NF}')
+    [[ $(printf '%s\n%s\n' "$want" "$have" | sort -t. -k1,1n -k2,2n -k3,3n | head -1) == "$want" ]] ||
+        die "fx's herdr layout needs herdr-app $want or later, and this is $have; update herdr, then run fx herdr again"
+
+    shipped=$(jq . "$src/layouts/fx.json")
+    if [[ -n ${FX_HOME:-} ]]; then
+        shipped=$(jq --arg home "$(native "$FX_HOME")" '(.. | objects | select(.id? == "fx-top") | .content.props.fx_home) = $home' <<<"$shipped")
+    fi
+    new=$(layout_key <<<"$shipped")
+    if [[ -f $app/layouts/fx.json ]]; then
+        now=$(layout_key <"$app/layouts/fx.json") || die "herdr's layouts/fx.json is not valid JSON; fix or delete it, then run fx herdr again"
+        if [[ -f $kept/fx.json ]]; then last=$(layout_key <"$kept/fx.json"); fi
+    fi
+    if [[ -n $now && $now != "$new" && $now != "$last" && ${1:-} != --replace ]]; then
+        printf 'fx: %s/layouts/fx.json has changes of your own; run fx herdr --replace to replace it with fx'"'"'s layout\n' "$app" >&2
+        exit 3
+    fi
+
+    mkdir -p "$app/mods/fx-stack" "$app/layouts" "$kept"
+    for f in "$src/mods/fx-stack/"*; do
+        cmp -s "$f" "$app/mods/fx-stack/${f##*/}" || cp "$f" "$app/mods/fx-stack/"
+    done
+    [[ $now == "$new" ]] || replace_file "$app/layouts/fx.json" "$shipped"
+    replace_file "$kept/fx.json" "$shipped"
+    [[ -f $app/keys.json ]] || echo '{}' >"$app/keys.json"
+    if ! jq -e --slurpfile fx "$src/keys.json" '.["layout:fx"] == $fx[0]["layout:fx"]' "$app/keys.json" >/dev/null; then
+        keys=$(jq --slurpfile fx "$src/keys.json" '.["layout:fx"] = $fx[0]["layout:fx"]' "$app/keys.json") ||
+            die "could not add fx's keys to $app/keys.json; check that it is valid JSON"
+        replace_file "$app/keys.json" "$keys"
+    fi
+    herdr-app check "$(native "$app/mods/fx-stack")" ||
+        die "herdr-app could not load the fx-stack mod; update herdr, then run fx herdr again"
+    printf 'installed fx'"'"'s herdr layout; switch herdr to the fx layout to see it\n'
+}
+
 # Creates the labels fx uses that the repository lacks, matching names in any case. First it renames an
 # earlier fx's `fx: <name>` to <name>, or merges it into an existing <name>, renamed to fx's spelling
 # since fx compares labels exactly.
@@ -1058,6 +1111,10 @@ check)
     [[ $# -eq 1 ]] || usage
     find_root
     check
+    ;;
+herdr)
+    [[ $# -eq 1 || ($# -eq 2 && $2 == --replace) ]] || usage
+    herdr "${2:-}"
     ;;
 issues)
     [[ $# -eq 1 ]] || usage
