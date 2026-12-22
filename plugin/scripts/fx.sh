@@ -869,8 +869,7 @@ check() {
     [[ -z $missing ]]
 }
 
-# The layout as the person shaped it: the mod rewrites these as agents come and go.
-layout_key() {
+layout_without_mod_state() {
     jq -cS 'walk(if type == "object" and (.id | type == "string" and startswith("fx-"))
         then del(.hidden, .size, .background, .border) | if .id == "fx-detail" then .children = [] else . end else . end)'
 }
@@ -895,10 +894,10 @@ herdr() { # herdr [--replace]
     if [[ -n ${FX_HOME:-} ]]; then
         shipped=$(jq --arg home "$(native "$FX_HOME")" '(.. | objects | select(.id? == "fx-top") | .content.props.fx_home) = $home' <<<"$shipped")
     fi
-    new=$(layout_key <<<"$shipped")
+    new=$(layout_without_mod_state <<<"$shipped")
     if [[ -f $app/layouts/fx.json ]]; then
-        now=$(layout_key <"$app/layouts/fx.json") || die "herdr's layouts/fx.json is not valid JSON; fix or delete it, then run fx herdr again"
-        if [[ -f $kept/fx.json ]]; then last=$(layout_key <"$kept/fx.json"); fi
+        now=$(layout_without_mod_state <"$app/layouts/fx.json") || die "herdr's layouts/fx.json is not valid JSON; fix or delete it, then run fx herdr again"
+        if [[ -f $kept/fx.json ]]; then last=$(layout_without_mod_state <"$kept/fx.json"); fi
     fi
     if [[ -n $now && $now != "$new" && $now != "$last" && ${1:-} != --replace ]]; then
         printf 'fx: %s/layouts/fx.json has changes of your own; run fx herdr --replace to replace it with fx'"'"'s layout\n' "$app" >&2
@@ -907,6 +906,8 @@ herdr() { # herdr [--replace]
 
     mkdir -p "$app/mods/fx-stack" "$app/layouts" "$kept"
     for f in "$src/mods/fx-stack/"*; do
+        # herdr-app check generates these for editors, for its own runtime.
+        [[ ${f##*/} != gpui-kit.d.ts && ${f##*/} != jsconfig.json ]] || continue
         cmp -s "$f" "$app/mods/fx-stack/${f##*/}" || cp "$f" "$app/mods/fx-stack/"
     done
     [[ $now == "$new" ]] || replace_file "$app/layouts/fx.json" "$shipped"

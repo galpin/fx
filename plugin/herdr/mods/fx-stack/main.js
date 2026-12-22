@@ -312,7 +312,6 @@ export default class Stack extends View {
 
   cost(t) {
     const { issues, live, per, days, merged, unpriced, flash, repository, newer } = this.figures();
-    // A newer fx wrote costs.json in a shape this mod may misread.
     if (newer) return v_flex().size_full().bg(t.panel).items_center().justify_center().text_size(12).text_color(t.muted).child("update fx");
     const tip = (i) => [`${days[i].toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${money(per[i])}`,
       ...merged[i].map(m => `#${m.issue} ${m.title} · ${m.unpriced ? ">" : ""}${money(m.total)}`)].join("\n");
