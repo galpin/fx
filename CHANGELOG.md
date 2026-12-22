@@ -6,7 +6,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Added
 
-- fx ships its herdr layout and `fx-stack` mod, and `fx:herdr` installs or upgrades them in herdr's folder by copying. It asks before replacing a layout you changed. `costs.json` gains a `version`, and the mod says "update fx" when fx is newer than it.
+- fx ships its herdr layout and `fx-stack` mod, and `fx:herdr` installs or upgrades them in herdr's folder by copying. It asks before replacing a layout you changed. `costs.json` gains a `version`, and the mod says "update fx" when fx is newer than it. The selected agent's bar links to its issue and pull request.
 
 ## 0.9.0 - 2026-12-22
 

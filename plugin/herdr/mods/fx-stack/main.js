@@ -345,7 +345,7 @@ export default class Stack extends View {
     if (p.cost) return this.cost(t);
     if (p.idle) return this.idle(t);
     if (p.terminal) return this.header(t, p.terminal);
-    if (p.detail) return this.detail(t, p.detail, p.shown);
+    if (p.detail) return this.detail(t, p.detail, p.shown, cx);
     if (p.board) return this.board(t, others(shownSpace()));
     if (p.title) {
       const space = shownSpace();
@@ -499,9 +499,13 @@ export default class Stack extends View {
   }
 
   // The selected agent's bar: the switch shows its reviewer in the same place.
-  detail(t, address, shown) {
+  detail(t, address, shown, cx) {
     const list = others(shownSpace());
     const st = stateOf(address), labels = st.labels, rev = reviewerOf(list, labels);
+    const repo = labels["fx.repo"], issue = labels["fx.issue"];
+    const pr = repo && issue ? this.pullRequest(cx, repo, issue) : null;
+    const link = (id, text, url) => div().id(id).flex_none().px(6).py(1).rounded(4).text_size(11).text_color(t.dim).cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(url).on_click(() => exec("open", [url])).child(text);
     const view = shown === address ? "agent" : "review";
     const color = issueColor(labels) ? t[issueColor(labels)] : t.dim;
     const seg = (name, text, extra) => div().id(`fx-seg-${name}`).px(8).py(2).rounded(5).text_size(11)
@@ -516,11 +520,32 @@ export default class Stack extends View {
         .child(div().w(7).h(7).rounded(4).flex_none().bg(color))
         .when(!!labels["fx.issue"], (e) => e.child(div().flex_none().font_semibold().text_color(color).child(`#${labels["fx.issue"]}`)))
         .child(div().flex_1().truncate().text_color(t.muted).child(titleOf(st, address)))
+        .when(!!(repo && issue), (e) => e.child(link("fx-issue-link", "Issue", `https://github.com/${repo}/issues/${issue}`)))
+        .when(!!pr, (e) => e.child(link("fx-pr-link", `PR #${pr?.number}`, pr?.url)))
         .when(!!rev, (e) => e.child(h_flex().flex_none().gap(2).p(2).rounded(7).bg(t.surface)
           .child(seg("agent", "Agent"))
           .child(seg("review", "Review", revStatus === "working" || revStatus === "blocked"
             ? div().w(5).h(5).rounded(3).bg(revStatus === "blocked" ? t.ansi1 : t.working ?? t.accent) : null)))))
       .child(this.zoomButton(t, shown));
+  }
+
+  pullRequest(cx, repo, issue) {
+    const key = `${repo}#${issue}`, known = (shared("fxPr") ?? {})[key];
+    if (!checking() && !this.prBusy && (!known || Date.now() - known.at > 60000)) {
+      this.prBusy = true;
+      cx.spawn(async (cx) => {
+        try {
+          const r = await exec("gh", ["issue", "view", issue, "-R", repo, "--json", "closedByPullRequestsReferences",
+            "-q", ".closedByPullRequestsReferences[-1] // empty"], { on: shownSpace()?.machine, timeout: 30000 });
+          const pr = r.stdout.trim() ? JSON.parse(r.stdout) : null;
+          setShared("fxPr", { ...(shared("fxPr") ?? {}), [key]: { at: Date.now(), pr: pr && { number: pr.number, url: pr.url } } });
+        } catch (e) {
+          console.log(`fx-stack pr: ${e}`);
+        } finally { this.prBusy = false; }
+        cx.notify();
+      });
+    }
+    return known?.pr ?? null;
   }
 
   header(t, address) {
