@@ -10,7 +10,7 @@ die() {
 }
 
 usage() {
-    die "usage: fx.sh init | check | herdr install [--replace] | issues | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
+    die "usage: fx.sh init | check | herdr install [--replace] | issues [--json] | costs [--live] | go <issue> [--agent <name>] [--yolo] [--openspec | --poteto] | build <issue> | review <issue> [--agent <name>] | reviewed <issue> <clean|findings> <file> <commit> | merge [issue] <subject> <body file> [--skip-checks] | close <issue> | drop [issue] | open [issue] | stage <issue> <stage> [needs-you] | label <issue> <stage|none> [kind label]"
 }
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -1076,7 +1076,9 @@ next_step() {
 
 # Lists open issues with, for each, its agent's state in herdr when those can be read, or else
 # where its change stands in git and GitHub.
-issues() {
+issues() { # issues [--json]
+    local json=${1:-}
+    [[ -z $json ]] || command -v jq >/dev/null || die "fx issues --json needs jq; install it, e.g. \`brew install jq\` or \`winget install jqlang.jq\`"
     # Each issue's change as a line of `<issue> TAB <state> TAB <what the column shows>`.
     local n kind text column known=1 table found=''
     if [[ $(launcher) == herdr ]] && command -v jq >/dev/null; then
@@ -1109,8 +1111,8 @@ issues() {
 
     local width=8
     [[ $column == CHANGE ]] && width=20
-    printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "#" KIND STAGE "$column" COST NEXT TITLE
-    local stage needs_you triaged title s pr
+    [[ -n $json ]] || printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "#" KIND STAGE "$column" COST NEXT TITLE
+    local stage needs_you triaged title s pr next
     # A tab is whitespace to read, so empty fields would collapse; the unit separator isn't.
     while IFS=$'\x1f' read -r n kind stage needs_you triaged title; do
         [[ -n $n ]] || continue
@@ -1118,9 +1120,17 @@ issues() {
         [[ $s == - ]] && s=running
         text=$(lookup "$table" "$n" 3)
         pr=${text#draft }
-        printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "$n" "$kind" "$stage" "$text" "$(lookup "$costs" "$n" 2)" \
-            "$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")" "$title"
-    done <<<"$rows"
+        next=$(next_step "$n" "$stage" "$s" "$needs_you" "$triaged" "$known" "$pr")
+        if [[ -n $json ]]; then
+            printf '%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$n" "$title" "$kind" "$stage" "$needs_you" "$(lookup "$costs" "$n" 2)" "$next"
+            continue
+        fi
+        printf "%-6s %-13s %-15s %-${width}s %-14s %-48s %s\n" "$n" "$kind" "$stage" "$text" "$(lookup "$costs" "$n" 2)" "$next" "$title"
+    done <<<"$rows" | if [[ -n $json ]]; then
+        jq -Rn '[inputs | split("\u001f") | {number: (.[0] | tonumber), title: .[1], kind: .[2], stage: .[3],
+            needs_you: (.[4] == "1"), cost: .[5], next: .[6]}]'
+    else cat; fi
+    [[ -z $json ]] || return 0
 
     if [[ $column == AGENT ]]; then
         [[ -z $found ]] || printf '\nagents'"'"' terminals: %s\n' "$(awk -F'\t' '{ printf "%s#%s %s", sep, $1, $2; sep = ", " }' <<<"$found")"
@@ -1145,9 +1155,9 @@ herdr)
     herdr "${3:-}"
     ;;
 issues)
-    [[ $# -eq 1 ]] || usage
+    [[ $# -eq 1 || ($# -eq 2 && $2 == --json) ]] || usage
     find_root
-    issues
+    issues "${2:-}"
     ;;
 go | review)
     action=$1 n=${2:-} agent='' yolo='' mode=''
