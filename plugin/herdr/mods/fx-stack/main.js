@@ -167,6 +167,7 @@ const p_title = () => props()?.title ?? "Mission Control";
 const zoomed = () => shared("fxZoom") ?? null;
 const money = (v) => `$${(v ?? 0).toFixed(2)}`;
 const sum = (xs, k) => xs.reduce((s, x) => s + (x[k] ?? 0), 0);
+const costsUpdated = (folder) => { const c = shared("fxCost"); return c?.folder === folder ? c.data?.updated_at : undefined; };
 // fx keeps a repository's cost files in $FX_HOME/<owner>__<repo>, named from its origin as fx's repo_name does.
 // fx herdr install writes FX_HOME into the title block's props, since a mod can't read fx's environment.
 // A space's folder can be stale; its first tab's terminal is where its repository is now.
@@ -312,11 +313,11 @@ export default class Stack extends View {
     if (!space || this.issuesBusy || others(space).length || !window()?.visible) return;
     const folder = repoFolder(space);
     this.issuesFolder = folder;
+    this.issuesCostsUpdated = costsUpdated(folder);
     this.issuesBusy = true;
     cx.spawn(async (cx) => {
       try {
         const data = JSON.parse(await readTextFile(`${await costDir(space)}/costs.json`));
-        this.issuesStamp = data.updated_at;
         const r = await exec("bash", [data.fx, "issues", "--json"], { cwd: folder, on: space.machine, timeout: 60000 });
         setShared("fxIssues", { folder, repository: data.repository, issues: JSON.parse(r.stdout) });
       } catch (e) {
@@ -341,9 +342,7 @@ export default class Stack extends View {
 
   idle(t, cx) {
     const space = shownSpace(), folder = space && repoFolder(space);
-    // fx merge rewrites costs.json after closing the issue, so a new updated_at means the list is stale.
-    const c = shared("fxCost"), stamp = c?.folder === folder ? c.data?.updated_at : undefined;
-    if (space && (folder !== this.issuesFolder || (stamp && stamp !== this.issuesStamp)) && !checking()) this.refreshIssues(cx);
+    if (space && (folder !== this.issuesFolder || costsUpdated(folder) !== this.issuesCostsUpdated) && !checking()) this.refreshIssues(cx);
     const known = shared("fxIssues"), issues = known?.folder === folder ? known.issues : [];
     if (issues.length) return div().id("fx-issues").size_full().flex().flex_col().px(6).py(6).overflow_y_scroll().bg(t.panel)
       .children([...new Set(issues.map(i => i.stage))].sort((a, b) => stageRank(a) - stageRank(b)).map(stage => [stage, issues.filter(i => i.stage === stage)])
