@@ -4,11 +4,14 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-23
+
 ### Added
 
-- fx ships its herdr layout and `fx-stack` mod, and `fx:herdr` installs or upgrades them in herdr's folder by copying. It asks before replacing a layout you changed. `costs.json` gains a `version`, and the mod says "update fx" when fx is newer than it. The selected agent's bar links to its issue and pull request, and the tab keys step through Mission Control, the space's agents and its other tabs. `fx:check` says when the layout is missing or out of date, and `fx:init` offers to install it.
-
-- `fx issues --json` prints the issues list as JSON. In the herdr layout, a space with no agents lists its repository's open issues by stage with each one's next step. Clicking an issue opens it on GitHub, and Triage and Go buttons ask Mission Control's agent to run that skill.
+- fx ships its herdr layout and `fx-stack` mod. `fx:herdr` installs or upgrades them in herdr's folder by copying, and asks before replacing a layout you changed. `fx:check` says when the layout is missing or out of date, and `fx:init` offers to install it.
+- In the herdr layout, the selected agent's bar links to its issue and pull request. The tab keys step through Mission Control, the space's agents and the space's other tabs. `costs.json` gains a `version`, and the mod says "update fx" when fx is newer than it.
+- `fx issues --json` prints the issues list as JSON.
+- In the herdr layout, a space with no agents lists its repository's open issues by stage, with each one's next step. Clicking an issue opens it on GitHub. The Triage and Go buttons ask Mission Control's agent to run that skill.
 
 ## 0.9.0 - 2026-12-22
 
