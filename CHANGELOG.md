@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Changed
+
+- In the herdr layout, a space with no agents stops listing an issue within about 30 seconds of its merge, instead of up to a minute later.
+
 ## 0.10.0 - 2026-12-23
 
 ### Added
