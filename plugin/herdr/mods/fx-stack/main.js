@@ -7,7 +7,6 @@ function shownSpace() {
   return f ? spaces().find(s => s.id === f.space) : null;
 }
 
-// A plain space turned fx off with the title bar's switch: herdr keeps shared state across restarts.
 const isPlain = (space) => Boolean(space && (shared("fxPlain") ?? {})[space.id]);
 
 const isReview = (labels) => labels?.["fx.role"] === "review";
@@ -486,7 +485,12 @@ export default class Stack extends View {
       .border_1().border_color(plain ? t.border : t.accent).hover((s) => s.text_color(t.foreground))
       .tooltip(plain ? "Use fx in this space" : "Turn fx off in this space")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click(() => setShared("fxPlain", { ...(shared("fxPlain") ?? {}), [space.id]: !plain }))
+      .on_click(() => {
+        setShared("fxPlain", { ...(shared("fxPlain") ?? {}), [space.id]: !plain });
+        // The agent selected on the right goes out of sight, so the keyboard goes back to the first tab.
+        const mc = !plain && panes().find(p => p.tab === space.tabs[0]?.id && p.terminal);
+        if (mc) run("pane.focus", { pane: mc.pane });
+      })
       .child("fx");
   }
 
