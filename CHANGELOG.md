@@ -4,6 +4,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- In the herdr layout, the fx switch in the title bar turns fx off for one space. A plain space hides the right-hand panel and works as an ordinary herdr space; turning fx back on brings its Mission Control back.
+
 ### Changed
 
 - In the herdr layout, a space with no agents stops listing an issue within about 30 seconds of its merge, instead of up to a minute later.
