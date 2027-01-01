@@ -312,7 +312,7 @@
           "content": {
             "mod": "fx-stack",
             "props": {
-              "title": "Mission Control"
+              "title": true
             }
           },
           "size": {

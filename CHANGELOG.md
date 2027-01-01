@@ -11,6 +11,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 ### Changed
 
 - In the herdr layout, the tabs you make show just after Mission Control in the title bar, instead of at its far right.
+- In the herdr layout, the title bar shows the first tab by its herdr name instead of "Mission Control".
 - In the herdr layout, a space with no agents stops listing an issue within about 30 seconds of its merge, instead of up to a minute later.
 
 ### Fixed
