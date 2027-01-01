@@ -342,6 +342,20 @@
                   "type": "column",
                   "children": [
                     {
+                      "id": "fx-tabs",
+                      "type": "block",
+                      "content": {
+                        "mod": "fx-stack",
+                        "props": {
+                          "tabs": true
+                        }
+                      },
+                      "size": {
+                        "px": 34
+                      },
+                      "hidden": true
+                    },
+                    {
                       "id": "main",
                       "type": "block",
                       "content": {

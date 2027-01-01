@@ -234,13 +234,13 @@ export default class Stack extends View {
   }
 
   // Rewrites the layout when what it shows changes; the window follows the file.
-  sync(cx, list, plain) {
+  sync(cx, list, plain, tabs) {
     const ids = list.map(a => a.address);
     let zoom = zoomed();
     if (plain || (zoom && zoom !== "mc" && !ids.includes(zoom))) zoom = null;
     const open = opened().filter(a => ids.includes(a));
     const lanes = Object.values(lanesOf(list)).map(l => l.length);
-    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes, plain]);
+    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes, plain, tabs]);
     if (key === this.applied || this.busy || checking()) return;
     this.busy = true;
     cx.spawn(async (cx) => {
@@ -271,6 +271,8 @@ export default class Stack extends View {
             { id: "fx-dt", type: "block", content: { terminal: shown } },
           ] : [];
         }
+        const bar = find(doc, "fx-tabs");
+        if (bar) bar.hidden = !tabs;
         right.hidden = plain || (!find(doc, "fx-idle-card") && list.length === 0) || zoom === "mc";
         left.hidden = !!zoom && zoom !== "mc";
         if (JSON.stringify(doc) !== before) await writeTextFile(path, JSON.stringify(doc, null, 2) + "\n", text);
@@ -420,6 +422,7 @@ export default class Stack extends View {
     if (p.idle) return this.idle(t, cx);
     if (p.terminal) return this.header(t, p.terminal);
     if (p.detail) return this.detail(t, p.detail, p.shown, cx);
+    if (p.tabs) return this.tabBar(t);
     if (p.board) return this.board(t, others(shownSpace()));
     if (p.title) {
       const space = shownSpace();
@@ -441,7 +444,7 @@ export default class Stack extends View {
       run("tab.select", { id: first.id });
       if (agent) run("pane.focus", { terminal: agent });
     }
-    this.sync(cx, plain ? [] : list, plain);
+    this.sync(cx, plain ? [] : list, plain, plain || scratchTabs(space).length > 0);
     return div();
   }
 
@@ -469,7 +472,6 @@ export default class Stack extends View {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => space?.tabs[0] && run("tab.select", { id: space.tabs[0].id }))))
       .child(div().flex_1())
-      .children((plain ? space.tabs : scratchTabs(space)).map(tab => this.tabChip(t, tab)))
       .child(div().id("fx-new-tab").flex_none().p(3).rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -493,13 +495,21 @@ export default class Stack extends View {
       .child(svg("mods/workspace-chrome/panel-right.svg").size(15));
   }
 
-  tabChip(t, tab) {
+  tabBar(t) {
+    const space = shownSpace();
+    if (!space) return div();
+    const tabs = isPlain(space) ? space.tabs : [space.tabs[0], ...scratchTabs(space)];
+    return h_flex().size_full().px(4).gap(4).items_center().bg(t.chrome)
+      .children(tabs.map(tab => this.tabChip(t, tab, tab === space.tabs[0] && !isPlain(space) ? p_title() : tab.name)));
+  }
+
+  tabChip(t, tab, name) {
     return div().id(`fx-tab-${tab.id}`).flex_none().px(8).py(2).rounded(6).text_size(12)
       .bg(tab.active ? t.selected : t.chrome).text_color(tab.active ? t.foreground : t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => run("tab.select", { id: tab.id }))
-      .child(tab.name);
+      .child(name);
   }
 
   heading(t, text) {

@@ -18,7 +18,7 @@ The `fx` layout's title bar SHALL have a panel button, shown bright in a space t
 
 ### Requirement: A plain space is an ordinary Herdr space
 
-In a plain space, the layout SHALL hide the right-hand panel and show the selected tab across the whole width. The title bar SHALL show the space's name, a chip for each of its tabs including the first, the new-tab button and the panel button, and no Mission Control title or zoom button. Selecting any tab, including one that runs an fx agent, SHALL show it. The tab keys SHALL show the previous and next tab, and the zoom key SHALL do nothing. The mod SHALL not read costs or run `fx issues --json` for a plain space.
+In a plain space, the layout SHALL hide the right-hand panel and show the selected tab across the whole width. The title bar SHALL show the space's name, the new-tab button and the panel button, and no Mission Control title or zoom button. The tab bar SHALL list every tab of the space. Selecting any tab, including one that runs an fx agent, SHALL show it. The tab keys SHALL show the previous and next tab, and the zoom key SHALL do nothing. The mod SHALL not read costs or run `fx issues --json` for a plain space.
 
 #### Scenario: Selecting a plain space
 - **WHEN** the person selects a plain space
@@ -35,3 +35,15 @@ In a plain space, the layout SHALL hide the right-hand panel and show the select
 #### Scenario: Tab keys in a plain space
 - **WHEN** the person presses ⇧⌘] in a plain space
 - **THEN** the next tab is shown
+
+### Requirement: A tab bar shows the person's own tabs
+
+In a space that uses fx, the tabs that run no fx agent SHALL show in a tab bar above Mission Control, after a Mission Control tab, and not in the title bar. The bar SHALL be hidden while the space has no such tabs. Clicking a tab SHALL show it.
+
+#### Scenario: A tab of your own
+- **WHEN** the person makes a new tab in a space that uses fx
+- **THEN** a tab bar above Mission Control shows "Mission Control" and the new tab
+
+#### Scenario: No tabs of your own
+- **WHEN** a space that uses fx has only Mission Control and agent tabs
+- **THEN** no tab bar is shown
