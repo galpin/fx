@@ -4,10 +4,10 @@ While the `fx` layout is selected, every space gets fx's right-hand panel and it
 
 ## What Changes
 
-- The `fx` title bar gets an **fx** switch at its right end. It is on in a space that uses fx. Clicking it turns fx off for that space only; clicking it again turns fx back on. The choice is kept per space in herdr's shared state, so it survives a restart.
+- The `fx` title bar gets a panel button (herdr's `panel-right` icon) at its right end, bright in a space that uses fx and dim in a plain one. Clicking it turns fx off for that space only; clicking it again turns fx back on. The choice is kept per space in herdr's shared state, so it survives a restart.
 - In a space with fx off (a plain space):
   - the right-hand panel (cost card, issues or agents board, selected agent) is hidden and the left takes the whole width;
-  - the title bar shows the space's name, a chip for every tab including the first, the new-tab button and the switch, but not "Mission Control" or the zoom button;
+  - the title bar shows the space's name, a chip for every tab including the first, the new-tab button and the panel button, but not "Mission Control" or the zoom button;
   - selecting a tab shows that tab, even one running an fx agent: the mod no longer sends it back to the first tab;
   - the tab keys (⇧⌘[ ⇧⌘], ⌃Tab) go to the previous and next tab, and ⇧⌘↩ does nothing;
   - the mod doesn't read costs or run `fx issues --json` for it.

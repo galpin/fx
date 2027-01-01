@@ -480,10 +480,9 @@ export default class Stack extends View {
   }
 
   fxSwitch(t, space, plain) {
-    return div().id("fx-switch").flex_none().px(6).py(1).rounded(4).text_size(11).font_semibold()
-      .bg(plain ? t.chrome : t.selected).text_color(plain ? t.dim : t.foreground)
-      .border_1().border_color(plain ? t.border : t.accent).hover((s) => s.text_color(t.foreground))
-      .tooltip(plain ? "Use fx in this space" : "Turn fx off in this space")
+    return div().id("fx-switch").flex_none().p(3).rounded(4).text_color(plain ? t.dim : t.foreground)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(plain ? "Show the fx panel in this space" : "Hide the fx panel in this space")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => {
         setShared("fxPlain", { ...(shared("fxPlain") ?? {}), [space.id]: !plain });
@@ -491,7 +490,7 @@ export default class Stack extends View {
         const mc = !plain && panes().find(p => p.tab === space.tabs[0]?.id && p.terminal);
         if (mc) run("pane.focus", { pane: mc.pane });
       })
-      .child("fx");
+      .child(svg("mods/workspace-chrome/panel-right.svg").size(15));
   }
 
   tabChip(t, tab) {

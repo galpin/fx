@@ -6,7 +6,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Added
 
-- In the herdr layout, the fx switch in the title bar turns fx off for one space. A plain space hides the right-hand panel and works as an ordinary herdr space; turning fx back on brings its Mission Control back.
+- In the herdr layout, the panel button in the title bar turns fx off for one space. A plain space hides the right-hand panel and works as an ordinary herdr space; turning fx back on brings its Mission Control back.
 
 ### Changed
 
