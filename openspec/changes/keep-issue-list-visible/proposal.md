@@ -4,7 +4,7 @@ The `fx` layout lists the repository's open issues only while the shown space ha
 
 ## What Changes
 
-- The issues card stays in the right-hand panel whether or not the space has agents. It is hidden only when an agent or Mission Control is zoomed, or the space is plain, as today.
+- The issues card stays in the right-hand panel whether or not the space has agents. It is titled "Issues" with its count, and the agents board below is titled "Agents" with its count. It is hidden only when an agent or Mission Control is zoomed, or the space is plain, as today.
 - The mod keeps running `fx issues --json` while the space has agents, on the same triggers: when the card is first drawn, after a merge and about once a minute.
 - How the right-hand panel shares its height, top to bottom:
   - the cost card, 58 px as today;
