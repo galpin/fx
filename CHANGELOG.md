@@ -10,6 +10,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Changed
 
+- In the herdr layout, a line in the space's colour runs along the bottom of the title bar, so you can tell which space you are in.
 - In the herdr layout, the tabs you make show just after Mission Control in the title bar, instead of at its far right.
 - In the herdr layout, the title bar shows the first tab by its herdr name instead of "Mission Control".
 - In the herdr layout, the open issues stay listed above the agents while they build, under an Issues title, up to about eight rows and scrolling past that; the agents get an Agents title.

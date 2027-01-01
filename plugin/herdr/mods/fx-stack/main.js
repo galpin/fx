@@ -466,6 +466,7 @@ export default class Stack extends View {
       ? Math.max(0, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 0;
     return h_flex().size_full().pl(Math.max(12, lights)).pr(12).gap(8).items_center().bg(t.chrome)
+      .when(!!space, (el) => el.border_b(2).border_color(spaceColor(t, space)))
       .when(!!sidebar?.hidden, (el) => el.child(div().id("fx-show-sidebar").flex_none().p(3).rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
