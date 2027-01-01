@@ -553,7 +553,6 @@ tell_starter() {
     [[ $agent =~ $pattern ]] || return 0
     from=${BASH_REMATCH[1]}
     starter=$(hc get "$from" --json 2>/dev/null) || return 0
-    # A starter in another space is another project's agent, which would read the notice as a prompt.
     [[ $from != "${HC_TERMINAL_ID:-}" && $starter == *'"state":"live"'* && $starter =~ $spaced && ${BASH_REMATCH[1]} == "${space:-}" ]] || return 0
     hc send "$from" "$msg" >/dev/null 2>&1 && printf 'told %s, which started #%s\n' "$from" "$n"
     return 0
