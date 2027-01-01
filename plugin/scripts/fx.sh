@@ -265,7 +265,7 @@ shell_word() {
 
 # Outside herdr the first prompt goes in a file of the worktree's own git folder, where it is never committed.
 start_agent() {
-    local n=$1 role=$2 term=$3 name=$4 wt=$5 text=$6 agent=$7 file=$8 parent=${9:-} words word how
+    local n=$1 role=$2 term=$3 name=$4 wt=$5 text=$6 agent=$7 file=$8 parent=${9:-} title=${10:-} words word how
     read -ra words <<<"$(launch_template "$agent")"
     how=$(launcher)
     if [[ $how == herdr ]]; then
@@ -275,7 +275,8 @@ start_agent() {
             word=${word//"{prompt}"/"$text"}
             argv+=("$word")
         done
-        local named=(--name "$term") holder
+        local named=(--name "$term") holder titled=()
+        [[ -z $title ]] || titled=(--label "fx.title=$title")
         holder=$(hc get "$term" --json 2>/dev/null || true)
         # hc keeps names unique among live terminals, and another repository's agent may hold this
         # one. A holder in this worktree without fx.repo is this issue's agent, from an older fx.
@@ -294,7 +295,7 @@ start_agent() {
         fi
         term=$(hc run --bg --keep --json "${place[@]}" ${named[@]+"${named[@]}"} --cwd "$(native "$wt")" \
             --label "fx.repo=$(repo_label)" --label "fx.issue=$n" --label "fx.role=$role" \
-            --label "fx.agent=$agent" --label "fx.from=${HC_TERMINAL_ID:-}" -- "${argv[@]}" | address)
+            --label "fx.agent=$agent" --label "fx.from=${HC_TERMINAL_ID:-}" ${titled[@]+"${titled[@]}"} -- "${argv[@]}" | address)
         printf '%s started %s\n  agent:    %s\n  terminal: %s\n' "$name" "$where" "$agent" "$term"
         return
     fi
@@ -413,7 +414,7 @@ go() {
         gh issue edit "$n" --add-label yolo >/dev/null || die "could not label #$n 'yolo'; if the label is missing, run fx:init"
     fi
     printf '#%s has its worktree%s\n  branch:   %s\n  worktree: %s\n' "$n" "${yolo:+, as a yolo change: no proposal}" "$branch" "$wt"
-    start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo" "$note")" "$agent" fx-prompt.md
+    start_agent "$n" change "$(terminal "$n")" "fx #$n" "$wt" "$(prompt "$n" "$branch" "$base" "$yolo" "$note")" "$agent" fx-prompt.md "" "$title"
 }
 
 # Runs a command apart from this session, which it may end, with its output in the file $1. In

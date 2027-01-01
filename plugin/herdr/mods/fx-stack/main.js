@@ -73,7 +73,7 @@ function titleOf({ term, pane, labels }, address) {
   const issue = labels["fx.issue"];
   const change = issue && terminals().find(x => x.labels?.["fx.repo"] === labels["fx.repo"]
     && x.labels?.["fx.issue"] === issue && x.labels?.["fx.role"] === "change" && x.state === "live");
-  return (change?.title || pane?.title || term?.title || address).replace(/^[\u2800-\u28ff\u25cb\u25cf\u2022\u2733]\s*/, "").replace(/\s*\|\s*\d+$/, "").replace(/\s*#\d+$/, "");
+  return change?.labels?.["fx.title"] || (change?.title || pane?.title || term?.title || address).replace(/^[\u2800-\u28ff\u25cb\u25cf\u2022\u2733]\s*/, "").replace(/\s*\|\s*\d+$/, "").replace(/\s*#\d+$/, "");
 }
 
 const reviewerOf = (list, labels) => list.find(i => isReview(i.labels)
