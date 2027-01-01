@@ -13,6 +13,10 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 - In the herdr layout, the tabs you make show just after Mission Control in the title bar, instead of at its far right.
 - In the herdr layout, a space with no agents stops listing an issue within about 30 seconds of its merge, instead of up to a minute later.
 
+### Fixed
+
+- `fx merge` no longer pastes its merge notice into the agent that started a change when that agent is in another herdr space.
+
 ## 0.10.0 - 2026-12-23
 
 ### Added

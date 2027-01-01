@@ -652,10 +652,22 @@ test_merge_tells_the_live_terminal_that_ran_go() {
     git -C "$REPO" config fx.herdrSpace sp1
     export HC_TERMINAL_ID=t1
     mkdir -p "$FX_STATE/hc" && echo running >"$FX_STATE/hc/t1"
+    echo "--label herdr.space=sp1" >"$FX_STATE/hc/t1.flags"
     ready_to_merge
     HC_TERMINAL_ID=repo-12 fx merge 12 "feat(reminders): snooze" "$T/message"
     ok && has "$OUT" "told t1, which started #12"
     is "$(cat "$FX_STATE/hc/t1.inbox")" "#12 merged as feat(reminders): snooze"
+}
+
+test_merge_tells_no_one_when_go_ran_in_another_space() {
+    git -C "$REPO" config fx.herdrSpace sp1
+    export HC_TERMINAL_ID=t1
+    mkdir -p "$FX_STATE/hc" && echo running >"$FX_STATE/hc/t1"
+    echo "--label herdr.space=sp2" >"$FX_STATE/hc/t1.flags"
+    ready_to_merge
+    HC_TERMINAL_ID=repo-12 fx merge 12 "feat(reminders): snooze" "$T/message"
+    ok && lacks "$OUT" "told t1"
+    [[ ! -f $FX_STATE/hc/t1.inbox ]] || fail "sent to a terminal in another space"
 }
 
 test_merge_tells_no_one_when_go_ran_here_or_its_terminal_is_gone() {
