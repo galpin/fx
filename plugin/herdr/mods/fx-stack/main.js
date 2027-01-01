@@ -7,6 +7,8 @@ function shownSpace() {
   return f ? spaces().find(s => s.id === f.space) : null;
 }
 
+const isPlain = (space) => Boolean(space && (shared("fxPlain") ?? {})[space.id]);
+
 const isReview = (labels) => labels?.["fx.role"] === "review";
 
 // The space's first tab is its mission control. The stack holds every fx agent's tab, plus the
@@ -205,6 +207,7 @@ export default class Stack extends View {
         if (c === "tabnext" || c === "tabprev") {
           const space = shownSpace();
           if (!space) continue;
+          if (isPlain(space)) { run(c === "tabnext" ? "tab.next" : "tab.prev", {}); continue; }
           const first = space.tabs[0], active = space.tabs.find(x => x.active), f = focused();
           const mc = panes().find(x => x.tab === first?.id && x.terminal)?.pane;
           const stops = [{ pane: mc }, ...others(space).filter(i => !isReview(i.labels)).map(i => ({ agent: i.address })),
@@ -221,7 +224,7 @@ export default class Stack extends View {
           }
           continue;
         }
-        if (c !== "zoom") continue;
+        if (c !== "zoom" || isPlain(shownSpace())) continue;
         const f = focused();
         const target = f?.pane ? "mc" : f?.terminal;
         setShared("fxZoom", zoomed() || !target ? null : target);
@@ -231,13 +234,13 @@ export default class Stack extends View {
   }
 
   // Rewrites the layout when what it shows changes; the window follows the file.
-  sync(cx, list) {
+  sync(cx, list, plain) {
     const ids = list.map(a => a.address);
     let zoom = zoomed();
-    if (zoom && zoom !== "mc" && !ids.includes(zoom)) zoom = null;
+    if (plain || (zoom && zoom !== "mc" && !ids.includes(zoom))) zoom = null;
     const open = opened().filter(a => ids.includes(a));
     const lanes = Object.values(lanesOf(list)).map(l => l.length);
-    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes]);
+    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes, plain]);
     if (key === this.applied || this.busy || checking()) return;
     this.busy = true;
     cx.spawn(async (cx) => {
@@ -268,7 +271,7 @@ export default class Stack extends View {
             { id: "fx-dt", type: "block", content: { terminal: shown } },
           ] : [];
         }
-        right.hidden = (!find(doc, "fx-idle-card") && list.length === 0) || zoom === "mc";
+        right.hidden = plain || (!find(doc, "fx-idle-card") && list.length === 0) || zoom === "mc";
         left.hidden = !!zoom && zoom !== "mc";
         if (JSON.stringify(doc) !== before) await writeTextFile(path, JSON.stringify(doc, null, 2) + "\n", text);
         this.applied = key;
@@ -284,7 +287,7 @@ export default class Stack extends View {
   // costs.json is rewritten by every fx merge; costs --live is the running agents' cost so far, and is slow.
   refreshCost(cx, live) {
     const space = shownSpace();
-    if (!space) return;
+    if (!space || isPlain(space)) return;
     const folder = repoFolder(space);
     this.costFolder = folder;
     cx.spawn(async (cx) => {
@@ -310,7 +313,7 @@ export default class Stack extends View {
 
   refreshIssues(cx) {
     const space = shownSpace();
-    if (!space || this.issuesBusy || others(space).length || !window()?.visible) return;
+    if (!space || isPlain(space) || this.issuesBusy || others(space).length || !window()?.visible) return;
     const folder = repoFolder(space);
     this.issuesFolder = folder;
     this.issuesCostsUpdated = costsUpdated(folder);
@@ -430,21 +433,22 @@ export default class Stack extends View {
     // The column starts hidden and hidden mods never start, so an always-shown copy keeps it in step.
     // An agent's tab is shown on the right, so the left keeps mission control when herdr selects one
     // (agent.next, a click in the sidebar): the right shows that agent and gets the keyboard instead.
+    const plain = isPlain(space);
     const first = space?.tabs[0], active = space?.tabs.find(x => x.active);
-    if (first && active && active !== first && !scratchTabs(space).some(x => x.id === active.id)) {
+    if (!plain && first && active && active !== first && !scratchTabs(space).some(x => x.id === active.id)) {
       const agent = tabTerminals(space).find(i => i.tab.id === active.id)?.address;
       if (agent) { choose(agent); }
       run("tab.select", { id: first.id });
       if (agent) run("pane.focus", { terminal: agent });
     }
-    this.sync(cx, list);
+    this.sync(cx, plain ? [] : list, plain);
     return div();
   }
 
   // This heading stands in for the main layout's tab bar: it is the title bar, so it leaves room
   // for macOS's window buttons when the sidebar doesn't, and brings a hidden sidebar back.
   mission(t) {
-    const space = shownSpace();
+    const space = shownSpace(), plain = isPlain(space);
     const root = layout(), sidebar = find(root, "sidebar"), margin = find(root, "sheet-left-margin"), w = window();
     if (margin && Boolean(margin.hidden) === Boolean(sidebar?.hidden))
       run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: "sheet-left-margin" });
@@ -460,18 +464,33 @@ export default class Stack extends View {
       .when(!!space, (el) => el.child(h_flex().flex_none().gap(7).items_center()
         .child(div().w(10).h(10).rounded(3).bg(spaceColor(t, space)))
         .child(div().text_size(14).font_semibold().text_color(spaceColor(t, space)).child(space?.name ?? ""))))
-      .child(div().id("fx-mc-tab").flex_none().cursor_pointer().child(h_flex().gap(8).items_center()
+      .when(!plain, (el) => el.child(div().id("fx-mc-tab").flex_none().cursor_pointer().child(h_flex().gap(8).items_center()
         .child(div().text_size(14).font_semibold().text_color(t.foreground).child(p_title())))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => space?.tabs[0] && run("tab.select", { id: space.tabs[0].id })))
+        .on_click(() => space?.tabs[0] && run("tab.select", { id: space.tabs[0].id }))))
+      .children((plain ? space.tabs : scratchTabs(space)).map(tab => this.tabChip(t, tab)))
       .child(div().flex_1())
-      .children(scratchTabs(space).map(tab => this.tabChip(t, tab)))
       .child(div().id("fx-new-tab").flex_none().p(3).rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => run("tab.new", {}))
         .child(svg("mods/workspace-chrome/plus.svg").size(14)))
-      .child(this.zoomButton(t, "mc"));
+      .when(!!space, (el) => el.child(this.fxSwitch(t, space, plain)))
+      .when(!plain, (el) => el.child(this.zoomButton(t, "mc")));
+  }
+
+  fxSwitch(t, space, plain) {
+    return div().id("fx-switch").flex_none().p(3).rounded(4).text_color(plain ? t.dim : t.foreground)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(plain ? "Show the fx panel in this space" : "Hide the fx panel in this space")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(() => {
+        setShared("fxPlain", { ...(shared("fxPlain") ?? {}), [space.id]: !plain });
+        // The agent selected on the right goes out of sight, so the keyboard goes back to the first tab.
+        const mc = !plain && panes().find(p => p.tab === space.tabs[0]?.id && p.terminal);
+        if (mc) run("pane.focus", { pane: mc.pane });
+      })
+      .child(svg("mods/workspace-chrome/panel-right.svg").size(15));
   }
 
   tabChip(t, tab) {
