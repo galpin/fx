@@ -545,11 +545,15 @@ reviewed() {
 }
 
 tell_starter() {
-    local n=$1 msg=$2 from term pattern='"fx\.from":"([^"]+)"'
+    local n=$1 msg=$2 from term agent starter space pattern='"fx\.from":"([^"]+)"' spaced='"herdr\.space":"([^"]*)"'
     term=$(agent_of "$n" change)
-    [[ $(launcher) == herdr && -n $term && $(hc get "$term" --json 2>/dev/null) =~ $pattern ]] || return 0
+    [[ $(launcher) == herdr && -n $term ]] || return 0
+    agent=$(hc get "$term" --json 2>/dev/null) || return 0
+    [[ $agent =~ $spaced ]] && space=${BASH_REMATCH[1]}
+    [[ $agent =~ $pattern ]] || return 0
     from=${BASH_REMATCH[1]}
-    [[ $from != "${HC_TERMINAL_ID:-}" && $(hc get "$from" --json 2>/dev/null) == *'"state":"live"'* ]] || return 0
+    starter=$(hc get "$from" --json 2>/dev/null) || return 0
+    [[ $from != "${HC_TERMINAL_ID:-}" && $starter == *'"state":"live"'* && $starter =~ $spaced && ${BASH_REMATCH[1]} == "${space:-}" ]] || return 0
     hc send "$from" "$msg" >/dev/null 2>&1 && printf 'told %s, which started #%s\n' "$from" "$n"
     return 0
 }
