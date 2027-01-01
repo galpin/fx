@@ -445,7 +445,8 @@ export default class Stack extends View {
     const folder = space && repoFolder(space), known = shared("fxIssues");
     if (space && (folder !== this.issuesFolder || costsUpdated(folder) !== this.issuesCostsUpdated) && !checking()) this.refreshIssues(cx);
     const issues = known?.folder === folder ? known.issues : [];
-    const rows = issues.length && new Set(issues.map(i => i.stage)).size * LINE_HEAD + issues.length * LINE + 12;
+    // py(6) padding and the card's 1 px border, top and bottom.
+    const rows = issues.length && new Set(issues.map(i => i.stage)).size * LINE_HEAD + issues.length * LINE + 14;
     this.sync(cx, plain ? [] : list, plain, rows);
     return div();
   }
