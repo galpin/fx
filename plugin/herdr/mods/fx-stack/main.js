@@ -92,7 +92,10 @@ const LANES = [["blocked", "Needs you"], ["building", "Building"], ["reviewing",
 const LANE_INK = { blocked: "ansi1", building: "ansi3", reviewing: "ansi4", waiting: "dim" };
 const STAGES = ["needs info", "parent", "ready", "queued", "proposing", "proposed", "building", "ready to merge", "failed", "merged"];
 const stageRank = (stage) => stage === "" ? Infinity : (STAGES.indexOf(stage) + 1 || STAGES.length + 1);
-const CARD_H = 48, LANE_HEAD = 30, LINE = 26, LINE_HEAD = 22;
+const CARD_H = 48, LANE_HEAD = 30, LINE = 26, LINE_HEAD = 22, TITLE = 26, ISSUES_MAX = 240;
+
+const cardTitle = (t, name, n) => h_flex().h(TITLE).flex_none().px(12).gap(6).items_center()
+  .text_size(12).font_semibold().text_color(t.foreground).child(div().child(name)).child(div().text_color(t.dim).child(`${n}`));
 
 function lanesOf(list) {
   const lanes = Object.fromEntries(LANES.map(([k]) => [k, []]));
@@ -194,11 +197,9 @@ export default class Stack extends View {
       cx.timer.every(30000, (cx) => { if (window()?.visible) this.refreshCost(cx, ++this.ticks % 2 === 0); });
       return;
     }
-    if (p?.idle && !checking()) {
-      cx.timer.every(60000, (cx) => this.refreshIssues(cx));
-      return;
-    }
     if (!p?.sync || checking()) return;
+    // The issues card can start hidden, and hidden mods never start, so this always-shown copy fetches its list.
+    cx.timer.every(60000, (cx) => this.refreshIssues(cx));
     // cmd-shift-enter in this layout: pane.zoom can't reach layout terminal blocks.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -233,13 +234,13 @@ export default class Stack extends View {
   }
 
   // Rewrites the layout when what it shows changes; the window follows the file.
-  sync(cx, list, plain) {
+  sync(cx, list, plain, rows) {
     const ids = list.map(a => a.address);
     let zoom = zoomed();
     if (plain || (zoom && zoom !== "mc" && !ids.includes(zoom))) zoom = null;
     const open = opened().filter(a => ids.includes(a));
     const lanes = Object.values(lanesOf(list)).map(l => l.length);
-    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes, plain]);
+    const key = JSON.stringify([ids, zoom, open, focusOf(list).shown, lanes, plain, rows]);
     if (key === this.applied || this.busy || checking()) return;
     this.busy = true;
     cx.spawn(async (cx) => {
@@ -257,11 +258,15 @@ export default class Stack extends View {
           const most = Math.max(1, ...Object.values(lanesOf(list)).map(l => l.length));
           const bp = find(board, "fx-board").content?.props ?? {};
           board.background = panelKey(theme());
-          if (bp.compact) board.size = { px: Object.values(lanesOf(list)).filter(l => l.length).reduce((h, l) => h + LINE_HEAD + l.length * LINE, 8) };
+          if (bp.compact) board.size = { px: Object.values(lanesOf(list)).filter(l => l.length).reduce((h, l) => h + LINE_HEAD + l.length * LINE, TITLE + 4) };
           else if (!bp.vertical) board.size = { px: LANE_HEAD + most * (CARD_H + 6) + 6 };
           board.hidden = list.length === 0 || !!zoom;
           const cost = find(doc, "fx-cost-card"), idle = find(doc, "fx-idle-card");
-          if (idle) { idle.hidden = list.length > 0 || !!zoom; idle.background = panelKey(theme()); }
+          if (idle) {
+            idle.hidden = !!zoom || (list.length > 0 && !rows);
+            idle.size = list.length ? { px: Math.min(rows, ISSUES_MAX) } : undefined;
+            idle.background = panelKey(theme());
+          }
           if (cost) { cost.hidden = !!zoom; cost.background = panelKey(theme()); }
           detail.hidden = !shown;
           detail.border = { width: 1, color: "border" };
@@ -312,7 +317,7 @@ export default class Stack extends View {
 
   refreshIssues(cx) {
     const space = shownSpace();
-    if (!space || isPlain(space) || this.issuesBusy || others(space).length || !window()?.visible) return;
+    if (!space || isPlain(space) || this.issuesBusy || !window()?.visible) return;
     const folder = repoFolder(space);
     this.issuesFolder = folder;
     this.issuesCostsUpdated = costsUpdated(folder);
@@ -342,16 +347,17 @@ export default class Stack extends View {
       repository: c?.folder === folder ? c.data?.repository ?? null : null, newer: c?.folder === folder && c.data?.version > 1 };
   }
 
-  idle(t, cx) {
+  idle(t) {
     const space = shownSpace(), folder = space && repoFolder(space);
-    if (space && (folder !== this.issuesFolder || costsUpdated(folder) !== this.issuesCostsUpdated) && !checking()) this.refreshIssues(cx);
     const known = shared("fxIssues"), issues = known?.folder === folder ? known.issues : [];
-    if (issues.length) return div().id("fx-issues").size_full().flex().flex_col().px(6).py(6).overflow_y_scroll().bg(t.panel)
+    if (issues.length) return v_flex().size_full().bg(t.panel)
+      .child(cardTitle(t, "Issues", issues.length))
+      .child(div().id("fx-issues").flex_1().min_h(0).flex().flex_col().px(6).pb(6).overflow_y_scroll()
       .children([...new Set(issues.map(i => i.stage))].sort((a, b) => stageRank(a) - stageRank(b)).map(stage => [stage, issues.filter(i => i.stage === stage)])
         .map(([stage, list]) => div().flex().flex_col()
           .child(h_flex().h(LINE_HEAD).flex_none().px(6).gap(6).items_end().pb(3).text_size(10).font_semibold().text_color(t.dim)
             .child(div().child((stage || "no stage").toUpperCase())).child(div().child(`${list.length}`)))
-          .children(list.map(i => this.issueLine(t, known.repository, i, space)))));
+          .children(list.map(i => this.issueLine(t, known.repository, i, space))))));
     return v_flex().size_full().items_center().justify_center().gap(6).bg(t.panel).text_color(t.dim)
       .child(h_flex().gap(2).items_start().text_color(t.ansi5)
         .child(svg("mods/fx-stack/moon.svg").size(28))
@@ -416,7 +422,7 @@ export default class Stack extends View {
     t.panel = t[panelKey(t)];
     const p = props() ?? {};
     if (p.cost) return this.cost(t);
-    if (p.idle) return this.idle(t, cx);
+    if (p.idle) return this.idle(t);
     if (p.terminal) return this.header(t, p.terminal);
     if (p.detail) return this.detail(t, p.detail, p.shown, cx);
     if (p.board) return this.board(t, others(shownSpace()));
@@ -440,7 +446,12 @@ export default class Stack extends View {
       run("tab.select", { id: first.id });
       if (agent) run("pane.focus", { terminal: agent });
     }
-    this.sync(cx, plain ? [] : list, plain);
+    const folder = space && repoFolder(space), known = shared("fxIssues");
+    if (space && (folder !== this.issuesFolder || costsUpdated(folder) !== this.issuesCostsUpdated) && !checking()) this.refreshIssues(cx);
+    const issues = known?.folder === folder ? known.issues : [];
+    // The title, pb(6) padding and the card's 1 px border, top and bottom.
+    const rows = issues.length && new Set(issues.map(i => i.stage)).size * LINE_HEAD + issues.length * LINE + TITLE + 8;
+    this.sync(cx, plain ? [] : list, plain, rows);
     return div();
   }
 
@@ -529,7 +540,8 @@ export default class Stack extends View {
   // A lane per state, a card per agent; the selected card's agent is the one in the right pane.
   board(t, list) {
     const sel = selected(list)?.address, lanes = lanesOf(list);
-    if (props()?.compact) return div().id("fx-board").size_full().flex().flex_col().pt(4).px(4).bg(t.panel)
+    if (props()?.compact) return div().id("fx-board").size_full().flex().flex_col().px(4).bg(t.panel)
+      .child(cardTitle(t, "Agents", list.filter(i => !isReview(i.labels)).length).px(8))
       .children(LANES.filter(([key]) => lanes[key].length).map(([key, name]) => div().flex().flex_col()
         .child(h_flex().h(LINE_HEAD).flex_none().px(6).gap(6).items_end().pb(3).text_size(10).font_semibold()
           .text_color(t[LANE_INK[key]]).child(div().w(10).h(2).mb(4).rounded(1).bg(t[LANE_INK[key]])).child(name.toUpperCase()))
