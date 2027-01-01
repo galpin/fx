@@ -23,5 +23,6 @@ The `fx` layout lists the repository's open issues only while the shown space ha
 ## Impact
 
 - `plugin/herdr/mods/fx-stack/main.js`: `sync()` keeps `fx-idle-card` shown and sizes it while there are agents, with the issue rows in its key; `refreshIssues()` no longer skips spaces with agents.
+- `README.md`: the `fx:herdr` row.
 - `CHANGELOG.md`.
 - No change to `fx.sh`, the layout file or the keys.
