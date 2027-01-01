@@ -168,7 +168,6 @@ function focusOf(list) {
   return { sel, rev, shown: sel ? (shared("fxView") === "review" && rev ? rev.address : sel.address) : null };
 }
 
-const p_title = () => props()?.title ?? "Mission Control";
 const zoomed = () => shared("fxZoom") ?? null;
 const money = (v) => `$${(v ?? 0).toFixed(2)}`;
 const sum = (xs, k) => xs.reduce((s, x) => s + (x[k] ?? 0), 0);
@@ -380,7 +379,7 @@ export default class Stack extends View {
       .child(div().flex_1().min_w(0).truncate().child(title))
       .child(div().flex_none().max_w(280).truncate().text_size(11).text_color(needs_you ? t.ansi1 : t.dim).child(next))
       .when(!!ask, (e) => e.child(div().id(`fx-ask-${number}`).flex_none().px(6).py(1).rounded(4).text_size(11)
-        .bg(t.surface).text_color(t.foreground).hover((s) => s.bg(t.selected)).tooltip(`Ask Mission Control: ${ask}`)
+        .bg(t.surface).text_color(t.foreground).hover((s) => s.bg(t.selected)).tooltip(`Ask ${space.tabs[0].name}: ${ask}`)
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
@@ -475,11 +474,7 @@ export default class Stack extends View {
       .when(!!space, (el) => el.child(h_flex().flex_none().gap(7).items_center()
         .child(div().w(10).h(10).rounded(3).bg(spaceColor(t, space)))
         .child(div().text_size(14).font_semibold().text_color(spaceColor(t, space)).child(space?.name ?? ""))))
-      .when(!plain, (el) => el.child(div().id("fx-mc-tab").flex_none().cursor_pointer().child(h_flex().gap(8).items_center()
-        .child(div().text_size(14).font_semibold().text_color(t.foreground).child(p_title())))
-        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => space?.tabs[0] && run("tab.select", { id: space.tabs[0].id }))))
-      .children((plain ? space.tabs : scratchTabs(space)).map(tab => this.tabChip(t, tab)))
+      .children((plain ? space.tabs : space?.tabs[0] ? [space.tabs[0], ...scratchTabs(space)] : []).map(tab => this.tabChip(t, tab)))
       .child(div().flex_1())
       .child(div().id("fx-new-tab").flex_none().p(3).rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
