@@ -17,6 +17,7 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ### Fixed
 
+- In the herdr layout, an agent started by `fx go` shows its issue's title next to its number, instead of "fx".
 - `fx merge` no longer pastes its merge notice into the agent that started a change when that agent is in another herdr space.
 
 ## 0.10.0 - 2026-12-23

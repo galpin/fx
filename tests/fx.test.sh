@@ -90,6 +90,7 @@ test_go_in_herdr_opens_a_tab() {
     ok && has "$OUT" "fx #12 started in a new herdr tab"
     is "$(cat "$FX_STATE/hc/repo-12")" running
     has "$(cat "$FX_STATE/hc/repo-12.flags")" "--label herdr.space=sp1"
+    has "$(cat "$FX_STATE/hc/repo-12.flags")" "--label fx.title=Reminders send twice"
     is "$(sed -n 1p "$FX_STATE/hc/repo-12.argv")" claude
 }
 
