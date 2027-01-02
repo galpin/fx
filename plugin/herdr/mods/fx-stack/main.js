@@ -174,13 +174,12 @@ const sum = (xs, k) => xs.reduce((s, x) => s + (x[k] ?? 0), 0);
 const costsUpdated = (folder) => { const c = shared("fxCost"); return c?.folder === folder ? c.data?.updated_at : undefined; };
 // A space's folder can be stale; its first tab's terminal is where its repository is now.
 const repoFolder = (space) => panes().find(p => p.tab === space.tabs[0]?.id && p.terminal)?.cwd ?? space.folder;
-// owner/name from the origin, as fx's repo_name reads it.
 async function repoOf(space) {
   const r = await exec("git", ["remote", "get-url", "origin"], { cwd: repoFolder(space), on: space.machine });
   if (r.code !== 0 || !r.stdout.trim()) return null;
   return r.stdout.trim().replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).slice(-2).join("/");
 }
-// fx keeps a repository's cost files in $FX_HOME/<owner>__<repo>; fx herdr install writes FX_HOME into the props.
+// fx herdr install writes FX_HOME into the props, since a mod can't read fx's environment.
 const costDir = (repository) => `${props()?.fx_home ?? `${home()}/.fx`}/${repository.replace("/", "__")}`;
 const choose = (address) => { setShared("fxSel", address); setShared("fxView", "agent"); };
 const opened = () => shared("fxOpen") ?? [];
