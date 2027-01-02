@@ -471,7 +471,6 @@ export default class Stack extends View {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => { run("layout.show", { id: "sidebar" }); run("layout.hide", { id: "sheet-left-margin" }); })
         .child(svg("mods/workspace-chrome/sidebar.svg").size(15))))
-      // 61 is 38% alpha.
       .when(!!space, (el) => el.child(h_flex().flex_none().h(26).px(9).rounded(7).gap(7).items_center()
         .bg(`${spaceColor(t, space).slice(0, 7)}61`)
         .child(div().w(10).h(10).rounded(3).bg(spaceColor(t, space)))
