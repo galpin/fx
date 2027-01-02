@@ -924,10 +924,10 @@ herdr() { # herdr [--replace]
     [[ $(printf '%s\n%s\n' "$want" "$have" | sort -t. -k1,1n -k2,2n -k3,3n | head -1) == "$want" ]] ||
         die "fx's herdr layout needs herdr-app $want or later, and this is $have; update herdr, then run fx herdr install again"
 
-    shipped=$(jq . "$src/layouts/fx.json")
-    if [[ -n ${FX_HOME:-} ]]; then
-        shipped=$(jq --arg home "$(native "$FX_HOME")" '(.. | objects | select(.id? == "fx-top") | .content.props.fx_home) = $home' <<<"$shipped")
-    fi
+    # The sync block fetches the issues and the title block the costs; a mod can't read fx's environment.
+    shipped=$(jq --arg fx "$(native "$SELF")" --arg home "${FX_HOME:+$(native "$FX_HOME")}" \
+        '(.. | objects | select(.id? == "fx-top" or .id? == "fx-stack-sync") | .content.props) |= (.fx = $fx | if $home != "" then .fx_home = $home else . end)' \
+        "$src/layouts/fx.json")
     new=$(layout_without_mod_state <<<"$shipped")
     if [[ -f $app/layouts/fx.json ]]; then
         now=$(layout_without_mod_state <"$app/layouts/fx.json") || die "herdr's layouts/fx.json is not valid JSON; fix or delete it, then run fx herdr install again"

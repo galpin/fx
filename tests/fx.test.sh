@@ -1184,7 +1184,7 @@ test_herdr_installs_the_mod_layout_and_keys() {
     printf '{"global": {"cmd-q": "app.quit"}, "terminal": {"cmd-c": "terminal.copy"}, "layout:fx": {"x": "y"}}\n' >"$HERDR_APP_HOME/keys.json"
     fx herdr install
     ok && has "$OUT" "installed fx's herdr layout"
-    cmp "$HERDR/mods/fx-stack/main.js" "$HERDR_APP_HOME/mods/fx-stack/main.js" && cmp "$HERDR/layouts/fx.json" "$(installed)"
+    cmp "$HERDR/mods/fx-stack/main.js" "$HERDR_APP_HOME/mods/fx-stack/main.js" && is "$(jq -S 'del(.. | .fx?)' "$(installed)")" "$(jq -S . "$HERDR/layouts/fx.json")"
     [[ ! -L $HERDR_APP_HOME/mods/fx-stack/main.js ]]
     is "$(jq -c 'del(.["layout:fx"])' "$HERDR_APP_HOME/keys.json")" '{"global":{"cmd-q":"app.quit"},"terminal":{"cmd-c":"terminal.copy"}}'
     is "$(jq -c '.["layout:fx"]' "$HERDR_APP_HOME/keys.json")" "$(jq -c '.["layout:fx"]' "$HERDR/keys.json")"
@@ -1226,7 +1226,14 @@ test_herdr_asks_before_replacing_a_layout_the_person_edited() {
 test_herdr_points_the_mod_at_fx_home() {
     herdr_home
     FX_HOME=$T/fx fx herdr install
-    ok && is "$(jq -r '.. | objects | select(.id? == "fx-top") | .content.props.fx_home' "$(installed)")" "$(native "$T/fx")"
+    ok && is "$(jq -r '[.. | objects | select(.id? == "fx-top" or .id? == "fx-stack-sync") | .content.props.fx_home] | unique | join(" ")' "$(installed)")" "$(native "$T/fx")"
+}
+
+test_herdr_points_the_mod_at_this_fx() {
+    herdr_home
+    fx herdr install
+    ok && is "$(jq -r '[.. | objects | select(.id? == "fx-top" or .id? == "fx-stack-sync") | .content.props.fx] | unique | join(" ")' "$(installed)")" "$(native "$(cd "$(dirname "$FX")" && pwd)/fx.sh")"
+    is "$(jq -r '.. | objects | select(.id? == "fx-top") | .content.props.fx_home // "unset"' "$(installed)")" unset
 }
 
 test_herdr_without_install_prints_the_usage() {
