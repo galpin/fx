@@ -172,16 +172,16 @@ const zoomed = () => shared("fxZoom") ?? null;
 const money = (v) => `$${(v ?? 0).toFixed(2)}`;
 const sum = (xs, k) => xs.reduce((s, x) => s + (x[k] ?? 0), 0);
 const costsUpdated = (folder) => { const c = shared("fxCost"); return c?.folder === folder ? c.data?.updated_at : undefined; };
-// fx keeps a repository's cost files in $FX_HOME/<owner>__<repo>, named from its origin as fx's repo_name does.
-// fx herdr install writes FX_HOME into the title block's props, since a mod can't read fx's environment.
 // A space's folder can be stale; its first tab's terminal is where its repository is now.
 const repoFolder = (space) => panes().find(p => p.tab === space.tabs[0]?.id && p.terminal)?.cwd ?? space.folder;
-async function costDir(space) {
+// owner/name from the origin, as fx's repo_name reads it.
+async function repoOf(space) {
   const r = await exec("git", ["remote", "get-url", "origin"], { cwd: repoFolder(space), on: space.machine });
   if (r.code !== 0 || !r.stdout.trim()) return null;
-  const [owner, name] = r.stdout.trim().replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).slice(-2);
-  return `${props()?.fx_home ?? `${home()}/.fx`}/${owner}__${name}`;
+  return r.stdout.trim().replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).slice(-2).join("/");
 }
+// fx keeps a repository's cost files in $FX_HOME/<owner>__<repo>; fx herdr install writes FX_HOME into the props.
+const costDir = (repository) => `${props()?.fx_home ?? `${home()}/.fx`}/${repository.replace("/", "__")}`;
 const choose = (address) => { setShared("fxSel", address); setShared("fxView", "agent"); };
 const opened = () => shared("fxOpen") ?? [];
 
@@ -296,8 +296,8 @@ export default class Stack extends View {
     this.costFolder = folder;
     cx.spawn(async (cx) => {
       try {
-        const dir = await costDir(space);
-        const text = dir && await readTextFile(`${dir}/costs.json`);
+        const repository = await repoOf(space);
+        const text = repository && await readTextFile(`${costDir(repository)}/costs.json`);
         const data = text ? JSON.parse(text) : null;
         const prev = shared("fxCost");
         setShared("fxCostFlash", Boolean(data && prev?.folder === folder && prev.data && sum(data.issues, "total") > sum(prev.data.issues, "total")));
@@ -324,9 +324,12 @@ export default class Stack extends View {
     this.issuesBusy = true;
     cx.spawn(async (cx) => {
       try {
-        const data = JSON.parse(await readTextFile(`${await costDir(space)}/costs.json`));
-        const r = await exec("bash", [data.fx, "issues", "--json"], { cwd: folder, on: space.machine, timeout: 60000 });
-        setShared("fxIssues", { folder, repository: data.repository, issues: JSON.parse(r.stdout) });
+        const repository = await repoOf(space);
+        if (!repository) throw new Error(`no GitHub origin in ${folder}`);
+        // The path fx herdr install wrote is on this machine; a remote space uses the one its fx wrote in costs.json.
+        const fx = (!space.machine && props()?.fx) || JSON.parse(await readTextFile(`${costDir(repository)}/costs.json`)).fx;
+        const r = await exec("bash", [fx, "issues", "--json"], { cwd: folder, on: space.machine, timeout: 60000 });
+        setShared("fxIssues", { folder, repository, issues: JSON.parse(r.stdout) });
       } catch (e) {
         console.log(`fx-stack issues: ${e}`);
       } finally { this.issuesBusy = false; }
