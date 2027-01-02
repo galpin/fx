@@ -4,23 +4,24 @@ Notable changes to fx, newest first. The layout follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.11.0 - 2027-01-02
+
 ### Added
 
-- In the herdr layout, the panel button in the title bar turns fx off for one space. A plain space hides the right-hand panel and works as an ordinary herdr space; turning fx back on brings its Mission Control back.
+- The Herdr title-bar panel button turns fx off for the current space. The space works like a regular Herdr space until you turn fx back on.
 
 ### Changed
 
-- In the herdr layout, the space's name and coloured dot sit in a rounded badge tinted with the space's colour, so you can tell which space you are in.
-- In the herdr layout, the tabs you make show just after Mission Control in the title bar, instead of at its far right.
-- In the herdr layout, the title bar shows the first tab by its herdr name instead of "Mission Control".
-- In the herdr layout, the open issues stay listed above the agents while they build, under an Issues title, up to about eight rows and scrolling past that; the agents get an Agents title.
-- In the herdr layout, a space with no agents stops listing an issue within about 30 seconds of its merge, instead of up to a minute later.
+- The space name and coloured dot sit in a rounded badge with a 38% tint from the space colour.
+- The first tab uses its Herdr name in the title bar, with your other tabs beside it.
+- Open issues stay visible above the agents during builds. The list shows about eight rows before it scrolls, and both sections have headings.
+- In a space with no agents, a merged issue drops off the list within about 30 seconds.
 
 ### Fixed
 
-- In the herdr layout, a new space lists its repository's open issues before `fx:costs` or a merge has written any cost data. Run `fx:herdr` again to get this.
-- In the herdr layout, an agent started by `fx go` shows its issue's title next to its number, instead of "fx".
-- `fx merge` no longer pastes its merge notice into the agent that started a change when that agent is in another herdr space.
+- Fresh Herdr spaces load open issues before any cost data exists. Run `fx:herdr` again after updating the plugin.
+- Agent cards show the GitHub issue title next to its number.
+- `fx merge` sends the starter a merge notice only when both terminals are in the same Herdr space.
 
 ## 0.10.0 - 2026-12-23
 
